@@ -1,4 +1,4 @@
-import { db, readOnlyData } from "@/db";
+import { readOnlyData } from "@/db";
 import { getPublicEditions } from "./content";
 import { publicPlayersForEditions } from "./players";
 

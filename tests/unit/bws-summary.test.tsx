@@ -67,7 +67,7 @@ describe("shared public and staff BWS display", () => {
   });
   it("labels a derived pp separately from the zero osu! pp", () => {
     const html = render(null, 0, false, "compact", null, null, null, 6921.64);
-    expect(html).toContain("Derived pp<!-- -->: <!-- -->6,921.64");
+    expect(html).toContain("Derived pp: 6,921.64");
     expect(html).not.toContain("Original pp");
     expect(html).not.toContain("6,921.64?");
   });

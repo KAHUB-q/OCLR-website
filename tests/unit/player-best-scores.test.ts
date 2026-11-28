@@ -63,7 +63,8 @@ describe("best-score pp derivation", () => {
 
   it("caps the playcount bonus and leaves the estimate unknown without it", () => {
     expect(playcountBonusPp(0)).toBe(0);
-    expect(playcountBonusPp(10_000)).toBeCloseTo(416.6667, 4);
+    expect(playcountBonusPp(10_000)).toBeCloseTo(415.6357, 4);
+    expect(playcountBonusPp(1_000_000)).toBeCloseTo(416.6667, 4);
     expect(playcountBonusPp(null)).toBeNull();
     expect(
       derivePlayerPp(normalizePlayerBestScores([rawScore(0, 100)]), null),

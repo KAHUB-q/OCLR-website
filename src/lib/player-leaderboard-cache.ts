@@ -10,14 +10,18 @@ import {
   playerLeaderboardRows,
 } from "@/db/schema";
 import maxCombos from "@/data/beatmap-max-combos.json";
-import { PLAYER_CLASS_POLICY } from "./player-class";
+import {
+  PLAYER_CLASS_POLICY,
+  storedPlayerClass,
+  unratedPlayerClass,
+} from "./player-class";
 import { STATISTICS_SCORE_POLICY } from "./statistics-score";
 import { minimumCountedScore } from "./player-map-performance-model";
 import { MRA_V4_POLICY } from "./mra-v4";
 import type { PlayerLeaderboardRow } from "./player-leaderboard-model";
 
 // Bump when the ranking projection changes; assets/policies are also in the key.
-export const PLAYER_LEADERBOARD_PROJECTOR = 1;
+export const PLAYER_LEADERBOARD_PROJECTOR = 2;
 type Reader = Pick<ReturnType<typeof db>, "select">;
 const hash = archiveContentHash;
 const policy = {
@@ -132,12 +136,9 @@ export function leaderboardRow(
     ...player,
     pp: null,
     classification:
-      classCategory && classCode
-        ? {
-            category: classCategory,
-            code: classCode,
-            policy: PLAYER_CLASS_POLICY,
-          }
-        : null,
+      storedPlayerClass(classCategory, classCode, PLAYER_CLASS_POLICY) ??
+      // Generations saved before the unrated category keep null here for every
+      // player that could not be classified.
+      unratedPlayerClass,
   };
 }

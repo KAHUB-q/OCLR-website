@@ -13,6 +13,7 @@ const teams = [
     avatarKey: null,
     captainId: 101,
     captainName: "Phalaenopsis",
+    finalized: true,
     members: [],
     coaches: [],
   },
@@ -22,6 +23,7 @@ const teams = [
     avatarKey: null,
     captainId: 102,
     captainName: "PSC",
+    finalized: true,
     members: [],
     coaches: [],
   },
@@ -31,6 +33,7 @@ const teams = [
     avatarKey: null,
     captainId: 103,
     captainName: "Stick_Fish",
+    finalized: true,
     members: [],
     coaches: [],
   },
@@ -40,10 +43,11 @@ const teams = [
     avatarKey: null,
     captainId: 104,
     captainName: "gxytc",
+    finalized: true,
     members: [],
     coaches: [],
   },
-];
+] satisfies React.ComponentProps<typeof PublicTeams>["teams"];
 
 describe("public teams group tones", () => {
   beforeEach(() => vi.stubGlobal("React", React));

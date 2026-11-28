@@ -99,6 +99,7 @@ const bundle = await build({
 const themedStyles = new Map(
   await Promise.all(
     [
+      "liru-chat.css",
       "wiki-gallery.css",
       "developer-access.css",
       "action-loading.css",

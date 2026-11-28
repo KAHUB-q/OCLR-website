@@ -1,3 +1,4 @@
+import "../../src/app/globals.css";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
@@ -15,29 +16,42 @@ function Fixture() {
   const [path, setPath] = useState("/wiki/liru");
   return (
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-      <button onClick={() => setPath("/tournaments/cup-b/mappools/final")}>
-        Switch season
-      </button>
-      <button onClick={() => setPath("/tournaments/cup-b/draft/overlay")}>
-        Open overlay
-      </button>
-      <button onClick={() => setPath("/tournaments/cup-b/chat")}>
-        Open full chat
-      </button>
-      <main style={{ minHeight: "160vh" }} />
-      <SiteLiruChat
-        path={path}
-        query={null}
-        editions={editions}
-        viewer={
-          location.search.includes("guest")
-            ? null
-            : {
-                osuId: location.search.includes("other") ? 1425011 : 1425010,
-                username: "Synthetic player",
-              }
-        }
-      />
+      <div className="site-shell themed-site">
+        <button onClick={() => setPath("/tournaments/cup-b/mappools/final")}>
+          Switch season
+        </button>
+        <button onClick={() => setPath("/tournaments/cup-b/draft/overlay")}>
+          Open overlay
+        </button>
+        <button onClick={() => setPath("/tournaments/cup-b/chat")}>
+          Open full chat
+        </button>
+        <main style={{ minHeight: "160vh" }} />
+        <footer className="site-footer">
+          <p>© OCLR Dev Team · osu! Chinese League Rookie</p>
+          <div className="footer-actions">
+            <a className="footer-action" href="#report">
+              Report an issue
+            </a>
+            <a className="footer-action" href="#repository">
+              GitHub
+            </a>
+          </div>
+        </footer>
+        <SiteLiruChat
+          path={path}
+          query={null}
+          editions={editions}
+          viewer={
+            location.search.includes("guest")
+              ? null
+              : {
+                  osuId: location.search.includes("other") ? 1425011 : 1425010,
+                  username: "Synthetic player",
+                }
+          }
+        />
+      </div>
     </NextIntlClientProvider>
   );
 }

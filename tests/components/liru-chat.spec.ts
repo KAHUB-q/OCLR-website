@@ -222,6 +222,7 @@ test("stop a pending turn, retry with sources, and start fresh in another editio
   });
   await page.getByRole("button", { name: "Try again" }).click();
   await expect.poll(() => count).toBe(4);
+  await dialog.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Switch season" }).click();
   await launcher.click();
   await expect(page.getByRole("log", { includeHidden: true })).toBeEmpty();
@@ -256,14 +257,26 @@ test("stop a pending turn, retry with sources, and start fresh in another editio
 });
 
 test("visitors can open the fixed launcher after scrolling and sign in for the current season", async ({
+  isMobile,
   page,
 }) => {
   await page.goto("/liru-chat?guest");
   const launcher = page.getByRole("button", { name: "Ask Liru" });
   await expect(launcher).toBeVisible();
   const before = await launcher.boundingBox();
+  const footer = page.getByRole("contentinfo");
+  const footerWithLauncher = (await footer.boundingBox())!.height;
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
   expect(await launcher.boundingBox()).toEqual(before);
+  if (isMobile) {
+    await footer
+      .getByRole("link", { name: "Report an issue" })
+      .click({ trial: true });
+    await footer.getByRole("link", { name: "GitHub" }).click({ trial: true });
+  }
   const viewport = page.viewportSize()!;
   expect(before!.x).toBeGreaterThan(viewport.width - 90);
   expect(before!.y).toBeGreaterThan(viewport.height - 90);
@@ -290,4 +303,6 @@ test("visitors can open the fixed launcher after scrolling and sign in for the c
   await expect(launcher).toHaveCount(0);
   await page.getByRole("button", { name: "Open full chat" }).click();
   await expect(launcher).toHaveCount(0);
+  if (isMobile)
+    expect((await footer.boundingBox())!.height).toBe(footerWithLauncher);
 });

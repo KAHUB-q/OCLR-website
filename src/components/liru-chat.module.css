@@ -22,8 +22,10 @@
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
-:global(.site-shell):has(> .launcher) > :global(.site-footer) {
-  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+@media (width > 760px) {
+  :global(.site-shell):has(> .launcher) > :global(.site-footer) {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 @media print {
   .launcher,

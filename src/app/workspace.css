@@ -477,15 +477,67 @@
 .themed-site.private-site .mappool-workbench [hidden] {
   display: none !important;
 }
+.mappool-active .mappool-order {
+  container-type: inline-size;
+  gap: 0.5rem;
+}
+.mappool-active .mappool-entry-controls {
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+}
+.mappool-active .mappool-entry-controls .beatmap-row {
+  grid-template-columns: clamp(3.5rem, 10%, 5.5rem) minmax(0, 1fr);
+  gap: 0.625rem;
+  align-items: start;
+}
+.mappool-active .mappool-entry-controls .beatmap-copy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.625rem;
+  overflow-wrap: anywhere;
+}
+.mappool-active .mappool-entry-controls .beatmap-copy :is(h3, p) {
+  margin: 0;
+}
+.mappool-active .mappool-entry-controls .beatmap-copy h3 {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.mappool-active .mappool-entry-controls .beatmap-copy
+  > :is(p:not(.beatmap-stats, .beatmap-parameters), .beatmap-adjusted) {
+  flex-basis: 100%;
+}
+@container (min-width: 47rem) {
+  .mappool-active .mappool-entry-controls:not(:has(.mappool-inline-editor)) {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 30%);
+    align-items: center;
+  }
+  .mappool-active .mappool-entry-controls > :is(.mappool-order-controls, p) {
+    grid-column: 1 / -1;
+  }
+  .mappool-active .mappool-entry-controls:not(:has(.mappool-inline-editor))
+    > .mappool-replays {
+    grid-column: 2;
+    border-top: 0;
+    padding-top: 0;
+  }
+  .mappool-active .mappool-entry-controls:not(:has(.mappool-inline-editor))
+    > .mappool-replays
+    > :is(.mappool-entry-action-row, .mappool-media-actions) {
+    justify-content: flex-end;
+  }
+}
 /* Fixture rows: identity, matchup and operational context remain distinct. */
 .themed-site.private-site .fixture-grid {
   grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
 }
 .themed-site.private-site .fixture-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  padding: 1rem;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem;
 }
 .fixture-match-heading {
   display: flex;
@@ -501,6 +553,15 @@
 }
 .fixture-match-heading p {
   margin: 0.2rem 0 0;
+}
+.fixture-card .fixture-match-heading > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+}
+.fixture-card .fixture-match-heading p {
+  margin: 0;
 }
 .fixture-matchup {
   display: grid;
@@ -519,6 +580,15 @@
 .fixture-team small {
   display: block;
 }
+.fixture-card .fixture-matchup {
+  grid-template-columns: fit-content(48%) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
+}
+.fixture-card .fixture-team {
+  align-items: baseline;
+  gap: 0.5rem;
+}
 .fixture-versus {
   font-size: var(--text-label);
   flex: 0 0 auto;
@@ -532,10 +602,15 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.fixture-card .fixture-summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
 .themed-site.private-site .fixture-card .fixture-actions {
   grid-column: 1 / -1;
   margin: 0;
-  padding-top: 0.75rem;
+  padding-top: 0.5rem;
   border-top: 1px solid var(--site-border);
   gap: 0.5rem;
 }
@@ -567,12 +642,17 @@
 }
 @media (min-width: 1100px) {
   .themed-site.private-site .fixture-card {
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-    align-items: start;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .fixture-card .fixture-summary {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 }
 @media (max-width: 420px) {
-  .fixture-matchup {
+  .fixture-matchup,
+  .fixture-card .fixture-matchup {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -601,9 +681,6 @@
 }
 
 @media (min-width: 1100px) {
-  .fixture-match-heading {
-    grid-column: 1 / -1;
-  }
   .fixture-match-heading > div {
     display: flex;
     flex-wrap: wrap;

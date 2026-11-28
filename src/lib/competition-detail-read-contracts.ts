@@ -79,6 +79,7 @@ export type CompetitionDetailReadContracts = {
     roundId: string;
     fmMode: "free_mod" | "force_mod" | null;
     fmRestrictions: string;
+    showcaseVodUrl?: string;
     publishedAt: Date | null;
     updatedAt: Date;
     roundName: string;

@@ -25,6 +25,7 @@ import {
   type BeatmapSnapshot,
 } from "@/lib/mappool-model";
 import { ConfirmMutation } from "./confirm-mutation";
+import { RecordingSettings } from "./recording-settings";
 import { MappoolOrder } from "./mappool-order";
 import { MappoolBatch } from "./mappool-batch";
 import { BeatmapPreview } from "./beatmap-preview";
@@ -807,6 +808,21 @@ function MappoolEditorContent({
               />
             )}
             <div className="actions mappool-pool-actions">
+              {pool.publishedAt && (
+                <RecordingSettings
+                  key={`${pool.id}:${pool.showcaseVodUrl}`}
+                  label={tr("Showcase recording settings")}
+                  savedUrl={pool.showcaseVodUrl ?? null}
+                  endpoint={change.url}
+                  command={(vodUrl) => ({
+                    action: "pool_showcase_recording",
+                    poolId: pool.id,
+                    expectedVersion: pool.version,
+                    vodUrl,
+                    confirmed: true,
+                  })}
+                />
+              )}
               {canConfigureShowcase && !pool.publishedAt && !pool.lockedAt && (
                 <ConfirmMutation
                   loadingFeedback="button"
@@ -974,11 +990,6 @@ function MappoolEditorContent({
                             );
                             return (
                               <>
-                                {saved && (
-                                  <p className="small muted mb-0">
-                                    {tr("Suggester")} · {saved.username}
-                                  </p>
-                                )}
                                 <MappoolReplays
                                   key={entry.id}
                                   slug={slug}
@@ -1036,6 +1047,11 @@ function MappoolEditorContent({
                                     )
                                   }
                                 />
+                                {saved && (
+                                  <p className="small muted mb-0">
+                                    {tr("Suggester")} · {saved.username}
+                                  </p>
+                                )}
                               </>
                             );
                           }}

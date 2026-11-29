@@ -229,12 +229,12 @@ describe.skipIf(!url)("Admin backup PostgreSQL round trip", () => {
       // Confirm the real compressed archive can now exceed the old limit.
       await c.query("CREATE TABLE backup_noise (value bytea NOT NULL)");
       await c.query(
-        "INSERT INTO backup_noise SELECT $1::bytea FROM generate_series(1, 65)",
+        "INSERT INTO backup_noise SELECT $1::bytea FROM generate_series(1, 257)",
         [randomBytes(1024 * 1024)],
       );
       const large = await run("backup");
       expect(large.state).toBe("completed");
-      expect(statSync(join(root, large.id + ".oclr")).size).toBeGreaterThan(64 * 1024 * 1024);
+      expect(statSync(join(root, large.id + ".oclr")).size).toBeGreaterThan(256 * 1024 * 1024);
       await c.query("DROP TABLE backup_noise");
 
       // Exercise the output ceiling without storing 256 MiB of random rows.

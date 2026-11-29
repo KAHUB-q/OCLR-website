@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { EventStatistics } from "../../src/components/event-statistics";
 import type { EventScore } from "../../src/lib/event-statistics";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 const titleOnly = new URLSearchParams(location.search).has("title-only");
 const score: EventScore = {
   osuId: 11,

@@ -6,9 +6,9 @@ import { PlayerProfile } from "../../src/components/player-profile";
 import { normalizeOsuProfile } from "../../src/lib/osu-profile-model";
 import { appTranslator } from "../../src/i18n/translate";
 import { profileResponse } from "../fixtures/osu-profile";
-import en from "../../messages/en.json";
-import hans from "../../messages/zh-Hans.json";
-import hant from "../../messages/zh-Hant.json";
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 
 beforeEach(() => vi.stubGlobal("React", React));
 afterEach(() => vi.unstubAllGlobals());

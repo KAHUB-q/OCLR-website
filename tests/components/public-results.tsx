@@ -10,7 +10,7 @@ import type {
   PublicFixture,
   PublicTeam,
 } from "../../src/lib/public-competition";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 const teams: PublicTeam[] = ["a", "b", "c", "d"].map((id) => ({

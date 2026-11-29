@@ -4,6 +4,37 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { locales, type Locale } from "../src/i18n/config";
+
+const shards = [..."0123456789abcdef"];
+const catalogPath = (locale: Locale, shard: string) =>
+  `messages/${locale}/${shard}.json`;
+
+function hash(value: string) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function shardForKey(key: string) {
+  return /^m([a-f0-9])[a-f0-9]{11}$/.exec(key)?.[1] ?? hash(key)[0];
+}
+
+export function readCatalog(locale: Locale): Record<string, string> {
+  return Object.fromEntries(
+    shards.flatMap((shard) => {
+      const path = catalogPath(locale, shard);
+      const messages = JSON.parse(readFileSync(path, "utf8")) as Record<
+        string,
+        string
+      >;
+      return Object.entries(messages).map(([key, message]) => {
+        const expected = shardForKey(key);
+        if (expected !== shard)
+          throw new Error(`${path}: ${key} belongs in ${expected}.json.`);
+        return [key, message];
+      });
+    }),
+  );
+}
 
 export function sourceMessages() {
   const messages = new Set<string>();
@@ -42,26 +73,34 @@ export function sourceMessages() {
   return messages;
 }
 export function extract() {
-  const catalogs = ["en", "zh-Hans", "zh-Hant"].map((locale) => ({
-    locale,
-    data: JSON.parse(readFileSync(`messages/${locale}.json`, "utf8")) as {
-      ui: Record<string, string>;
-    },
-  }));
+  const catalogs = {
+    en: readCatalog("en"),
+    "zh-Hans": readCatalog("zh-Hans"),
+    "zh-Hant": readCatalog("zh-Hant"),
+  };
+  const english = catalogs.en;
   for (const message of sourceMessages()) {
-    if (Object.hasOwn(catalogs[0].data.ui, message)) continue;
-    const key = `m${createHash("sha256").update(message).digest("hex").slice(0, 12)}`;
-    if (catalogs[0].data.ui[key] && catalogs[0].data.ui[key] !== message)
+    if (Object.hasOwn(english, message)) continue;
+    const key = `m${hash(message).slice(0, 12)}`;
+    if (Object.hasOwn(english, key) && english[key] !== message)
       throw new Error("Translation key collision.");
-    catalogs[0].data.ui[key] = message;
+    english[key] = message;
   }
-  for (const { locale, data } of catalogs) {
-    for (const key of Object.keys(catalogs[0].data.ui))
-      if (!(key in data.ui)) data.ui[key] = "";
-    writeFileSync(
-      `messages/${locale}.json`,
-      `${JSON.stringify(data, null, 2)}\n`,
+  for (const locale of locales) {
+    const ui = catalogs[locale];
+    for (const key of Object.keys(english))
+      if (!Object.hasOwn(ui, key)) ui[key] = "";
+    const parts = Object.fromEntries(
+      shards.map((shard) => [shard, {} as Record<string, string>]),
     );
+    for (const key of Object.keys(ui).sort())
+      parts[shardForKey(key)][key] = ui[key];
+    for (const [shard, part] of Object.entries(parts)) {
+      const path = catalogPath(locale, shard);
+      const contents = `${JSON.stringify(part, null, 2)}\n`;
+      if (contents !== readFileSync(path, "utf8"))
+        writeFileSync(path, contents);
+    }
   }
   console.log(
     "Catalogs synchronized. Fill new empty translations, then run npm run test:i18n.",

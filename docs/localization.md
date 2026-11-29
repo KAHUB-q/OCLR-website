@@ -25,7 +25,22 @@ URLs stay unchanged. Locale prefixes, redirects and rewritten OAuth callbacks ar
 
 `next-intl` supplies server/client messages and ICU interpolation/plurals. Interface code uses `useAppTranslations()` in synchronous/shared components or `await getAppTranslations()` in asynchronous server components. Its small source-message adapter also handles existing English domain errors and controlled status/navigation labels where explicitly rendered. Do not apply it indiscriminately to database strings.
 
-To add a message, write `tr("English source with {name}", { name })`, then run `npm run i18n:extract`. The command registers stable content-derived IDs in `messages/en.json` and adds empty target entries. Fill the corresponding Simplified and Traditional Chinese messages; preserve all ICU parameters and meaningful consent/security wording. `npm run test:i18n` checks key completeness, nonempty messages, ICU syntax/parameter parity and registered source calls. The same tests run in CI. For ambiguous English labels, use an explicit context key (for example `navigation_home` versus the fixture’s “Home”, or `draft_module` versus a draft publication state) in all three catalogs. Ordinary technical names (osu!, OCLR, NM/HD/DT/HR/FM/TB, BPM and IDs) retain their spelling.
+To add a message, write `tr("English source with {name}", { name })`, then run
+`npm run i18n:extract`. The command registers a stable content-derived ID in the
+English catalog and adds empty entries in Simplified and Traditional Chinese.
+Fill those entries and preserve all ICU parameters and meaningful consent and
+security wording. `npm run test:i18n` checks that the app loads every shard, all
+three catalogs have the same keys and nonempty translations, ICU syntax and
+parameters agree, and literal translation calls are registered. The same tests
+run in CI.
+
+Each locale stores its messages in `messages/<locale>/0.json` through
+`messages/<locale>/f.json`. For an ID like `m28427fa78a23`, use `2.json` in each
+locale. For an explicit context key such as `navigation_home` or `draft_module`,
+use the first hexadecimal digit of the key's SHA-256 hash. The extractor sorts
+keys and only rewrites files whose contents changed. The application combines
+these files under the existing `ui` namespace. Ordinary technical names (osu!,
+OCLR, NM/HD/DT/HR/FM/TB, BPM and IDs) retain their spelling.
 
 Dates and numbers use the selected interface locale. Display dates still use the tournament/fixture’s configured IANA time zone, with that zone explicitly shown; wall-clock inputs and stored UTC instants are unchanged. English service error strings/status codes remain stable on the wire and are translated at their existing interface display points.
 
@@ -41,7 +56,7 @@ Standard osu! mod names are non-translatable domain labels in every locale: NM �
 
 The organizer selected 審核 for all Traditional Chinese review and audit wording
 on 2026-11-02 (#718), including registration, results, records and related
-notices. Keep this wording consistent in `messages/zh-Hant.json` and the
+notices. Keep this wording consistent in `messages/zh-Hant/` and the
 Traditional Chinese README.
 
 On 2026-11-03 (#761), the organizer also selected 核對 and 審核 for

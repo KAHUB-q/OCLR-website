@@ -1,8 +1,5 @@
 import { BwsCardNote } from "./bws-card-note";
-import {
-  CoverPlayerRatings,
-  RatingObservation,
-} from "./player-profile-ratings";
+import { RatingObservation } from "./player-profile-ratings";
 import { useAppTranslations } from "@/i18n/shared";
 import {
   calculateBadgeWeightedPp,
@@ -128,7 +125,6 @@ function CompactBwsSummary({
   globalRankPercent,
   oii,
   otrRating,
-  profileRatings,
   badges,
   derivedPp = null,
   fallbackRank = null,
@@ -222,11 +218,7 @@ function CompactBwsSummary({
     (weightedRank === null && effectiveGlobalRank !== null);
   return (
     <section
-      className={
-        profileRatings === undefined
-          ? "bws-card"
-          : "bws-card bws-card--with-ratings"
-      }
+      className="bws-card"
       aria-label={tr("Badge-weighted seeding")}
       role="group"
     >
@@ -393,7 +385,7 @@ function CompactBwsSummary({
             <div className="bws-card-value-row">
               {otrRating ? (
                 <strong className="bws-value">
-                  {number(otrRating.value, 2)}
+                  {number(Math.floor(otrRating.value), 0)}
                 </strong>
               ) : (
                 <span className="bws-card-state">{tr("No rating data")}</span>
@@ -401,9 +393,6 @@ function CompactBwsSummary({
             </div>
           </div>
         </>
-      )}
-      {profileRatings !== undefined && (
-        <CoverPlayerRatings ratings={profileRatings} />
       )}
     </section>
   );

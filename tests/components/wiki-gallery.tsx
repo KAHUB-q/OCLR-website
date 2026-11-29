@@ -4,7 +4,7 @@ import { WikiGallery } from "../../src/components/wiki-gallery";
 import { LiruProfileCollection } from "../../src/components/liru-profile-collection";
 import { liruGallery } from "../../src/lib/wiki-articles";
 import { english } from "../../src/i18n/translate";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 import "../../src/app/community-interactions.css";

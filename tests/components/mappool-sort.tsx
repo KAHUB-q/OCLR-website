@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { MappoolBrowser } from "../../src/components/mappool-browser";
 import { syntheticPublicPools } from "../fixtures/public-mappools";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 

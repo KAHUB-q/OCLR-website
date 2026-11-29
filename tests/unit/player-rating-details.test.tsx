@@ -8,6 +8,7 @@ import { PlayerRatingRadar } from "../../src/components/player-rating-radar";
 import {
   profileRatingsSchema,
   profileSipTotal,
+  type ProfileRatings,
 } from "../../src/lib/profile-ratings-model";
 import { sipRating, sipResponse } from "../fixtures/sip-response";
 
@@ -76,7 +77,58 @@ it("labels SIP sources separately and shows profile ETX ratings to two decimal p
   ).toBe(0);
 });
 
-it("plots ETX mods, SIP mods and SIP skills separately with zero values and gaps", () => {
+it("preserves SIP API zero, CSV fallback and ETX details in rating notes", () => {
+  const fetchedAt = "2026-11-10T02:30:00.000Z";
+  const sipImportTime = "2026-11-11T02:30:00.000Z";
+  const etxReadTime = "2026-11-12T02:30:00.000Z";
+  const ratings: ProfileRatings = {
+    otr: null,
+    sip: {
+      api: { value: 0, fetchedAt, snapshot: null },
+      csv: { value: 75, importedAt: sipImportTime },
+    },
+    etx: {
+      value: 6.234567891,
+      provisional: true,
+      outdated: true,
+      importedAt: etxReadTime,
+      mods: { NM: 3.5 },
+    },
+  };
+  const render = (value: ProfileRatings | null) =>
+    renderToStaticMarkup(
+      <CompactPlayerRatings ratings={value} etxFractionDigits={2} showNotes />,
+    );
+  const html = render(ratings);
+  expect(html).toMatch(/<dt>SIP<\/dt><dd[^>]*>0</);
+  expect(html).toContain("6.23 ★");
+  expect(html).toContain("Provisional rating");
+  expect(html).toContain("Outdated rating");
+  expect(html).toContain("<dt>NM</dt><dd>3.50 ★</dd>");
+  expect(html).toContain(`dateTime="${fetchedAt}"`);
+  expect(html).toContain(`dateTime="${etxReadTime}"`);
+  expect(html).not.toContain(sipImportTime);
+
+  const withCsv = render({
+    ...ratings,
+    sip: { ...ratings.sip, api: null },
+  });
+  expect(withCsv).toMatch(/<dt>SIP<\/dt><dd[^>]*>75</);
+  expect(withCsv).toContain(`dateTime="${sipImportTime}"`);
+  expect(withCsv).not.toContain(fetchedAt);
+
+  const empty = render(null);
+  expect(empty).toContain("osu!standard tournament rating from SkillIssue.");
+  expect(empty).toContain("osu!standard tournament rating from Elitebotix.");
+  expect(empty).not.toContain("Rating fetched");
+  expect(
+    renderToStaticMarkup(<CompactPlayerRatings />).match(
+      /<dd>No rating data<\/dd>/g,
+    ),
+  ).toHaveLength(3);
+});
+
+it("plots ETX mods and SIP skills separately with zero values and gaps", () => {
   const ratings = profileRatingsSchema.parse({
     otr: null,
     sip: {
@@ -113,19 +165,18 @@ it("plots ETX mods, SIP mods and SIP skills separately with zero values and gaps
       new RegExp(`aria-labelledby="player-rating-${id}">(.*?)</article>`),
     )?.[1];
   const etx = card("etx-mods");
-  const sipMods = card("sip-mods");
   const sipSkills = card("sip-skills");
   expect(etx).toContain("ETX · Mod ratings");
-  expect(etx).toContain(">10</text>");
+  expect(etx).toContain(">4.6</text>");
+  expect(etx).toContain(">7</text>");
+  expect(etx).not.toContain(">10</text>");
+  expect(etx).toContain(">6.14</text>");
   expect(etx).toContain(">FM</text>");
   expect(etx).toContain(">5.00");
-  expect(etx).toContain('cx="160" cy="120"');
+  expect(etx).toContain(">0.00");
+  expect(etx?.match(/r="4\.5"/g)).toHaveLength(3);
   expect(etx?.match(/ L /g)).toHaveLength(1);
-  expect(sipMods).toContain("SIP · Mod ratings");
-  expect(sipMods).toContain(">15</text>");
-  expect(sipMods).toContain(">0.00");
-  expect(sipMods).toContain(">12.25");
-  expect(sipMods).not.toMatch(/2450|>FM<|8\.75/);
+  expect(html).not.toContain("SIP · Mod ratings");
   expect(sipSkills).toContain("SIP · Skillset ratings");
   expect(sipSkills).toContain(">High AR</text>");
   expect(sipSkills).toContain(">8.75");
@@ -137,7 +188,7 @@ it("plots ETX mods, SIP mods and SIP skills separately with zero values and gaps
     <PlayerRatingRadar ratings={{ ...ratings, etx: null }} />,
   );
   expect(sipOnly).not.toContain("ETX · Mod ratings");
-  expect(sipOnly.match(/<article/g)).toHaveLength(2);
+  expect(sipOnly.match(/<article/g)).toHaveLength(1);
 });
 
 it("omits charts for saved overall ratings without category values", () => {

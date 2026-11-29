@@ -14,9 +14,9 @@ import {
   globalNavigation,
   tournamentNavigation,
 } from "../../src/lib/admin-navigation";
-import en from "../../messages/en.json";
-import hans from "../../messages/zh-Hans.json";
-import hant from "../../messages/zh-Hant.json";
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 
 const params = new URLSearchParams(location.search);
 const locale = (params.get("locale") || "en") as "en" | "zh-Hans" | "zh-Hant";

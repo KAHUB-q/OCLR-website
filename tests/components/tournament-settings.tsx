@@ -9,9 +9,9 @@ import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.s
 import { TournamentEditor } from "../../src/components/tournament-editor";
 import { StaffReadOnlyContext } from "../../src/components/staff-read-only";
 import { edition } from "../fixtures/edition";
-import en from "../../messages/en.json";
-import hans from "../../messages/zh-Hans.json";
-import hant from "../../messages/zh-Hant.json";
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 import "../../src/app/workspace.css";

@@ -2,7 +2,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
-import hans from "../../messages/zh-Hans.json";
+import hans from "../../messages/zh-Hans";
 import { ZonedDateInput } from "../../src/components/zoned-date-input";
 
 afterEach(() => vi.unstubAllGlobals());

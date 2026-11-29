@@ -1,0 +1,70 @@
+.relationships {
+  margin-block: 1.5rem;
+}
+
+.heading {
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.cards {
+  display: flex;
+  gap: 1rem;
+}
+
+.cards > :global(.panel) {
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+}
+
+@media (max-width: 980px) {
+  .cards {
+    flex-direction: column;
+  }
+}
+
+.list {
+  gap: 0.75rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+  border-radius: 3px;
+  color: var(--site-text, var(--color-text));
+  text-decoration: none;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--site-accent, var(--color-accent));
+  outline-offset: 4px;
+}
+
+.row:hover .name {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.row :global(.avatar) {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 3px;
+}
+
+.content {
+  min-width: 0;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-support);
+  line-height: 1.35;
+}
+
+.value {
+  white-space: nowrap;
+}

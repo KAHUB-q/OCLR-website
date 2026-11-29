@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { PlayerProfile } from "../../src/components/player-profile";
 import { normalizeOsuProfile } from "../../src/lib/osu-profile-model";
 import { profileResponse } from "../fixtures/osu-profile";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 

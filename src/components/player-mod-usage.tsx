@@ -13,6 +13,33 @@ import accentStyles from "./panel-accent.module.css";
 import styles from "./player-mod-usage.module.css";
 
 const PIE_RADIUS = 37;
+const PIE_WIDTH = 20;
+
+/** Round each slice inside its own share so small mods cannot be covered by
+ * neighbouring end caps. The corner radius shrinks with narrow slices. */
+function roundedSlicePath(start: number, sweep: number) {
+  const inner = PIE_RADIUS - PIE_WIDTH / 2;
+  const outer = PIE_RADIUS + PIE_WIDTH / 2;
+  const end = start + sweep;
+  const corner = Math.min(PIE_WIDTH / 2, (sweep * inner) / 2);
+  const innerInset = corner / inner;
+  const outerInset = corner / outer;
+  const point = (radius: number, angle: number) =>
+    `${50 + radius * Math.cos(angle)},${50 + radius * Math.sin(angle)}`;
+
+  return [
+    `M ${point(outer, start + outerInset)}`,
+    `A ${outer} ${outer} 0 ${sweep - 2 * outerInset > Math.PI ? 1 : 0} 1 ${point(outer, end - outerInset)}`,
+    `Q ${point(outer, end)} ${point(outer - corner, end)}`,
+    `L ${point(inner + corner, end)}`,
+    `Q ${point(inner, end)} ${point(inner, end - innerInset)}`,
+    `A ${inner} ${inner} 0 ${sweep - 2 * innerInset > Math.PI ? 1 : 0} 0 ${point(inner, start + innerInset)}`,
+    `Q ${point(inner, start)} ${point(inner + corner, start)}`,
+    `L ${point(outer - corner, start)}`,
+    `Q ${point(outer, start)} ${point(outer, start + outerInset)}`,
+    "Z",
+  ].join(" ");
+}
 
 /** A full-circle donut whose slices follow the mod colours used elsewhere. */
 function ModPie({
@@ -26,12 +53,28 @@ function ModPie({
   centerTotal: number;
   label: string;
 }) {
-  const gap = mods.length > 1 ? 1.2 : 0;
-  // Cumulative offsets are computed before rendering so no variable is
-  // reassigned while the slices are built.
-  const slices = mods.reduce<{ mod: ModUsage; value: number; offset: number }[]>(
+  const activeMods = mods.filter((mod) => mod.count > 0);
+  // Reserve a visible rounded arc plus its gap for every nonzero mod. Allocate
+  // the smallest shares first, then divide the remainder proportionally.
+  // These are display sizes only; labels and counts retain the actual data.
+  const minimumShare = Math.min(6.2, 100 / activeMods.length);
+  const gap = activeMods.length > 1 ? Math.min(1.2, minimumShare / 5) : 0;
+  const shares = new Map<string, number>();
+  let remainingShare = 100;
+  let remainingCount = total;
+  for (const mod of [...activeMods].sort((a, b) => a.count - b.count)) {
+    const value = Math.max(
+      minimumShare,
+      (mod.count / remainingCount) * remainingShare,
+    );
+    shares.set(mod.mod, value);
+    remainingShare -= value;
+    remainingCount -= mod.count;
+  }
+  // Keep the existing mod order after allocating the minimum display sizes.
+  const slices = activeMods.reduce<{ mod: ModUsage; value: number; offset: number }[]>(
     (list, mod) => {
-      const value = total ? (mod.count / total) * 100 : 0;
+      const value = shares.get(mod.mod) ?? 0;
       const previous = list[list.length - 1];
       list.push({
         mod,
@@ -56,26 +99,34 @@ function ModPie({
         cx="50"
         cy="50"
         r={PIE_RADIUS}
-        strokeWidth="20"
+        strokeWidth={PIE_WIDTH}
         fill="none"
       />
       <g className={styles.pieSlices}>
         {slices.map(({ mod, value, offset }) => {
-          const visible = Math.max(value - gap, 0);
+          if (value <= 0) return null;
+          const color = getModInfo(mod.mod).bg;
+          if (slices.length === 1) {
+            return (
+              <circle
+                key={mod.mod}
+                cx="50"
+                cy="50"
+                r={PIE_RADIUS}
+                fill="none"
+                stroke={color}
+                strokeWidth={PIE_WIDTH}
+              />
+            );
+          }
+          const sliceGap = Math.min(gap, value / 2);
+          const start = ((offset + sliceGap / 2) / 100) * 2 * Math.PI - Math.PI / 2;
+          const sweep = ((value - sliceGap) / 100) * 2 * Math.PI;
           return (
-            <circle
+            <path
               key={mod.mod}
-              cx="50"
-              cy="50"
-              r={PIE_RADIUS}
-              fill="none"
-              stroke={getModInfo(mod.mod).bg}
-              strokeWidth="20"
-              strokeLinecap="butt"
-              pathLength={100}
-              strokeDasharray={`${visible} 100`}
-              strokeDashoffset={-offset}
-              transform="rotate(-90 50 50)"
+              d={roundedSlicePath(start, sweep)}
+              fill={color}
             />
           );
         })}

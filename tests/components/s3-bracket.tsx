@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { ArchiveCompetition } from "../../src/components/archive-competition";
 import { archiveBracket } from "../../src/lib/archive-bracket";
 import { s3BracketFixture } from "../fixtures/s3-bracket";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 import "../../src/app/workspace.css";

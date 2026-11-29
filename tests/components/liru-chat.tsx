@@ -2,7 +2,7 @@ import "../../src/app/globals.css";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import { SiteLiruChat } from "../../src/components/liru-chat-launcher";
 import type { ChatEdition } from "../../src/lib/chat-edition";
 

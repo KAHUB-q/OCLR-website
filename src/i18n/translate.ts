@@ -1,5 +1,5 @@
 import { createTranslator, type TranslationValues } from "next-intl";
-import source from "../../messages/en.json" with { type: "json" };
+import source from "../../messages/en";
 
 // Translate only explicit interface messages; authored tournament content is literal.
 const keys = new Map(

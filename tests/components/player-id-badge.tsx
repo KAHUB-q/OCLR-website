@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { PlayerIdBadge } from "../../src/components/player-id-badge";
 import { rankTierPalette } from "../../src/lib/rank-tier";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 

@@ -7,7 +7,7 @@ import {
   statisticsSource,
 } from "../fixtures/archive-statistics";
 import { projectStatistics } from "../../src/lib/archive-statistics-model";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 
 const data = {
   slug: "synthetic",

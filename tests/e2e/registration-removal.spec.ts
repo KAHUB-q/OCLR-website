@@ -2,9 +2,9 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { sql, eq } from "drizzle-orm";
 import { createTranslator } from "next-intl";
-import en from "../../messages/en.json" with { type: "json" };
-import hans from "../../messages/zh-Hans.json" with { type: "json" };
-import hant from "../../messages/zh-Hant.json" with { type: "json" };
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 import { appTranslator } from "../../src/i18n/translate";
 import { db, closeDb } from "../../src/db";
 import {

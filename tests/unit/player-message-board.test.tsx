@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { PlayerMessageBoard } from "../../src/components/player-message-board";
-import messages from "../../messages/en.json";
+import messages from "../../messages/en";
 function render(viewerId?: number) {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">

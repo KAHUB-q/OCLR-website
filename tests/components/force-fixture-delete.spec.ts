@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
-import en from "../../messages/en.json" with { type: "json" };
-import hans from "../../messages/zh-Hans.json" with { type: "json" };
-import hant from "../../messages/zh-Hant.json" with { type: "json" };
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 const path = "**/api/admin/tournaments/synthetic/matches";
 const preview = {
   fixtureId: "00000000-0000-4000-8000-000000000001",

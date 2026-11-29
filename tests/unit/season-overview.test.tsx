@@ -2,7 +2,7 @@ import React from "react";
 import { renderToReadableStream } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import messages from "../../messages/en.json";
+import messages from "../../messages/en";
 import { english } from "../../src/i18n/translate";
 import { edition } from "../fixtures/edition";
 import Overview from "../../src/app/tournaments/[edition]/page";

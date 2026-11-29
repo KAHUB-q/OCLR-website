@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { InfoHint } from "../../src/components/info-hint";
 import { InfoNote } from "../../src/components/info-note";
 import { PageNotes } from "../../src/components/page-notes";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 createRoot(document.getElementById("root")!).render(
   <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">

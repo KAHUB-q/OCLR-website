@@ -5,6 +5,7 @@ import { useAppTranslations } from "@/i18n/shared";
 import { InfoHint } from "@/components/info-hint";
 import { PlayerMappoolAppearances } from "@/components/player-mappool-appearances";
 import { PlayerModUsage } from "@/components/player-mod-usage";
+import { PlayerRelationships } from "@/components/player-relationships";
 import { PlayerPerformanceSummary } from "@/components/player-performance-summary";
 import type {
   PlayerMapEdition,
@@ -51,10 +52,12 @@ export function PlayerMapPerformance({
   record: summary,
   mra,
   career,
+  relationships,
 }: {
   record: PlayerMapPerformance;
   mra: number | null;
   career: boolean;
+  relationships?: Parameters<typeof PlayerRelationships>[0];
 }) {
   const tr = useAppTranslations();
   const unavailable = summary.editions.filter((e) => e.unavailable).length;
@@ -97,6 +100,7 @@ export function PlayerMapPerformance({
           </div>
         </section>
       )}
+      {relationships && <PlayerRelationships {...relationships} />}
       {summary.mapsPlayed > 0 && (
         <>
           <div className="section-title">

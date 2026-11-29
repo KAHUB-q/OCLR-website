@@ -168,15 +168,21 @@ export function storedPlayerClass(
     policy: policy as typeof PLAYER_CLASS_POLICY,
   };
 }
+/** The classification shape stored by earlier builds or immutable snapshots. */
+export type StoredPlayerClass = {
+  category: string;
+  code: string;
+  policy: string;
+};
 /** Read a stored classification object, translating the earlier vocabulary. */
 export function normalizeStoredClassification(
-  value: PlayerClass | null,
+  value: StoredPlayerClass | null,
 ): PlayerClass | null;
 export function normalizeStoredClassification(
-  value: PlayerClass | undefined,
+  value: StoredPlayerClass | undefined,
 ): PlayerClass | undefined;
 export function normalizeStoredClassification(
-  value: PlayerClass | null | undefined,
+  value: StoredPlayerClass | null | undefined,
 ): PlayerClass | null | undefined {
   if (!value) return value;
   return storedPlayerClass(value.category, value.code, value.policy) ?? null;

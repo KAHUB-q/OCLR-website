@@ -6,9 +6,9 @@ import {
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { SelectionWorkbench } from "../../src/components/mappool-workbench";
 import type { SelectionWorkspace } from "../../src/lib/mappool-workbench-reads";
-import en from "../../messages/en.json";
-import hans from "../../messages/zh-Hans.json";
-import hant from "../../messages/zh-Hant.json";
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 import "../../src/app/workspace.css";

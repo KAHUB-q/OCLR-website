@@ -5,7 +5,7 @@ import {
   type AppRouterInstance,
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { TeamCoachManager } from "../../src/components/team-coach-manager";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 const router = {
   refresh() {},
   push() {},

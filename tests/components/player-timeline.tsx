@@ -6,7 +6,7 @@ import {
   readSeasonWindows,
 } from "../../src/lib/player-timeline";
 import windows from "../../src/content/season-timeline.json";
-import zhHant from "../../messages/zh-Hant.json";
+import zhHant from "../../messages/zh-Hant";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 import "../../src/app/orbital-theme.css";

@@ -11,7 +11,7 @@ import {
   StaffRoleForm,
 } from "../../src/components/staff-role-form";
 import { StaffReadOnlyContext } from "../../src/components/staff-read-only";
-import hant from "../../messages/zh-Hant.json";
+import hant from "../../messages/zh-Hant";
 import "../../src/app/globals.css";
 import "../../src/app/pastel-theme.css";
 

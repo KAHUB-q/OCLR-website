@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Privacy from "../../src/app/privacy/page";
 import { NextIntlClientProvider } from "next-intl";
-import messages from "../../messages/en.json";
+import messages from "../../messages/en";
 import {
   authReady,
   oauthConfig,

@@ -370,10 +370,20 @@ async function HomeContent() {
                         : tr("Upcoming")}
                     </span>
                   )}
-                  {milestoneDate && (
-                    <span className={entryStyles.deadline}>
-                      {milestoneDate}
+                  {milestone?.dateLines && !isRegistration ? (
+                    <span
+                      className={`${entryStyles.deadline} ${entryStyles.dateRange}`}
+                    >
+                      {milestone.dateLines[0]}
+                      <br />
+                      {milestone.dateLines[1]}
                     </span>
+                  ) : (
+                    milestoneDate && (
+                      <span className={entryStyles.deadline}>
+                        {milestoneDate}
+                      </span>
+                    )
                   )}
                 </span>
               </Link>

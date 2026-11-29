@@ -55,9 +55,8 @@ function FixtureEditor({
     [proposalValid, setProposalValid] = useState(false);
   const [note, setNote] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const request = data.requests.findLast(
-    (r) => r.fixtureId === f.id && activeSchedule(r.status),
-  );
+  const requests = data.requests.filter((r) => r.fixtureId === f.id);
+  const request = requests.findLast((r) => activeSchedule(r.status));
   const url = `/api/tournaments/${slug}/schedule/requests`;
   const base = { fixtureId: f.id, expectedFixtureVersion: f.version };
   const time = (value: string) =>
@@ -124,10 +123,14 @@ function FixtureEditor({
             {f.home} {tr("vs")} {f.away}
           </h2>
         </div>
-        <div>
-          <strong>{tr("Official start")}</strong>
-          <p>{f.scheduledAt ? time(f.scheduledAt) : tr("Match time TBA")}</p>
-          <p className="muted small">{f.timeZone}</p>
+        <div className="schedule-official-start">
+          <p className="muted small">{tr("Official start")}</p>
+          {f.scheduledAt ? (
+            <time dateTime={f.scheduledAt}>{time(f.scheduledAt)}</time>
+          ) : (
+            tr("Match time TBA")
+          )}
+          <span className="muted small">{f.timeZone}</span>
         </div>
       </div>
       {!!f.sameStart.length && (
@@ -339,12 +342,10 @@ function FixtureEditor({
           </a>
         </p>
       )}
-      <section>
-        <h3>{tr("Request history")}</h3>
-        {data.requests
-          .filter((r) => r.fixtureId === f.id)
-          .toReversed()
-          .map((r) => (
+      {requests.length > 0 && (
+        <section className="schedule-request-history">
+          <h3>{tr("Request history")}</h3>
+          {requests.toReversed().map((r) => (
             <details key={r.id}>
               <summary>
                 {statusLabel(r.status, tr)} · {time(r.proposedAt)}
@@ -379,7 +380,8 @@ function FixtureEditor({
               </ol>
             </details>
           ))}
-      </section>
+        </section>
+      )}
     </article>
   );
 }

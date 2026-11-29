@@ -167,6 +167,7 @@ describe("homepage milestone banner", () => {
     const current = await render();
     expect(current).toContain("Swiss round");
     expect(current).toContain("In progress");
+    expect(current).toMatch(/Start time:[^<]+<br\/>End time:/);
     expect(current).not.toContain("Exhibition 3");
     vi.setSystemTime(new Date("2026-11-30T04:00:00Z"));
     const upcoming = await render();

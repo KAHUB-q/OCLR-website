@@ -29,6 +29,7 @@ import { publicMappools } from "./mappool-reads";
 import {
   practiceCommandSchema,
   practiceContextValue,
+  practiceVariants,
   legacyPracticeContextValue,
   timetableCommandSchema,
   normalizeSeasonAvailability,
@@ -248,24 +249,36 @@ export async function playerPracticeWorkspace(
                   compatibleKeys.add(
                     digest(legacyPracticeContextValue({ ...e, ...policy })),
                   );
+              const entryRecords = records.filter((r) => r.entryId === e.id);
+              const variants = practiceVariants.map((variant) => {
+                const rows = entryRecords.filter((r) => r.variant === variant);
+                return {
+                  variant,
+                  ownVersion:
+                    rows.find((r) => r.userId === actor.osuId)?.version ?? 0,
+                  records: rows
+                    .filter((r) => !r.deletedAt)
+                    .map((r) => ({
+                      userId: r.userId,
+                      score: r.score,
+                      feel: r.feel,
+                      comment: r.comment,
+                      ...(e.category === "FM" && r.mods
+                        ? { mods: r.mods }
+                        : {}),
+                      version: r.version,
+                      updatedAt: r.updatedAt.toISOString(),
+                      stale: !compatibleKeys.has(r.contextKey),
+                    })),
+                };
+              });
+              const [first, ...additional] = variants;
               return {
                 ...e,
                 context: key,
-                ownVersion:
-                  records.find(
-                    (r) => r.entryId === e.id && r.userId === actor.osuId,
-                  )?.version ?? 0,
-                records: records
-                  .filter((r) => r.entryId === e.id && !r.deletedAt)
-                  .map((r) => ({
-                    userId: r.userId,
-                    score: r.score,
-                    feel: r.feel,
-                    comment: r.comment,
-                    version: r.version,
-                    updatedAt: r.updatedAt.toISOString(),
-                    stale: !compatibleKeys.has(r.contextKey),
-                  })),
+                ownVersion: first.ownVersion,
+                records: first.records,
+                ...(e.category === "FM" ? { fmVariants: additional } : {}),
               };
             }),
           }
@@ -341,6 +354,7 @@ export async function playerPracticeCommand(
     throw new HttpError(400, "Enter a valid practice score, feel and comment.");
   const p = parsed.data,
     hash = digest(p);
+  const variant = p.variant ?? 1;
   return db().transaction(async (tx) => {
     await tx
       .select({ slug: editionState.slug })
@@ -380,6 +394,15 @@ export async function playerPracticeCommand(
         );
       return { saved: true, version: receipt.after.version };
     }
+    const fm = entry.entry.category === "FM";
+    if (
+      !fm &&
+      (variant !== 1 || (p.action === "save_practice" && p.mods != null))
+    )
+      throw new HttpError(
+        400,
+        "Mod combinations are only available for FM practice.",
+      );
     const key = digest(
       practiceContextValue({
         ...entry.entry,
@@ -400,6 +423,7 @@ export async function playerPracticeCommand(
           eq(playerPracticeRecords.editionSlug, slug),
           eq(playerPracticeRecords.userId, actor.osuId),
           eq(playerPracticeRecords.entryId, p.entryId),
+          eq(playerPracticeRecords.variant, variant),
         ),
       )
       .for("update");
@@ -416,8 +440,13 @@ export async function playerPracticeCommand(
             score: p.score,
             feel: p.feel === undefined ? (before?.feel ?? null) : p.feel,
             comment: p.comment,
+            mods: fm
+              ? p.mods === undefined
+                ? (before?.mods ?? null)
+                : p.mods
+              : null,
           }
-        : { score: null, feel: null, comment: "" }),
+        : { score: null, feel: null, comment: "", mods: null }),
       rating: null,
       accuracy: null,
       deletedAt: p.action === "delete_practice" ? new Date() : null,
@@ -439,6 +468,7 @@ export async function playerPracticeCommand(
             editionSlug: slug,
             userId: actor.osuId,
             entryId: p.entryId,
+            variant,
           })
           .returning();
     await tx.insert(playerWorkspaceEvents).values({

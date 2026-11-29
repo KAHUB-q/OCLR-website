@@ -2252,6 +2252,10 @@ export const playerPracticeRecords = pgTable(
       .references(() => users.osuId, { onDelete: "cascade" }),
     // Keep the original context if an organizer replaces/removes a map slot.
     entryId: uuid("entry_id").notNull(),
+    variant: integer("variant").notNull().default(1),
+    mods: text("mods").$type<
+      import("@/lib/player-workspace-model").FmPracticeMod
+    >(),
     beatmapId: bigint("beatmap_id", { mode: "number" }).notNull(),
     contextKey: text("context_key").notNull(),
     score: bigint("score", { mode: "number" }),
@@ -2270,10 +2274,11 @@ export const playerPracticeRecords = pgTable(
       .defaultNow(),
   },
   (t) => [
-    unique("player_practice_owner_entry_unique").on(
+    unique("player_practice_owner_entry_variant_unique").on(
       t.editionSlug,
       t.userId,
       t.entryId,
+      t.variant,
     ),
     index("player_practice_entry_idx").on(t.editionSlug, t.entryId),
     check(
@@ -2294,6 +2299,11 @@ export const playerPracticeRecords = pgTable(
       sql`${t.feel} IS NULL OR ${t.feel} IN ('bad', 'normal', 'good')`,
     ),
     check("player_practice_version_valid", sql`${t.version} > 0`),
+    check("player_practice_variant_valid", sql`${t.variant} BETWEEN 1 AND 3`),
+    check(
+      "player_practice_mods_valid",
+      sql`${t.mods} IS NULL OR ${t.mods} IN ('NM', 'HD', 'HR', 'EZ', 'HD+HR', 'HD+EZ')`,
+    ),
   ],
 );
 

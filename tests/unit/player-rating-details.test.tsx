@@ -76,7 +76,7 @@ it("labels SIP sources separately and shows profile ETX ratings to two decimal p
   ).toBe(0);
 });
 
-it("plots ETX mods, SIP mods and SIP skills separately with zero values and gaps", () => {
+it("plots ETX mods and SIP skills separately with zero values and gaps", () => {
   const ratings = profileRatingsSchema.parse({
     otr: null,
     sip: {
@@ -113,7 +113,6 @@ it("plots ETX mods, SIP mods and SIP skills separately with zero values and gaps
       new RegExp(`aria-labelledby="player-rating-${id}">(.*?)</article>`),
     )?.[1];
   const etx = card("etx-mods");
-  const sipMods = card("sip-mods");
   const sipSkills = card("sip-skills");
   expect(etx).toContain("ETX · Mod ratings");
   expect(etx).toContain(">10</text>");
@@ -121,11 +120,7 @@ it("plots ETX mods, SIP mods and SIP skills separately with zero values and gaps
   expect(etx).toContain(">5.00");
   expect(etx).toContain('cx="160" cy="120"');
   expect(etx?.match(/ L /g)).toHaveLength(1);
-  expect(sipMods).toContain("SIP · Mod ratings");
-  expect(sipMods).toContain(">15</text>");
-  expect(sipMods).toContain(">0.00");
-  expect(sipMods).toContain(">12.25");
-  expect(sipMods).not.toMatch(/2450|>FM<|8\.75/);
+  expect(html).not.toContain("SIP · Mod ratings");
   expect(sipSkills).toContain("SIP · Skillset ratings");
   expect(sipSkills).toContain(">High AR</text>");
   expect(sipSkills).toContain(">8.75");
@@ -137,7 +132,7 @@ it("plots ETX mods, SIP mods and SIP skills separately with zero values and gaps
     <PlayerRatingRadar ratings={{ ...ratings, etx: null }} />,
   );
   expect(sipOnly).not.toContain("ETX · Mod ratings");
-  expect(sipOnly.match(/<article/g)).toHaveLength(2);
+  expect(sipOnly.match(/<article/g)).toHaveLength(1);
 });
 
 it("omits charts for saved overall ratings without category values", () => {

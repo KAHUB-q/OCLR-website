@@ -5,7 +5,8 @@ import type { BroadcastBoard } from "@/lib/draft-types";
 import { sipSkillsets } from "@/lib/sip-rating-model";
 import { getModInfo } from "@/lib/mod-colors";
 import { accentForColor, accentForColors } from "@/lib/panel-accent";
-import type { ProfileRatings } from "@/lib/profile-ratings-model";
+import { profileSipTotal, type ProfileRatings } from "@/lib/profile-ratings-model";
+import { formatProfileRatingNumber } from "./player-profile-ratings";
 import { RATING_COLORS } from "@/lib/rating-colors";
 import accentStyles from "./panel-accent.module.css";
 import {
@@ -17,13 +18,6 @@ import {
 } from "./broadcast-radar-motion";
 import modStyles from "./player-mod-usage.module.css";
 import styles from "./player-rating-radar.module.css";
-
-const sipMods = [
-  ["NM", "NoMod"],
-  ["HD", "Hidden"],
-  ["HR", "Hard Rock"],
-  ["DT", "Double Time"],
-] as const;
 
 const rings = [0.2, 0.4, 0.6, 0.8, 1];
 
@@ -51,21 +45,28 @@ function RatingPlot({
   highlighted,
   onPreview,
   broadcast,
+  centerValue,
 }: {
   axes: RatingAxis[];
   locale: string;
   highlighted: string | null;
   onPreview?: (label: string | null) => void;
   broadcast?: "etx" | "sip";
+  centerValue?: string;
 }) {
   const gradient = useId();
   const highest = Math.max(10, ...axes.map(({ value }) => value ?? 0));
   const rounded = Math.ceil(highest / rings.length) * rings.length;
+  const isProfileRadar =
+    axes.length === etxMods.length || axes.length === sipSkillsets.length;
+  const minimum = isProfileRadar ? 4 : 0;
   const maximum = broadcast
     ? broadcastRadarMaximum
-    : Number.isFinite(rounded)
-      ? rounded
-      : highest;
+    : isProfileRadar
+      ? 7
+      : Number.isFinite(rounded)
+        ? rounded
+        : highest;
   const ticks = new Intl.NumberFormat(locale, {
     notation: maximum >= 1e4 ? "scientific" : "standard",
     maximumFractionDigits: 1,
@@ -77,7 +78,10 @@ function RatingPlot({
   const points = axes.map(({ value }, index) =>
     value === null
       ? null
-      : pointOnAxis(directions[index], (value / maximum) * radius),
+      : pointOnAxis(
+          directions[index],
+          ((value - minimum) / (maximum - minimum)) * radius,
+        ),
   );
   const complete = points.every((point) => point !== null);
   const segments = complete
@@ -92,7 +96,9 @@ function RatingPlot({
         .join(" ")
         .trim();
   const values = axes.map(({ value }) =>
-    value === null ? null : Math.min(1, Math.max(0, value / maximum)),
+    value === null
+      ? null
+      : Math.min(1, Math.max(0, (value - minimum) / (maximum - minimum))),
   );
   const frame = broadcast ? radarFrame(values) : null;
   const geometry = frame && radarGeometry(frame);
@@ -133,6 +139,16 @@ function RatingPlot({
           </g>
         );
       })}
+      {rings.map((ring) => (
+        <text
+          className={styles.tick}
+          key={ring}
+          x={center.x + 5}
+          y={center.y - radius * ring - 3}
+        >
+          {ticks.format(minimum + (maximum - minimum) * ring)}
+        </text>
+      ))}
       {frame && geometry ? (
         <>
           <defs>
@@ -208,16 +224,6 @@ function RatingPlot({
       ) : (
         segments && <path className={styles.outline} d={segments} fill="none" />
       )}
-      {rings.map((ring) => (
-        <text
-          className={styles.tick}
-          key={ring}
-          x={center.x + 5}
-          y={center.y - radius * ring - 3}
-        >
-          {ticks.format(maximum * ring)}
-        </text>
-      ))}
       {!broadcast &&
         points.map((point, index) => {
           const { mod, label } = axes[index];
@@ -241,6 +247,17 @@ function RatingPlot({
             )
           );
         })}
+      {centerValue && (
+        <text
+          className={styles.centerValue}
+          x={center.x}
+          y={center.y}
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {centerValue}
+        </text>
+      )}
     </svg>
   );
 }
@@ -249,10 +266,12 @@ function RatingPanel({
   id,
   title,
   axes,
+  centerValue,
 }: {
   id: string;
   title: string;
   axes: RatingAxis[];
+  centerValue: string;
 }) {
   const tr = useAppTranslations();
   const [selected, setSelected] = useState<string | null>(null);
@@ -282,14 +301,20 @@ function RatingPanel({
       style={accent}
       aria-labelledby={id}
     >
-      <h3 id={id}>{title}</h3>
       <div className={styles.content}>
-        <RatingPlot
-          axes={axes}
-          locale={tr.locale}
-          highlighted={highlighted}
-          onPreview={setPreview}
-        />
+        <div className={styles.visual}>
+          <RatingPlot
+            axes={axes}
+            locale={tr.locale}
+            highlighted={highlighted}
+            onPreview={setPreview}
+            centerValue={centerValue}
+          />
+          <h3 className={styles.sectionTitle} id={id}>
+            {title}
+          </h3>
+          <span className="sr-only">{centerValue}</span>
+        </div>
         <ul className={styles.values} role="list">
           {axes.map(({ label, mod, value }) => {
             const color = mod ? getModInfo(mod) : null;
@@ -359,10 +384,23 @@ function RatingPanel({
 export function PlayerRatingRadar({ ratings }: { ratings?: ProfileRatings }) {
   const tr = useAppTranslations();
   const sip = ratings?.sip.api?.snapshot;
+  const sipTotal = profileSipTotal(ratings);
+  const skillLabels = {
+    Aim: tr("Aim"),
+    Tapping: tr("Tapping"),
+    "Low AR": tr("Low AR"),
+    "High AR": tr("High AR"),
+    "High BPM": tr("High BPM"),
+    Precision: tr("Precision"),
+    Technical: tr("Technical"),
+  };
   const panels = [
     {
       id: "player-rating-etx-mods",
       title: `${tr("ETX")} · ${tr("Mod ratings")}`,
+      centerValue: ratings?.etx
+        ? formatProfileRatingNumber(tr.locale, ratings.etx.value, 2)
+        : tr("No rating data"),
       axes: etxMods.map((mod) => ({
         label: mod,
         mod,
@@ -370,19 +408,13 @@ export function PlayerRatingRadar({ ratings }: { ratings?: ProfileRatings }) {
       })),
     },
     {
-      id: "player-rating-sip-mods",
-      title: `${tr("SIP")} · ${tr("Mod ratings")}`,
-      axes: sipMods.map(([mod, name]) => ({
-        label: mod,
-        mod,
-        value: starRating(sip?.modifications?.[name]?.sr),
-      })),
-    },
-    {
       id: "player-rating-sip-skills",
       title: `${tr("SIP")} · ${tr("Skillset ratings")}`,
+      centerValue: sipTotal === null
+        ? tr("No rating data")
+        : formatProfileRatingNumber(tr.locale, sipTotal),
       axes: sipSkillsets.map((label) => ({
-        label,
+        label: skillLabels[label],
         value: starRating(sip?.skillsets?.[label]?.sr),
       })),
     },

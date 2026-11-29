@@ -92,13 +92,15 @@ test.describe("published osu! profiles", () => {
     ).toBeVisible();
     for (const name of [
       "ETX · Mod ratings",
-      "SIP · Mod ratings",
       "SIP · Skillset ratings",
     ]) {
       await expect(
         page.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
     }
+    await expect(
+      page.getByRole("heading", { name: "SIP · Mod ratings", exact: true }),
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "About the ETX rating" }).click();
     const note = page.locator("[popover]:popover-open");
     await expect(note).toContainText("0.00 ★");

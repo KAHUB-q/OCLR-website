@@ -37,6 +37,8 @@ function number(locale: string, value: number, fractionDigits?: number) {
   }).format(value);
 }
 
+export { number as formatProfileRatingNumber };
+
 function EtxTotal({
   etx,
   fractionDigits,

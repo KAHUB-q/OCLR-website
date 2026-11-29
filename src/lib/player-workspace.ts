@@ -278,12 +278,13 @@ export async function playerTimetableWorkspace(
   actor: User,
   slug: string,
   ownerId = actor.osuId,
+  reader?: Reader,
 ) {
   assertDirectPlayerWorkspace();
   if (!Number.isSafeInteger(ownerId) || ownerId <= 0)
     throw new HttpError(400, "Choose a valid player.");
-  return readOnlyData(async () => {
-    const c = await context(db(), actor, slug);
+  async function read(snapshot: Reader) {
+    const c = await context(snapshot, actor, slug);
     const visible = c.captain
       ? c.roster
       : [{ osuId: actor.osuId, username: actor.username }];
@@ -293,7 +294,7 @@ export async function playerTimetableWorkspace(
         403,
         "You may only view your own timetable or your current team's timetable as captain.",
       );
-    const rows = await db()
+    const rows = await snapshot
       .select(seasonAvailabilityReadColumns)
       .from(playerSeasonAvailability)
       .where(
@@ -325,7 +326,8 @@ export async function playerTimetableWorkspace(
       version: row?.version ?? 0,
       updatedAt: row ? row.updatedAt.toISOString() : null,
     };
-  });
+  }
+  return reader ? read(reader) : readOnlyData(() => read(db()));
 }
 
 export async function playerPracticeCommand(

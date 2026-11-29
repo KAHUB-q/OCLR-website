@@ -13,7 +13,7 @@ test("FM tabs keep edits and save each variant independently", async ({
   await page.goto("/practice-records?fm");
   await page.getByRole("tab", { name: "FM", exact: true }).click();
   const tabs = page.getByRole("tablist", { name: "Mod combinations · FM1" });
-  await expect(tabs.getByRole("tab")).toHaveText(["HD", "HR", "HD+HR"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["HD", "HR", "NM"]);
   const form = page.getByRole("form", { name: /^My practice: FM1/ });
   const score = form.getByLabel("Practice score", { exact: true });
   const combination = form.getByRole("combobox", {

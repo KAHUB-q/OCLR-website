@@ -30,7 +30,7 @@ import styles from "./player-workspace.module.css";
 type Entry = NonNullable<PracticeWorkspace["pool"]>["entries"][number];
 type PracticeRecord = Entry["records"][number];
 const empty: PracticeValue = { score: null, feel: null, comment: "" };
-const defaultFmMods = { 1: "HD", 2: "HR", 3: "HD+HR" } as const;
+const defaultFmMods = { 1: "HD", 2: "HR", 3: "NM" } as const;
 const autosaveDelay = 750;
 function practiceParticipants(data: PracticeWorkspace) {
   return [

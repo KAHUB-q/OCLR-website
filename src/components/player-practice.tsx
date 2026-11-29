@@ -17,6 +17,7 @@ import {
   slotLabel,
 } from "@/lib/mappool-model";
 import { beatmapLinks } from "@/lib/beatmap-links";
+import { slotModInfo } from "@/lib/mod-colors";
 import { BeatmapCover } from "./beatmap-cover";
 import { EmptyState } from "./ui";
 import { SheetIcon } from "./sheet-icon";
@@ -177,6 +178,7 @@ function PracticeEntry({
     setValue((current) => ({ ...current, ...changes }));
   }
   const label = slotLabel(entry.category, entry.position);
+  const slotMod = slotModInfo(label);
   const visibleRecords = [
     ...entry.records.filter((record) => record.userId !== data.actorId),
     ...(exists
@@ -347,7 +349,12 @@ function PracticeEntry({
           </div>
           <div className={styles.mapHeading}>
             <div className={styles.mapTop}>
-              <span className="badge">{label}</span>
+              <span
+                className={styles.slotBadge}
+                style={{ background: slotMod.bg, color: slotMod.color }}
+              >
+                {label}
+              </span>
               <button
                 type="button"
                 className={`secondary ${styles.copyButton}`}
@@ -510,7 +517,52 @@ export function PlayerPractice({
   ).length;
   const ownWidth =
     teammateCount < players.length ? " + var(--practice-own-width)" : "";
+  const poolPanel = useRef<HTMLElement>(null);
+  const poolFrame = useRef<HTMLDialogElement>(null);
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const updateFullscreen = () => {
+      const element = document.fullscreenElement;
+      setFullscreen(element !== null && element === poolPanel.current);
+    };
+    document.addEventListener("fullscreenchange", updateFullscreen);
+    return () => {
+      document.removeEventListener("fullscreenchange", updateFullscreen);
+    };
+  }, []);
+
+  async function toggleFullscreen() {
+    const panel = poolPanel.current;
+    const frame = poolFrame.current;
+    if (!panel || !frame) return;
+    if (frame.open) {
+      frame.close();
+    } else if (document.fullscreenElement === panel) {
+      await document.exitFullscreen();
+    } else {
+      if (document.fullscreenEnabled && panel.requestFullscreen) {
+        try {
+          await panel.requestFullscreen();
+          return;
+        } catch {
+          // Embedded previews can deny native fullscreen.
+        }
+      }
+      if (!frame.isConnected || frame.open) return;
+      frame.showModal();
+      setExpanded(true);
+      fullscreenButton.current?.focus();
+    }
+  }
+
+  const isFullscreen = fullscreen || expanded;
+  const fullscreenLabel = isFullscreen
+    ? tr("Exit full screen")
+    : tr("Full screen");
   return (
     <div className={styles.workspace}>
       <div className={styles.practiceToolbar}>
@@ -566,88 +618,117 @@ export function PlayerPractice({
         </p>
       )}
       {data.pool?.entries.length ? (
-        <section
-          id="practice-pool-panel"
-          role="tabpanel"
-          aria-labelledby={`practice-pool-tab-${data.pool.id}`}
-          className={styles.practicePool}
+        <dialog
+          ref={poolFrame}
+          aria-label={tr("Team practice records")}
+          className={styles.practiceFrame}
+          onClose={() => {
+            setExpanded(false);
+            fullscreenButton.current?.focus();
+          }}
         >
-          <PracticeTabs
-            id="practice-mod-tab"
-            label={tr("Mods")}
-            items={filters}
-            value={filter.id}
-            panel={() => "practice-mod-panel"}
-            onChange={(id) => {
-              setSelectedMod(id);
-              if (viewport.current) viewport.current.scrollTop = 0;
-            }}
-          />
-          <div
-            id="practice-mod-panel"
+          <section
+            ref={poolPanel}
+            id="practice-pool-panel"
             role="tabpanel"
-            aria-labelledby={`practice-mod-tab-${filter.id}`}
-            className={styles.modPanel}
+            aria-labelledby={`practice-pool-tab-${data.pool.id}`}
+            className={styles.practicePool}
           >
-            <div
-              ref={viewport}
-              className={styles.comparisonViewport}
-              role="region"
-              aria-label={recordsLabel}
-              tabIndex={0}
-            >
-              <table
-                className={styles.comparisonTable}
-                style={{
-                  minWidth: `calc(var(--practice-map-width)${ownWidth} + ${teammateCount} * var(--practice-teammate-width))`,
-                }}
+            <div className={styles.practiceToolbar}>
+              <div className={styles.poolTabs}>
+                <PracticeTabs
+                  id="practice-mod-tab"
+                  label={tr("Mods")}
+                  items={filters}
+                  value={filter.id}
+                  panel={() => "practice-mod-panel"}
+                  onChange={(id) => {
+                    setSelectedMod(id);
+                    if (viewport.current) viewport.current.scrollTop = 0;
+                  }}
+                />
+              </div>
+              <button
+                ref={fullscreenButton}
+                type="button"
+                className={`secondary ${styles.iconButton}`}
+                aria-label={fullscreenLabel}
+                title={fullscreenLabel}
+                onClick={toggleFullscreen}
               >
-                <colgroup>
-                  <col style={{ width: "var(--practice-map-width)" }} />
-                  {players.map((player) => (
-                    <col
-                      key={player.osuId}
-                      style={{
-                        width:
-                          player.osuId === data.actorId
-                            ? "var(--practice-own-width)"
-                            : "var(--practice-teammate-width)",
-                      }}
+                <SheetIcon
+                  kind={isFullscreen ? "fullscreen-exit" : "fullscreen"}
+                />
+              </button>
+            </div>
+            <div
+              id="practice-mod-panel"
+              role="tabpanel"
+              aria-labelledby={`practice-mod-tab-${filter.id}`}
+              className={styles.modPanel}
+            >
+              <div
+                ref={viewport}
+                className={styles.comparisonViewport}
+                role="region"
+                aria-label={recordsLabel}
+                tabIndex={0}
+              >
+                <table
+                  className={styles.comparisonTable}
+                  style={{
+                    minWidth: `calc(var(--practice-map-width)${ownWidth} + ${teammateCount} * var(--practice-teammate-width))`,
+                  }}
+                >
+                  <colgroup>
+                    <col style={{ width: "var(--practice-map-width)" }} />
+                    {players.map((player) => (
+                      <col
+                        key={player.osuId}
+                        style={{
+                          width:
+                            player.osuId === data.actorId
+                              ? "var(--practice-own-width)"
+                              : "var(--practice-teammate-width)",
+                        }}
+                      />
+                    ))}
+                  </colgroup>
+                  <caption className="sr-only">{recordsLabel}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{tr("Beatmap")}</th>
+                      {players.map((player) => (
+                        <th
+                          scope="col"
+                          key={player.osuId}
+                          data-own={player.osuId === data.actorId}
+                        >
+                          {player.username}
+                          {player.osuId === data.actorId && (
+                            <small>{tr("My practice")}</small>
+                          )}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  {entries.map((entry) => (
+                    <PracticeEntry
+                      key={`${entry.id}-${entry.context}-${entry.ownVersion}`}
+                      slug={slug}
+                      data={data}
+                      entry={entry}
+                      onDirty={onDirty}
+                      hidden={
+                        filter.id !== "all" && entry.category !== filter.id
+                      }
                     />
                   ))}
-                </colgroup>
-                <caption className="sr-only">{recordsLabel}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{tr("Beatmap")}</th>
-                    {players.map((player) => (
-                      <th
-                        scope="col"
-                        key={player.osuId}
-                        data-own={player.osuId === data.actorId}
-                      >
-                        {player.username}
-                        {player.osuId === data.actorId && (
-                          <small>{tr("My practice")}</small>
-                        )}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                {entries.map((entry) => (
-                  <PracticeEntry
-                    key={`${entry.id}-${entry.context}-${entry.ownVersion}`}
-                    slug={slug}
-                    data={data}
-                    entry={entry}
-                    onDirty={onDirty}
-                    hidden={filter.id !== "all" && entry.category !== filter.id}
-                  />
-                ))}
-              </table>
+                </table>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </dialog>
       ) : (
         <EmptyState title={tr("No practice maps yet")}>
           {tr("Published mappool entries will appear here automatically.")}

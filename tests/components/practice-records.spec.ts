@@ -414,9 +414,68 @@ test("leaves the Mod tabs without activating an arrow-focused tab", async ({
   await expect(nm).toBeFocused();
   await expect(hd).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Full screen" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(
     page.getByRole("region", { name: "Team practice records · HD" }),
   ).toBeFocused();
   await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Full screen" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
   await expect(hd).toBeFocused();
+});
+
+test("expands the same practice table and exits without losing its filter or edits", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/practice-records?locale=en");
+  const panel = page.locator("#practice-pool-panel");
+  const enter = page.getByRole("button", { name: "Full screen", exact: true });
+  const exit = page.getByRole("button", {
+    name: "Exit full screen",
+    exact: true,
+  });
+  await expect(panel.getByText("NM1", { exact: true })).toHaveCSS(
+    "background-color",
+    "rgb(34, 172, 56)",
+  );
+  await expect(panel.getByText("HD1", { exact: true })).toHaveCSS(
+    "background-color",
+    "rgb(248, 181, 81)",
+  );
+  const hd = panel.getByRole("tab", { name: "HD", exact: true });
+  await hd.click();
+  const score = panel.getByRole("spinbutton", {
+    name: "Practice score",
+    exact: true,
+  });
+  await score.fill("810000");
+  await enter.click();
+  await expect(exit).toBeVisible();
+  await expect
+    .poll(() =>
+      panel.evaluate((element) => document.fullscreenElement === element),
+    )
+    .toBe(true);
+  await expect(hd).toHaveAttribute("aria-selected", "true");
+  await expect(score).toHaveValue("810000");
+  await exit.click();
+  await expect(enter).toBeVisible();
+
+  await panel.evaluate((element) => {
+    element.requestFullscreen = async () => {
+      throw new DOMException("Synthetic fullscreen denial", "NotAllowedError");
+    };
+  });
+  await enter.click();
+  const dialog = page.getByRole("dialog", { name: "Team practice records" });
+  await expect(dialog).toBeVisible();
+  await expect(exit).toBeFocused();
+  const bounds = await dialog.boundingBox();
+  expect(bounds).toMatchObject({ x: 0, y: 0, ...page.viewportSize() });
+  await page.keyboard.press("Escape");
+  await expect(enter).toBeFocused();
+  await expect(hd).toHaveAttribute("aria-selected", "true");
+  await expect(score).toHaveValue("810000");
 });

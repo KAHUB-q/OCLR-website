@@ -135,14 +135,15 @@ describe("shared public and staff BWS display", () => {
     expect(html).toContain('<strong class="bws-value">');
     expect(html).not.toContain("bws-value--rank-tier");
   });
-  it("shows the o!TR rating with its source and fetch time", () => {
+  it("floors the o!TR rating and retains its source and fetch time", () => {
     const html = render(10000, 1234, false, "compact", null, {
-      value: 1572.48,
+      value: 1572.98,
       fetchedAt: "2026-11-10T02:30:00.000Z",
       profileUrl: "https://otr.stagec.net/players/321?ruleset=0",
     });
     expect(html.indexOf(">o!TR<")).toBeGreaterThan(html.indexOf(">OII<"));
-    expect(html).toContain(">1,572.48</strong>");
+    expect(html).toContain(">1,572</strong>");
+    expect(html).not.toContain("1,572.98");
     expect(html).toContain(
       'href="https://otr.stagec.net/players/321?ruleset=0"',
     );
@@ -151,7 +152,7 @@ describe("shared public and staff BWS display", () => {
       "No rating data",
     );
   });
-  it("shows SIP and ETX totals after o!TR and preserves zero and ETX status", () => {
+  it("does not repeat SIP and ETX ratings in the BWS card", () => {
     const fetchedAt = "2026-11-10T02:30:00.000Z";
     const sipImportTime = "2026-11-11T02:30:00.000Z";
     const etxReadTime = "2026-11-12T02:30:00.000Z";
@@ -170,32 +171,19 @@ describe("shared public and staff BWS display", () => {
       },
     };
     const html = render(10000, 1234, false, "compact", null, null, ratings);
-    expect(html).toMatch(/>o!TR<[\s\S]*>SIP<[\s\S]*>0<\/strong>[\s\S]*>ETX</);
-    expect(html).toContain('<strong class="bws-value">6.23 ★</strong>');
-    expect(html).toContain("Provisional rating");
-    expect(html).toContain("Outdated rating");
-    expect(html).toContain("<dt>NM</dt><dd>3.50 ★</dd>");
-    expect(html).not.toContain('<strong class="bws-value">3.50 ★</strong>');
-    expect(html).toContain(`dateTime="${fetchedAt}"`);
-    expect(html).toContain(`dateTime="${etxReadTime}"`);
+    for (const card of [
+      html,
+      render(10000, 1234, false, "compact", null, null, null),
+    ]) {
+      expect(card).toContain(">o!TR<");
+      expect(card).not.toContain(">SIP<");
+      expect(card).not.toContain(">ETX<");
+      expect(card).not.toContain('aria-label="About the SIP rating"');
+      expect(card).not.toContain('aria-label="About the ETX rating"');
+    }
+    expect(html).not.toContain(fetchedAt);
     expect(html).not.toContain(sipImportTime);
-
-    const withCsv = render(10000, 1234, false, "compact", null, null, {
-      ...ratings,
-      sip: { ...ratings.sip, api: null },
-    });
-    expect(withCsv).toContain(`dateTime="${sipImportTime}"`);
-    expect(withCsv).not.toContain(fetchedAt);
-
-    const empty = render(10000, 1234, false, "compact", null, null, null);
-    expect(
-      empty.match(/<span class="bws-card-state">No rating data<\/span>/g),
-    ).toHaveLength(3);
-    expect(empty).toContain('aria-label="About the SIP rating"');
-    expect(empty).toContain('aria-label="About the ETX rating"');
-    expect(empty).toContain("osu!standard tournament rating from SkillIssue.");
-    expect(empty).toContain("osu!standard tournament rating from Elitebotix.");
-    expect(empty).not.toContain("Rating fetched");
+    expect(html).not.toContain(etxReadTime);
   });
   it("shows the plain rank and pp while badges await review", () => {
     expect(render(null, 0)).toContain('class="bws-value">0</strong>');

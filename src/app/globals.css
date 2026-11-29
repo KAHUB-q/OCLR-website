@@ -3095,8 +3095,11 @@ html:not([data-theme="dark"])
 /* Bare glyph: shared and appearance-specific button material (gradient,
    purple glow, tall min-height, rounded box) must not leak into the note
    trigger, so this reset out-specifies the themed `button` rules. */
-.bws-card .bws-card-note-trigger,
-html[data-appearance] .themed-site .bws-card button.bws-card-note-trigger {
+:is(.bws-card, .archive-map-credits) .bws-card-note-trigger,
+html[data-appearance]
+  .themed-site
+  :is(.bws-card, .archive-map-credits)
+  button.bws-card-note-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3117,10 +3120,11 @@ html[data-appearance] .themed-site .bws-card button.bws-card-note-trigger {
   transform: none;
   cursor: help;
 }
-.bws-card .bws-card-note-trigger:is(:hover, :focus-visible, :active),
+:is(.bws-card, .archive-map-credits)
+  .bws-card-note-trigger:is(:hover, :focus-visible, :active),
 html[data-appearance]
   .themed-site
-  .bws-card
+  :is(.bws-card, .archive-map-credits)
   button.bws-card-note-trigger:is(:hover, :focus-visible, :active) {
   border: 0;
   background: transparent;
@@ -3131,7 +3135,7 @@ html[data-appearance]
 }
 html[data-appearance]
   .themed-site
-  .bws-card
+  :is(.bws-card, .archive-map-credits)
   button.bws-card-note-trigger:focus-visible {
   outline: 2px solid var(--site-accent, var(--color-accent));
   outline-offset: 2px;
@@ -6218,39 +6222,7 @@ body:has([data-broadcast]) .site-shell {
   min-width: 0;
 }
 .archive-pool-stages {
-  display: flex;
-  gap: 0.25rem;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--site-border);
-  scrollbar-width: thin;
-}
-.themed-site .historical-archive .archive-pool-stages a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  flex-shrink: 0;
-  padding: 0.8rem 0.9rem;
-  min-height: 44px;
-  color: var(--site-muted);
-  border-bottom: 3px solid transparent;
-  text-decoration: none;
-  font-size: var(--text-support);
-  font-weight: 700;
-  transition:
-    background 120ms,
-    color 120ms;
-}
-.themed-site .historical-archive .archive-pool-stages a[aria-current="page"] {
-  color: var(--site-foreground);
-  border-bottom-color: var(--site-accent);
-}
-.themed-site .historical-archive .archive-pool-stages a:hover {
-  color: var(--site-foreground);
-  background: var(--site-raised);
-}
-.archive-pool-count {
-  font-size: var(--text-label);
-  font-variant-numeric: tabular-nums;
+  min-width: 0;
 }
 .archive-pool-toolbar {
   display: flex;
@@ -6308,7 +6280,7 @@ body:has([data-broadcast]) .site-shell {
 }
 .archive-map-list > li {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) minmax(16rem, 20rem) auto;
+  grid-template-columns: 4.5rem minmax(0, 1fr) minmax(max-content, 22rem) auto;
   gap: 0.75rem;
   align-items: center;
   padding: 0.5rem;
@@ -6360,6 +6332,13 @@ body:has([data-broadcast]) .site-shell {
   font-size: var(--text-label);
   overflow-wrap: anywhere;
 }
+.archive-map-credits > p {
+  display: inline;
+}
+.archive-map-credits > .bws-card-note {
+  margin-inline-start: 0.25rem;
+  vertical-align: middle;
+}
 .archive-map-stats {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -6376,6 +6355,24 @@ body:has([data-broadcast]) .site-shell {
   font-weight: 600;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1001px) {
+  /* Share tracks across the list so every map uses the same stat columns. */
+  .archive-map-list {
+    display: grid;
+    grid-template-columns:
+      5rem minmax(0, 1fr) repeat(7, minmax(2.5rem, max-content)) max-content;
+    column-gap: 0.75rem;
+  }
+  .archive-map-list > li {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .archive-map-list .archive-map-stats {
+    grid-column: 3 / span 7;
+    grid-template-columns: subgrid;
+    column-gap: inherit;
+  }
 }
 @media (max-width: 1000px) {
   .archive-map-list > li {
@@ -6417,14 +6414,23 @@ body:has([data-broadcast]) .site-shell {
 }
 @media (prefers-reduced-motion: reduce) {
   .archive-map-list > li,
-  .themed-site .historical-archive .archive-pool-stages a,
   .themed-site .historical-archive .archive-pools .workspace-tabs button {
     transition: none;
   }
 }
 
-.archive-pool-page > .page-heading {
+.historical-archive.archive-pool-page {
+  row-gap: 0.5rem;
+}
+.historical-archive.archive-pool-page > .page-heading {
   margin-bottom: 0;
+  padding-bottom: 0;
+}
+.historical-archive.archive-pool-page > .page-heading h1 {
+  margin-bottom: 0;
+}
+.archive-pool-page > .archive-pools {
+  padding-top: 0;
 }
 
 /* Historical pools reuse the current-edition cards without inventing live metadata. */
@@ -6438,9 +6444,6 @@ body:has([data-broadcast]) .site-shell {
 }
 .archive-map-cards .archive-map-stats {
   margin-top: 0.75rem;
-}
-.archive-pools .pool-summary p {
-  margin: 0;
 }
 @media (min-width: 1100px) {
   .archive-map-cards .archive-map-stats {

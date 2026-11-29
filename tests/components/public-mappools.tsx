@@ -11,6 +11,7 @@ import { PageHeading } from "../../src/components/ui";
 import { syntheticPublicPools } from "../fixtures/public-mappools";
 import { legacyS5Mappool } from "../fixtures/legacy-s5-mappool";
 import { archivePoolMetadata } from "../../src/lib/archive-map-metadata";
+import { archivePoolListArtwork } from "../../src/lib/archive-pool-artwork";
 import { correctS2PoolArchive } from "../../src/lib/archive-pool-correction-model";
 import earlyInventory from "../../docs/imports/early-season-mappools.json";
 import s6Files from "../../src/data/archive-file-supplements.json";
@@ -222,13 +223,18 @@ createRoot(document.getElementById("root")!).render(
               earlyPools?.map((pool) => ({
                 id: pool.id,
                 name: pool.name,
-                count: pool.maps.length,
+                artwork: (() => {
+                  const display = archivePoolMetadata(pool, earlySeason);
+                  return archivePoolListArtwork(display.pool, display.setIds);
+                })(),
                 href: `/public-mappools?archive&early-season=${earlySeason}&pool=${pool.id}`,
               })) ?? [
                 {
                   id: "archive",
                   name: "Synthetic archive",
-                  count: 1,
+                  artwork: legacy
+                    ? archivePoolListArtwork(legacy.pool, legacy.setIds)
+                    : [],
                   href: "#archive",
                 },
               ]

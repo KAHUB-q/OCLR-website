@@ -6,6 +6,7 @@ import { statisticsArchiveKey } from "@/lib/archive-statistics-key";
 import { supportsArchiveStatistics } from "@/lib/archive-statistics-model";
 import { getAppTranslations } from "@/i18n/server";
 import { archivePoolMetadata } from "@/lib/archive-map-metadata";
+import { archivePoolListArtwork } from "@/lib/archive-pool-artwork";
 import { attachArchiveDifficulties } from "@/lib/saved-difficulty";
 import { catalogDifficulty } from "@/lib/difficulty-catalog";
 import { archiveArtworkLookup } from "@/lib/archive-artwork";
@@ -826,20 +827,32 @@ async function HistoricalArchiveContent({
     if (section === "pool" && !pool) notFound();
     if (pool && !preview && !remoteMode())
       [pool] = (await attachArchiveDifficulties({ ...a, pools: [pool] })).pools;
-    const display = pool ? archivePoolMetadata(pool, a.editionSlug) : null;
-    const artwork =
-      pool && display
-        ? await archiveArtworkLookup(
-            display.pool.maps
+    const displays = a.pools.map((stage) =>
+      archivePoolMetadata(
+        pool && stage.id === pool.id ? pool : stage,
+        a.editionSlug,
+      ),
+    );
+    const display = displays.find((stage) => stage.pool.id === pool?.id);
+    const savedSetIds = Object.assign(
+      {},
+      ...displays.map((stage) => stage.setIds),
+    ) as Record<number, number>;
+    const artwork = display
+      ? await archiveArtworkLookup(
+          displays.flatMap((stage) =>
+            stage.pool.maps
               .flatMap((m) => [m.beatmapId, m.originalId ?? null])
               .filter(
                 (id) =>
                   id !== null &&
-                  !display.setIds[id] &&
-                  !display.missingBeatmapIds.includes(id),
+                  !savedSetIds[id] &&
+                  !stage.missingBeatmapIds.includes(id),
               ),
-          )
-        : null;
+          ),
+        )
+      : null;
+    const artworkSetIds = { ...artwork?.setIds, ...savedSetIds };
     title = tr("Mappools");
     content =
       pool && display ? (
@@ -854,16 +867,16 @@ async function HistoricalArchiveContent({
                 m.difficultySnapshot ?? catalogDifficulty(m.beatmapId),
             })),
           }}
-          artworkSetIds={{ ...artwork?.setIds, ...display.setIds }}
+          artworkSetIds={artworkSetIds}
           missingBeatmapIds={[
             ...display.missingBeatmapIds,
             ...(artwork?.missingBeatmapIds ?? []),
           ]}
-          stages={a.pools.map((p) => ({
-            id: p.id,
-            name: mappoolDisplayName(tr, p.name, p.id),
-            count: p.maps.length,
-            href: href("mappools", p.id),
+          stages={displays.map(({ pool: stage }) => ({
+            id: stage.id,
+            name: mappoolDisplayName(tr, stage.name, stage.id),
+            artwork: archivePoolListArtwork(stage, artworkSetIds),
+            href: href("mappools", stage.id),
           }))}
         />
       ) : (

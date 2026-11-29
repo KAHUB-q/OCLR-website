@@ -1,0 +1,59 @@
+.card {
+  scroll-snap-align: start;
+}
+
+.art {
+  position: absolute;
+  inset: -8px;
+  z-index: 0;
+  opacity: 0.4;
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+.card[aria-current="page"] .art {
+  filter: none;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  transform: scale(1.2);
+}
+
+.current {
+  /* Keep shrinking through the 5s hold and the following 1s crossfade. */
+  animation: stage-zoom-out 6s linear both;
+}
+
+@keyframes stage-zoom-out {
+  from {
+    transform: scale(1.2);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.incoming {
+  animation: stage-fade-in 1s ease-in-out both;
+}
+
+@keyframes stage-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer {
+    animation: none;
+    transform: scale(1);
+  }
+}

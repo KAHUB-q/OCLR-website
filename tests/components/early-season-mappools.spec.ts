@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import snapshot from "../../src/data/archive-beatmaps.json" with { type: "json" };
 
-test("early saved maps share enriched titles, difficulty, counts and missing states in every view", async ({
+test("early saved maps share enriched titles, difficulty and missing states in every view", async ({
   page,
 }, info) => {
   await page.setViewportSize({
@@ -45,7 +45,7 @@ test("early saved maps share enriched titles, difficulty, counts and missing sta
   await expect(page.locator("#map-DT5, #map-TB1")).toHaveCount(0);
   await expect(
     page.locator('.archive-pool-stages a[aria-current="page"]'),
-  ).toContainText("18");
+  ).toHaveAttribute("href", /[?&]pool=gs$/);
   await page.goto("/public-mappools?archive&early-season=s2&pool=final");
   await expect(page.locator(".archive-map-item")).toHaveCount(20);
   for (const [slot, bid] of [

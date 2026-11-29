@@ -5388,6 +5388,15 @@
     "m0da906489820": "High AR",
     "m822d4762c9e3": "High BPM",
     "mb5d65f0ae389": "Precision",
-    "me851504f43bf": "Technical"
+    "me851504f43bf": "Technical",
+    "mfcb5f40df9be": "W",
+    "m72dfcfb0c470": "L",
+    "m6b9a52727b40": "No matching relationship records yet.",
+    "m25490a10d071": "Relationship",
+    "m01749a86d000": "Relationships count shared map appearances in published or approved results. Wins and losses follow the team map result. Only opponents with at least twice as many wins as losses, or losses as wins, enter the dominance lists. Each list shows up to five players.",
+    "m41878d92574a": "Frequent teammates",
+    "ma6bf36aeacd7": "Frequent opponents",
+    "m633f8cf1d732": "Dominate opponent",
+    "m6e12bb9aedce": "Dominated by opponent"
   }
 }

@@ -12,6 +12,10 @@ import {
 } from "@/lib/player-competition-model";
 import type { ParticipatedTournamentEdition } from "@/lib/player-competition";
 import type { PlayerMapPerformance } from "@/lib/player-map-performance";
+import {
+  summarizePlayerRelationships,
+  type PlayerRelationshipEdition,
+} from "@/lib/player-relationships-model";
 import type { PlayerTimeline } from "@/lib/player-timeline";
 import { PlayerCompetition, PlayerTeamRecord } from "./player-competition";
 import { PlayerMapPerformance as PlayerMapPerformanceView } from "./player-map-performance";
@@ -49,6 +53,7 @@ export function PlayerEditionView({
   staffHistory = [],
   mapPerformance,
   mapByEdition,
+  relationships,
   mra,
   derivedPp = null,
   timelines,
@@ -69,6 +74,7 @@ export function PlayerEditionView({
   staffHistory?: StaffHistory;
   mapPerformance: PlayerMapPerformance | null;
   mapByEdition: Record<string, PlayerMapPerformance>;
+  relationships?: PlayerRelationshipEdition[];
   mra: number | null;
   derivedPp?: number | null;
   timelines: Record<string, PlayerTimeline>;
@@ -116,6 +122,17 @@ export function PlayerEditionView({
         : competition,
     [competition, selected],
   );
+  const relationshipProps = useMemo(() => {
+    const editions =
+      relationships?.filter(
+        (entry) => !selected || entry.editionSlug === selected,
+      ) ?? [];
+    return {
+      record: summarizePlayerRelationships(editions),
+      edition: selected,
+      unavailable: editions.some((entry) => entry.unavailable),
+    };
+  }, [relationships, selected]);
   const selectedMapPerformance = selected
     ? (mapByEdition[selected] ?? null)
     : mapPerformance;
@@ -231,6 +248,7 @@ export function PlayerEditionView({
           record={selectedMapPerformance}
           mra={mra}
           career={!selected}
+          relationships={relationshipProps}
         />
       )}
       {selectedCompetition && <PlayerTeamRecord record={selectedCompetition} />}

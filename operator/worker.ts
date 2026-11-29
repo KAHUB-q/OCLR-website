@@ -67,7 +67,7 @@ function save(state: string, extra = {}) {
     { mode: 0o600, flush: true },
   );
 }
-function toolEnv(target: string) {
+function toolEnv(target: string): NodeJS.ProcessEnv {
   return {
     PATH: process.env.PATH,
     NODE_ENV: "production",

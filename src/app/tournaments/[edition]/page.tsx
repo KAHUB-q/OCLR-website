@@ -13,10 +13,7 @@ import {
   type TournamentInformation,
 } from "@/lib/tournament-information";
 import "./information.css";
-import {
-  scheduleTimeZoneLabel,
-  tournamentTimeline,
-} from "@/lib/tournament-timeline";
+import { tournamentTimeline } from "@/lib/tournament-timeline";
 import { tournamentStageView } from "@/lib/tournament-stages";
 import {
   TournamentRules,
@@ -109,7 +106,7 @@ async function OverviewContent({
     name: edition.name,
     intro: publicEditionSummary(edition.summary) ?? "",
     banner: winterBanner ?? edition.branding.background,
-    timeZone: scheduleTimeZoneLabel(edition.timeZone, timeline.stages),
+    timeZone: timeline.timeZoneLabel,
     schedule: timeline.schedule,
     prizes: [],
     organization: [...roles].map(([role, members]) => ({

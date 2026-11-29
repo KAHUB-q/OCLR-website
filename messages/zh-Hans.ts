@@ -15,7 +15,7 @@ import shardd from "./zh-Hans/d.json" with { type: "json" };
 import sharde from "./zh-Hans/e.json" with { type: "json" };
 import shardf from "./zh-Hans/f.json" with { type: "json" };
 
-const messages = {
+const messages: { ui: Record<string, string> } = {
   ui: {
     ...shard0,
     ...shard1,

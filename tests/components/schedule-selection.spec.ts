@@ -32,6 +32,10 @@ async function selectRange(page: Page, mobile: boolean) {
     await page.mouse.up();
   }
 }
+async function openScheduleCalendar(page: Page) {
+  await page.getByText("Schedule calendar", { exact: true }).click();
+  await expect(page.locator(".schedule-calendar-root")).toBeVisible();
+}
 async function fillRange(page: Page, end = "22:00", start = "20:00") {
   await page
     .getByLabel("Available from: date", { exact: true })
@@ -51,6 +55,7 @@ test("removing an earlier slot keeps the edit on the same interval through save"
   page,
 }) => {
   await page.goto("/schedule-selection?fixture");
+  await openScheduleCalendar(page);
   const add = page.getByRole("button", { name: "Add time slot", exact: true });
   const rows = page.locator(".schedule-slots li");
   await fillRange(page, "21:00");
@@ -101,6 +106,7 @@ test("removing a later slot keeps the draft until the edited slot is removed", a
   page,
 }) => {
   await page.goto("/schedule-selection?fixture");
+  await openScheduleCalendar(page);
   const rows = page.locator(".schedule-slots li");
   const add = page.getByRole("button", { name: "Add time slot", exact: true });
   await fillRange(page);
@@ -123,6 +129,7 @@ test("a new slot can still be added after removing an existing slot", async ({
   page,
 }) => {
   await page.goto("/schedule-selection?fixture");
+  await openScheduleCalendar(page);
   await fillRange(page);
   const rows = page.locator(".schedule-slots li");
   await rows.first().getByRole("button", { name: "Remove" }).click();
@@ -147,6 +154,7 @@ for (const theme of ["light", "dark"]) {
     isMobile,
   }) => {
     await page.goto(`/schedule-selection?fixture&theme=${theme}`);
+    await openScheduleCalendar(page);
     await selectRange(page, isMobile);
     await expect(page.locator(".schedule-own")).toHaveCount(2);
     await fillRange(page);
@@ -169,3 +177,32 @@ for (const theme of ["light", "dark"]) {
     await expect(page.locator(".schedule-official")).toHaveCount(1);
   });
 }
+
+test("captains can draft a proposal before opening the calendar and preserve it after closing", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/schedule-selection?fixture&captain");
+  const disclosure = page.locator(".schedule-calendar-disclosure > summary");
+  const date = page.getByLabel("Proposed start: date", { exact: true });
+  const time = page.getByLabel("Proposed start: time (HH:mm)", { exact: true });
+  await expect(date).toBeVisible();
+  await expect(page.locator(".schedule-calendar-root")).toHaveCount(0);
+  await date.fill("2026-12-02");
+  await time.fill("19:00");
+  await expect(
+    page.getByRole("button", { name: "Send time proposal" }),
+  ).toBeEnabled();
+  await disclosure.press("Enter");
+  await expect(page.locator(".schedule-calendar-root")).toBeVisible();
+  await disclosure.press("Enter");
+  await expect(page.locator(".schedule-calendar-root")).toHaveCount(0);
+  await expect(date).toHaveValue("2026-12-02");
+  await expect(time).toHaveValue("19:00");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

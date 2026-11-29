@@ -94,6 +94,10 @@
   font-size: 0.75rem;
 }
 
+.dateRange {
+  flex-basis: 100%;
+}
+
 .status {
   color: #d9c5ef;
   font-size: 0.75rem;
@@ -159,5 +163,11 @@
   .arrow,
   .deadline {
     display: none;
+  }
+  .dateRange {
+    display: block;
+    padding-left: 0;
+    border-left: 0;
+    font-size: 0.625rem;
   }
 }

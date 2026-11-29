@@ -124,6 +124,7 @@ test.describe("Schedule requests #591", () => {
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(route);
+      await page.getByText("Schedule calendar", { exact: true }).click();
       await expect(page.locator(".schedule-calendar-root")).toBeVisible();
       const timeGrid = page.locator(".schedule-time-scroller");
       await expect(timeGrid).toBeVisible();
@@ -324,12 +325,17 @@ test.describe("Schedule requests #591", () => {
         .getByLabel("Request status", { exact: true })
         .selectOption("all");
       await expect(
-        staffPage.locator(".schedule-editor details summary").first(),
+        staffPage
+          .locator(
+            ".schedule-editor details:not(.schedule-calendar-disclosure) summary",
+          )
+          .first(),
       ).toBeVisible();
       const final = await (await staff.request.get(endpoint)).json();
       expect(final.fixtures[0].scheduledAt).toBe("2090-01-02T12:00:00.000Z");
       expect(final.requests[0].status).toBe("approved");
       await page.reload();
+      await page.locator(".schedule-calendar-disclosure > summary").click();
       await expect(page.locator(".schedule-calendar-root")).toBeVisible();
       for (const theme of ["light", "dark"]) {
         await page.evaluate(
@@ -353,6 +359,7 @@ test.describe("Schedule requests #591", () => {
           },
         ]);
         await page.reload();
+        await page.locator(".schedule-calendar-disclosure > summary").click();
         await expect(page.locator(".schedule-calendar-root")).toBeVisible();
         if (isMobile) await page.setViewportSize({ width: 320, height: 844 });
         expect(

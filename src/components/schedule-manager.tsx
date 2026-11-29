@@ -59,6 +59,7 @@ function FixtureEditor({
   const [proposal, setProposal] = useState<string | null>(null),
     [proposalValid, setProposalValid] = useState(false);
   const [note, setNote] = useState("");
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const clearSelection = () => {
     setStart(null);
     setEnd(null);
@@ -78,6 +79,8 @@ function FixtureEditor({
       timeStyle: "short",
     }).format(new Date(value));
   const canCaptain = data.captain && f.participant;
+  const proposalHeading = useId();
+  const personalHeading = useId();
   const availabilityHeading = useId();
   const action = (action: string, label: string, description?: string) => (
     <Mutation
@@ -179,145 +182,14 @@ function FixtureEditor({
           </div>
         </section>
       )}
-      <Calendar
-        timeZone={f.timeZone}
-        official={f.scheduledAt}
-        proposed={request?.proposedAt}
-        intervals={f.participant ? intervals : []}
-        selection={
-          startValid && endValid && start && end ? { start, end } : null
-        }
-        editingIndex={editing}
-        summary={f.summary}
-        editable={f.participant && f.eligible && intervals.length < 40}
-        onSelect={(a, b) => {
-          setIntervals((previous) =>
-            previous.length < 40
-              ? [...previous, { start: a, end: b }]
-              : previous,
-          );
-          clearSelection();
-          setProposal(a);
-          setProposalValid(true);
-        }}
-      />
       {f.eligible && f.participant && (
         <div className="schedule-forms">
-          <section>
-            <h3>{tr("My availability")}</h3>
-            <p className="muted small">
-              {tr("Only you and your captain can see your time slots.")}
-            </p>
-            <ZonedDateInput
-              hideEmptyError
-              label={tr("Available from")}
-              value={start}
-              timeZone={f.timeZone}
-              onChange={setStart}
-              onValidityChange={setStartValid}
-            />
-            <ZonedDateInput
-              hideEmptyError
-              label={tr("Available until")}
-              value={end}
-              timeZone={f.timeZone}
-              onChange={setEnd}
-              onValidityChange={setEndValid}
-            />
-            <button
-              className="secondary"
-              disabled={
-                !startValid ||
-                !endValid ||
-                !start ||
-                !end ||
-                Date.parse(end) <= Date.parse(start) ||
-                (editing === null && intervals.length >= 40)
-              }
-              onClick={() => {
-                if (start && end) {
-                  setIntervals(
-                    editing === null
-                      ? [...intervals, { start, end }]
-                      : intervals.map((i, n) =>
-                          n === editing ? { start, end } : i,
-                        ),
-                  );
-                  clearSelection();
-                }
-              }}
-            >
-              {editing === null ? tr("Add time slot") : tr("Update time slot")}
-            </button>
-            {(editing !== null || start !== null || end !== null) && (
-              <button
-                className="secondary"
-                type="button"
-                onClick={clearSelection}
-              >
-                {tr("Cancel")}
-              </button>
-            )}
-            <ul className="schedule-slots">
-              {intervals.map((i, n) => (
-                <li key={n}>
-                  <span>
-                    {time(i.start)} – {time(i.end)}
-                  </span>
-                  <div className="actions">
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        setEditing(n);
-                        setStart(i.start);
-                        setEnd(i.end);
-                      }}
-                    >
-                      {tr("Edit")}
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        setIntervals(
-                          intervals.filter((_, index) => n !== index),
-                        );
-                        if (n === editing) {
-                          clearSelection();
-                        } else if (editing !== null && n < editing) {
-                          setEditing(editing - 1);
-                        }
-                      }}
-                    >
-                      {tr("Remove")}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <Mutation
-              key={JSON.stringify([intervals, f.ownAvailability.version])}
-              loadingFeedback="region"
-              label={tr("Save availability")}
-              title={tr("Save availability")}
-              requireConfirmation={false}
-              url={url}
-              onSuccess={reload}
-              payload={{
-                ...base,
-                action: "availability",
-                expectedVersion: f.ownAvailability.version,
-                intervals,
-              }}
-            />
-            <p className="muted small">
-              {tr(
-                "Time slots are saved only after you select Save availability.",
-              )}
-            </p>
-          </section>
           {canCaptain && (!request || request.status === "waiting") && (
-            <section>
-              <h3>{tr("Propose a new start")}</h3>
+            <section
+              className="schedule-proposal-form"
+              aria-labelledby={proposalHeading}
+            >
+              <h3 id={proposalHeading}>{tr("Propose a new start")}</h3>
               <ZonedDateInput
                 hideEmptyError
                 label={tr("Proposed start")}
@@ -326,29 +198,185 @@ function FixtureEditor({
                 onChange={setProposal}
                 onValidityChange={setProposalValid}
               />
-              <Mutation
-                key={JSON.stringify([proposal, request?.version, f.version])}
-                label={tr("Send time proposal")}
-                title={tr("Send time proposal")}
-                description={tr(
-                  "The official start stays unchanged until both captains agree and staff approves.",
-                )}
-                url={url}
-                onSuccess={reload}
-                disabled={!proposalValid || !proposal}
-                payload={{
-                  ...base,
-                  action: "propose",
-                  requestId: request?.id ?? null,
-                  expectedVersion: request?.version ?? 0,
-                  proposedAt: proposal,
-                  confirmed: true,
-                }}
-              />
+              <div className="schedule-form-actions">
+                <Mutation
+                  className="primary"
+                  key={JSON.stringify([proposal, request?.version, f.version])}
+                  label={tr("Send time proposal")}
+                  title={tr("Send time proposal")}
+                  description={tr(
+                    "The official start stays unchanged until both captains agree and staff approves.",
+                  )}
+                  url={url}
+                  onSuccess={reload}
+                  disabled={!proposalValid || !proposal}
+                  payload={{
+                    ...base,
+                    action: "propose",
+                    requestId: request?.id ?? null,
+                    expectedVersion: request?.version ?? 0,
+                    proposedAt: proposal,
+                    confirmed: true,
+                  }}
+                />
+              </div>
             </section>
           )}
+          <section aria-labelledby={personalHeading}>
+            <h3 id={personalHeading}>{tr("My availability")}</h3>
+            <p className="muted small">
+              {tr("Only you and your captain can see your time slots.")}
+            </p>
+            <div className="schedule-range">
+              <ZonedDateInput
+                hideEmptyError
+                label={tr("Available from")}
+                value={start}
+                timeZone={f.timeZone}
+                onChange={setStart}
+                onValidityChange={setStartValid}
+              />
+              <ZonedDateInput
+                hideEmptyError
+                label={tr("Available until")}
+                value={end}
+                timeZone={f.timeZone}
+                onChange={setEnd}
+                onValidityChange={setEndValid}
+              />
+            </div>
+            <div className="schedule-form-actions">
+              <button
+                className="secondary"
+                type="button"
+                disabled={
+                  !startValid ||
+                  !endValid ||
+                  !start ||
+                  !end ||
+                  Date.parse(end) <= Date.parse(start) ||
+                  (editing === null && intervals.length >= 40)
+                }
+                onClick={() => {
+                  if (start && end) {
+                    setIntervals(
+                      editing === null
+                        ? [...intervals, { start, end }]
+                        : intervals.map((i, n) =>
+                            n === editing ? { start, end } : i,
+                          ),
+                    );
+                    clearSelection();
+                  }
+                }}
+              >
+                {editing === null
+                  ? tr("Add time slot")
+                  : tr("Update time slot")}
+              </button>
+              {(editing !== null || start !== null || end !== null) && (
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={clearSelection}
+                >
+                  {tr("Cancel")}
+                </button>
+              )}
+            </div>
+            {intervals.length > 0 && (
+              <ul className="schedule-slots">
+                {intervals.map((i, n) => (
+                  <li key={n}>
+                    <span>
+                      {time(i.start)} – {time(i.end)}
+                    </span>
+                    <div className="actions">
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          setEditing(n);
+                          setStart(i.start);
+                          setEnd(i.end);
+                        }}
+                      >
+                        {tr("Edit")}
+                      </button>
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          setIntervals(
+                            intervals.filter((_, index) => n !== index),
+                          );
+                          if (n === editing) {
+                            clearSelection();
+                          } else if (editing !== null && n < editing) {
+                            setEditing(editing - 1);
+                          }
+                        }}
+                      >
+                        {tr("Remove")}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="schedule-form-actions schedule-availability-save">
+              <Mutation
+                key={JSON.stringify([intervals, f.ownAvailability.version])}
+                loadingFeedback="region"
+                label={tr("Save availability")}
+                title={tr("Save availability")}
+                requireConfirmation={false}
+                url={url}
+                onSuccess={reload}
+                payload={{
+                  ...base,
+                  action: "availability",
+                  expectedVersion: f.ownAvailability.version,
+                  intervals,
+                }}
+              />
+              <p className="muted small">
+                {tr(
+                  "Time slots are saved only after you select Save availability.",
+                )}
+              </p>
+            </div>
+          </section>
         </div>
       )}
+      <details
+        className="schedule-calendar-disclosure"
+        onToggle={(event) => setCalendarOpen(event.currentTarget.open)}
+      >
+        <summary>{tr("Schedule calendar")}</summary>
+        {calendarOpen && (
+          <Calendar
+            timeZone={f.timeZone}
+            official={f.scheduledAt}
+            proposed={request?.proposedAt}
+            intervals={f.participant ? intervals : []}
+            selection={
+              startValid && endValid && start && end ? { start, end } : null
+            }
+            editingIndex={editing}
+            summary={f.summary}
+            editable={f.participant && f.eligible && intervals.length < 40}
+            onSelect={(a, b) => {
+              setIntervals((previous) =>
+                previous.length < 40
+                  ? [...previous, { start: a, end: b }]
+                  : previous,
+              );
+              clearSelection();
+              setProposal(a);
+              setProposalValid(true);
+            }}
+          />
+        )}
+      </details>
       {canCaptain && (
         <section
           className="schedule-team-availability"

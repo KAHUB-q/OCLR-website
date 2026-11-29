@@ -76,7 +76,7 @@ const timetable: TimetableWorkspace = {
 const schedule: ScheduleWorkspace = {
   admin: false,
   actorId: owner.osuId,
-  captain: false,
+  captain: params.has("captain"),
   ownTeamId: "00000000-0000-4000-8000-000000000001",
   requests: [],
   fixtures: [

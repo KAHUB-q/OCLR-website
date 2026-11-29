@@ -17,7 +17,7 @@ import { StatisticsManager } from "../../src/components/statistics-manager";
 import { StaffReadOnlyContext } from "../../src/components/staff-read-only";
 import { MappoolActionIcon } from "../../src/components/mappool-action-icon";
 import { edition } from "../fixtures/edition";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 import "../../src/app/workspace.css";

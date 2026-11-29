@@ -5,7 +5,7 @@ import {
   type AppRouterInstance,
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { ArchiveImporter } from "../../src/components/archive-importer";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import { historicalArchive } from "../fixtures/historical-archive";
 
 const staffArchive = new URLSearchParams(location.search).has("staff")

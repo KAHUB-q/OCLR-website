@@ -262,8 +262,14 @@ describe("localized News categories", () => {
       ["zh-Hans", ["公告", "赛程", "报名", "图池", "对局", "赛果", "预告"]],
       ["zh-Hant", ["公告", "賽程", "報名", "圖池", "對局", "賽果", "預告"]],
     ] as const) {
-      const catalog = await import(`../../messages/${locale}.json`);
-      const t = createTranslator({ locale, messages: catalog.default.ui });
+      const english = (await import("../../messages/en")).default.ui;
+      const catalog =
+        locale === "zh-Hans"
+          ? (await import("../../messages/zh-Hans")).default.ui
+          : locale === "zh-Hant"
+            ? (await import("../../messages/zh-Hant")).default.ui
+            : english;
+      const t = createTranslator({ locale, messages: catalog });
       const tr = appTranslator(t, locale);
       const kinds = [
         "announcement",
@@ -281,12 +287,13 @@ describe("localized News categories", () => {
       );
       const source = "{name} for {round} is published.";
       if (locale !== "en") {
-        const english = (await import("../../messages/en.json")).default.ui;
-        for (const [key, source] of Object.entries(english))
+        for (const key of Object.keys(english) as (keyof typeof english)[]) {
+          const source = english[key];
           if (/\bmappools?\b/i.test(source))
-            expect(catalog.default.ui[key], source).toContain(
+            expect(catalog[key], source).toContain(
               locale === "zh-Hans" ? "图池" : "圖池",
             );
+        }
       }
       const summary = tr(source, { name: "test", round: "1" });
       expect(summary).toContain("test");

@@ -4,9 +4,9 @@ import { StreamingAccess } from "../../src/components/streaming-access";
 import { DeveloperAccess } from "../../src/components/developer-access";
 import { PageHeading } from "../../src/components/ui";
 import { useAppTranslations } from "../../src/i18n/shared";
-import en from "../../messages/en.json";
-import hans from "../../messages/zh-Hans.json";
-import hant from "../../messages/zh-Hant.json";
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 

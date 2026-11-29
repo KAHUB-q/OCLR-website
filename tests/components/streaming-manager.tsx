@@ -8,9 +8,9 @@ import {
 import { StreamingManager } from "../../src/components/streaming-manager";
 import { StaffReadOnlyContext } from "../../src/components/staff-read-only";
 import type { StreamingWorkspace } from "../../src/lib/streaming-workspace";
-import en from "../../messages/en.json";
-import hans from "../../messages/zh-Hans.json";
-import hant from "../../messages/zh-Hant.json";
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 import "../../src/app/workspace.css";

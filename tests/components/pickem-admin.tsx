@@ -5,7 +5,7 @@ import {
   type AppRouterInstance,
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PickemAdmin } from "../../src/components/pickem-admin";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 
 const active = new URLSearchParams(location.search).has("active");

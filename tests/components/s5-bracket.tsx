@@ -5,7 +5,7 @@ import { archiveBracket } from "../../src/lib/archive-bracket";
 import { historicalArchiveSchema } from "../../src/lib/historical-archive";
 import saved from "../../docs/imports/s5-archive.json";
 import source from "../../docs/imports/s5-source-records.json";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
 import "../../src/app/workspace.css";

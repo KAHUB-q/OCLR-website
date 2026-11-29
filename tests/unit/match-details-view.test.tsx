@@ -10,7 +10,7 @@ import {
   statisticsArchive,
   statisticsSource,
 } from "../fixtures/archive-statistics";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 
 beforeEach(() => vi.stubGlobal("React", React));
 afterEach(() => vi.unstubAllGlobals());

@@ -9,7 +9,7 @@ import { sipResponse } from "../fixtures/sip-response";
 import { RankChart, rankChartPoints } from "../../src/components/rank-chart";
 import { PreviousUsernames } from "../../src/components/previous-usernames";
 import { rankTierPalette } from "../../src/lib/rank-tier";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import styles from "../../src/app/players/[osuId]/profile.module.css";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";

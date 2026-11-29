@@ -23,7 +23,7 @@ import { HttpError } from "../../src/lib/http";
 import { english } from "../../src/i18n/translate";
 import { edition } from "../fixtures/edition";
 import { profileResponse } from "../fixtures/osu-profile";
-import messages from "../../messages/en.json";
+import messages from "../../messages/en";
 vi.mock("../../src/i18n/server", () => ({
   getAppTranslations: async () => english,
 }));

@@ -3,9 +3,10 @@ import { createTranslator } from "next-intl";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
-import en from "../../messages/en.json";
-import hans from "../../messages/zh-Hans.json";
-import hant from "../../messages/zh-Hant.json";
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
+import { readCatalog } from "../../scripts/i18n";
 import { defaultLocale, locales, readLocale } from "../../src/i18n/config";
 import { contributionDescriptionOptions } from "../../src/i18n/contributor-descriptions";
 import { matchReviewMessage } from "../../src/i18n/match-review";
@@ -108,6 +109,7 @@ describe("localized interface catalogs", () => {
       ["zh-Hans", hans],
       ["zh-Hant", hant],
     ] as const) {
+      expect(catalog.ui).toEqual(readCatalog(locale));
       expect(Object.keys(catalog.ui).sort()).toEqual(Object.keys(en.ui).sort());
       const tr = createTranslator({
         locale,

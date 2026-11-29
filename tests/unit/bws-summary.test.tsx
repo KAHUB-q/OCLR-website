@@ -7,7 +7,7 @@ import { calculateBws, summarizeBws } from "../../src/lib/bws-model";
 import { normalizeOsuProfile } from "../../src/lib/osu-profile-model";
 import type { OtrRating } from "../../src/lib/otr-rating";
 import type { ProfileRatings } from "../../src/lib/profile-ratings-model";
-import messages from "../../messages/en.json";
+import messages from "../../messages/en";
 
 function render(
   rank: number | null,

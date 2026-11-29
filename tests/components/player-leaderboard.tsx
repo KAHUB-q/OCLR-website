@@ -4,7 +4,7 @@ import type { BeatmapRankCardData } from "../../src/components/beatmap-rank-card
 import { PlayerLeaderboardCards } from "../../src/components/player-leaderboard-cards";
 import { BeatmapLeaderboardCards } from "../../src/components/beatmap-leaderboard-cards";
 import type { PlayerRankCardData } from "../../src/components/player-rank-card";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 
 const stats = {
   rws: 0.1,

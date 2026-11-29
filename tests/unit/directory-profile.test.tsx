@@ -11,7 +11,7 @@ import {
 } from "../../src/lib/osu-profiles";
 import { getDirectoryOtrRatings } from "../../src/lib/otr-rating";
 import { english } from "../../src/i18n/translate";
-import messages from "../../messages/en.json";
+import messages from "../../messages/en";
 import { edition } from "../fixtures/edition";
 import { etxRatingCache, sipRatingCache } from "../../src/db/schema";
 const callbacks = vi.hoisted(() => [] as (() => Promise<void>)[]);

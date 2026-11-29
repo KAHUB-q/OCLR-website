@@ -6,7 +6,7 @@ import {
   type AppRouterInstance,
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { TeamEditor } from "../../src/components/team-editor";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 const router: AppRouterInstance = {
   back() {},
   forward() {},

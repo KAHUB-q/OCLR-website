@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { RefereeReconciliation } from "../../src/components/referee-reconciliation";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 
 createRoot(document.getElementById("root")!).render(
   <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">

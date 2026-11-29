@@ -1,7 +1,7 @@
 import { createTranslator } from "next-intl";
-import en from "../../messages/en.json" with { type: "json" };
-import hans from "../../messages/zh-Hans.json" with { type: "json" };
-import hant from "../../messages/zh-Hant.json" with { type: "json" };
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 import type { Locale } from "../i18n/config";
 import { appTranslator } from "../i18n/translate";
 import type { PublicFixture } from "./public-competition";

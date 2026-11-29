@@ -1,8 +1,8 @@
 import { createTranslator } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
-import en from "../../messages/en.json";
-import hans from "../../messages/zh-Hans.json";
-import hant from "../../messages/zh-Hant.json";
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 import { appTranslator } from "../../src/i18n/translate";
 import { seasonCountIntent } from "../../src/lib/chat-season-counts";
 import { pickLiruSuggestions } from "../../src/lib/liru-chat-suggestions";

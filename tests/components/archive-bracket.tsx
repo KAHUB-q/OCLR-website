@@ -4,7 +4,7 @@ import { BracketCanvas } from "../../src/components/bracket-canvas";
 import { archiveBracket } from "../../src/lib/archive-bracket";
 import { historicalArchiveSchema } from "../../src/lib/historical-archive";
 import archive from "../../docs/imports/s8-archive.json";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 const bracket = archiveBracket(
   historicalArchiveSchema.parse(archive),

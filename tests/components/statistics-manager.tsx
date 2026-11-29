@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { StatisticsManager } from "../../src/components/statistics-manager";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import type {
   StatisticsWorkspace,
 } from "../../src/lib/archive-statistics-reads";

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { PlayerProfile } from "../../src/components/player-profile";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import type { ProfileSnapshot } from "../../src/lib/osu-profile-model";
 import styles from "../../src/app/players/[osuId]/profile.module.css";
 import "../../src/app/globals.css";

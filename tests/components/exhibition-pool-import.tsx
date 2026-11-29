@@ -5,7 +5,7 @@ import {
   type AppRouterInstance,
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { ExhibitionPoolImport } from "../../src/components/exhibition-pool-import";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 const router = {
   back() {},
   forward() {},

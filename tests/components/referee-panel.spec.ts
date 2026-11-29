@@ -5,9 +5,9 @@ import { validateRefereeAction } from "../../src/lib/referee-model";
 import type { IrcMessage } from "../../src/lib/referee-irc-model";
 import type { RefereeMpView } from "../../src/lib/referee-mp";
 import AxeBuilder from "@axe-core/playwright";
-import en from "../../messages/en.json" with { type: "json" };
-import hans from "../../messages/zh-Hans.json" with { type: "json" };
-import hant from "../../messages/zh-Hant.json" with { type: "json" };
+import en from "../../messages/en";
+import hans from "../../messages/zh-Hans";
+import hant from "../../messages/zh-Hant";
 const api = "**/api/admin/tournaments/synthetic/matches/*/referee";
 async function setup(
   page: Page,
@@ -645,23 +645,8 @@ for (const locale of ["en", "zh-Hans", "zh-Hant"] as const) {
     await page.setViewportSize(
       isMobile ? { width: 320, height: 844 } : { width: 877, height: 819 },
     );
-    const en = (
-      await import("../../messages/en.json", { with: { type: "json" } })
-    ).default;
     const catalog =
-      locale === "zh-Hans"
-        ? (
-            await import("../../messages/zh-Hans.json", {
-              with: { type: "json" },
-            })
-          ).default
-        : locale === "zh-Hant"
-          ? (
-              await import("../../messages/zh-Hant.json", {
-                with: { type: "json" },
-              })
-            ).default
-          : en;
+      locale === "zh-Hans" ? hans : locale === "zh-Hant" ? hant : en;
     const text = (source: string) =>
       catalog.ui[
         Object.entries(en.ui).find(
@@ -951,9 +936,6 @@ test(`records with localized feedback in ${locale} at the workflow viewport`, as
   isMobile,
 }, info) => {
   if (isMobile) await page.setViewportSize({ width: 320, height: 844 });
-  const en = (
-    await import("../../messages/en.json", { with: { type: "json" } })
-  ).default;
   const catalog = en;
   const text = (source: string) =>
     catalog.ui[

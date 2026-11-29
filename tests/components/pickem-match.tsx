@@ -7,7 +7,7 @@ import {
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PickemMatchCard } from "../../src/components/pickem-match-card";
 import type { PickemFixture } from "../../src/lib/pickem-types";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 
 const state = new URLSearchParams(location.search);

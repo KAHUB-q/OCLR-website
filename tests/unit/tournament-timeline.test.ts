@@ -1,5 +1,5 @@
 import { createTranslator } from "next-intl";
-import hant from "../../messages/zh-Hant.json";
+import hant from "../../messages/zh-Hant";
 import { appTranslator } from "../../src/i18n/translate";
 import { describe, expect, it } from "vitest";
 import { editionSchema } from "../../src/lib/editions";

@@ -7,7 +7,7 @@ import {
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { AppearanceProvider } from "../../src/components/appearance-provider";
 import { AppearanceControl } from "../../src/components/appearance-control";
-import en from "../../messages/en.json";
+import en from "../../messages/en";
 import "../../src/app/globals.css";
 
 const scopes = [

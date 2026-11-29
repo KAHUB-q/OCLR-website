@@ -5397,6 +5397,25 @@
     "m41878d92574a": "Frequent teammates",
     "ma6bf36aeacd7": "Frequent opponents",
     "m633f8cf1d732": "Dominate opponent",
-    "m6e12bb9aedce": "Dominated by opponent"
+    "m6e12bb9aedce": "Dominated by opponent",
+    "mdba0bb546f9b": "Bloodline",
+    "m0d183784d466": "Lineage follows shared roster history, higher Tiers and recurring cores across temporary teams. Affinity scores express roster connections, not probabilities; each ranking shows up to five results.",
+    "m780d4652ecfb": "{seasons} seasons · {teams} rosters",
+    "m2109f0641c4f": "Closest teams",
+    "me691ef576627": "Affinity score",
+    "m77a5b1c8cf10": "{count} connected players",
+    "mdc8ab4eaca8a": "{count} recurring cores",
+    "m211204c76f66": "No public roster connections yet.",
+    "mb9807a4e45b1": "Core partners",
+    "mac4577b74158": "{count} shared rosters",
+    "ma487fcce5e1d": "Recurring three-player cores",
+    "mf92c5393d997": "Each core includes this player and the two partners shown.",
+    "m3747cfe9cdb7": "How lineage is calculated",
+    "m93ae03b39afe": "Only published playing rosters count. Captains have weight 1. Missing Tiers follow public roster order, skipping the captain, from T1 downward; authoritative Tiers are preserved. Tiers are normalized within each season from 0.9 for Tier 1 to 0.4 for the lowest Tier. Older numeric seasons retain 85% weight per season.",
+    "me512c16338ef": "Partner affinity sums the product of both players' role weights for each shared roster, with season decay. Repeated pairs receive a multiplier of 1 + 0.5 × (1 − 1 / shared rosters). Three-player cores need at least two distinct rosters before receiving a bonus.",
+    "m2bd469f1b302": "Teams are compared using the Tier-weighted average affinity of their members, plus a recurring-core bonus. Unrelated members remain in the average, and core bonuses are normalized by roster size. Team names and match scores do not affect lineage.",
+    "mc09fbc124ed4": "Selecting a season compares its teams using public history up to that season. Undated history has no decay and is excluded from numeric-season views; selecting an undated edition uses that edition alone.",
+    "m5bcf5e907daf": "Some roster history has no numeric season and is included without time decay.",
+    "m27e400bef6d3": "Some public rosters are temporarily unavailable; lineage may be incomplete."
   }
 }

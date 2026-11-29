@@ -17,9 +17,11 @@ import {
   type PlayerRelationshipEdition,
 } from "@/lib/player-relationships-model";
 import type { PlayerTimeline } from "@/lib/player-timeline";
+import type { PlayerLineageData } from "@/lib/player-lineage-model";
 import { PlayerCompetition, PlayerTeamRecord } from "./player-competition";
 import { PlayerMapPerformance as PlayerMapPerformanceView } from "./player-map-performance";
 import { PlayerParticipatedTournaments } from "./player-participated-tournaments";
+import { PlayerRelationships } from "./player-relationships";
 import { PlayerProfile } from "./player-profile";
 import { CompactPlayerRatings } from "./player-profile-ratings";
 import { PlayerRatingRadar } from "./player-rating-radar";
@@ -54,6 +56,7 @@ export function PlayerEditionView({
   mapPerformance,
   mapByEdition,
   relationships,
+  lineage,
   mra,
   derivedPp = null,
   timelines,
@@ -75,6 +78,7 @@ export function PlayerEditionView({
   mapPerformance: PlayerMapPerformance | null;
   mapByEdition: Record<string, PlayerMapPerformance>;
   relationships?: PlayerRelationshipEdition[];
+  lineage?: PlayerLineageData;
   mra: number | null;
   derivedPp?: number | null;
   timelines: Record<string, PlayerTimeline>;
@@ -131,8 +135,9 @@ export function PlayerEditionView({
       record: summarizePlayerRelationships(editions),
       edition: selected,
       unavailable: editions.some((entry) => entry.unavailable),
+      lineage: selected ? lineage?.byEdition[selected] : lineage?.career,
     };
-  }, [relationships, selected]);
+  }, [relationships, lineage, selected]);
   const selectedMapPerformance = selected
     ? (mapByEdition[selected] ?? null)
     : mapPerformance;
@@ -250,6 +255,9 @@ export function PlayerEditionView({
           career={!selected}
           relationships={relationshipProps}
         />
+      )}
+      {!selectedMapPerformance && relationshipProps.lineage && (
+        <PlayerRelationships {...relationshipProps} />
       )}
       {selectedCompetition && <PlayerTeamRecord record={selectedCompetition} />}
       {staffDuties.length > 0 && (

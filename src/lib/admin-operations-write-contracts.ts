@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BACKUP_PACKAGE_MAX_BYTES } from "../../operator/limits";
 import { publicAppearances } from "./preferences";
 import { profileSnapshotReadContract } from "./profile-read-contract";
 import { defaultJsonBodyLimit } from "./request-body-limits";
@@ -15,7 +16,6 @@ const errors = {
 };
 const noStore = { "Cache-Control": z.literal("no-store") };
 const backupAction = z.enum(["backup", "import", "restore"]);
-const backupBodyLimit = 64 * 1024 * 1024 + 16384;
 const backupManifest = z.looseObject({
   format: z.literal(1),
   createdAt: z.string(),
@@ -57,12 +57,12 @@ export const queueAdminBackupWrite = {
       .describe("Required for restore with the exact value REPLACE.")
       .optional(),
   },
-  maxBodyBytes: backupBodyLimit,
+  maxBodyBytes: BACKUP_PACKAGE_MAX_BYTES,
   requestMediaType: "*/*",
   requestBodyRequired: false,
   request: z
     .file()
-    .max(backupBodyLimit)
+    .max(BACKUP_PACKAGE_MAX_BYTES)
     .describe(
       "Send the raw .oclr package for import. Backup and restore need no body.",
     ),

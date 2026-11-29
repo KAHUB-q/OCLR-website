@@ -45,6 +45,10 @@ export async function POST(request: Request) {
       url.searchParams.get("action"),
     );
     if (!action.success) throw new HttpError(400, "Invalid request.");
+    if (
+      Number(request.headers.get("content-length")) > queueAdminBackupWrite.maxBodyBytes
+    )
+      throw new HttpError(413, "Backup file is too large.");
     const chunks: Uint8Array[] = [];
     let size = 0;
     const reader = request.body?.getReader();

@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { publicAssetCacheHeaders } from "./src/lib/static-asset-cache";
 import { join } from "node:path";
-import { REPLAY_BEATMAP_MAX_BYTES } from "./src/lib/replay-model";
+import { BACKUP_DUMP_MAX_BYTES } from "./operator/limits";
 if (
   process.env.OCLR_DATA_SOURCE &&
   process.env.OCLR_DATA_SOURCE !== "database" &&
@@ -34,9 +34,9 @@ const config: NextConfig = {
     : {}),
   distDir: process.env.OCLR_DATA_SOURCE === "remote" ? ".next-remote" : ".next",
   experimental: {
-    // Next clones request bodies for Proxy. The OSZ handler enforces the file
-    // and multipart limits, and the edge still caps unrelated request paths.
-    proxyClientMaxBodySize: REPLAY_BEATMAP_MAX_BYTES + 16384,
+    // Allow the full Nginx request for backup import through Next's Proxy.
+    // The route still enforces the smaller encrypted-package limit.
+    proxyClientMaxBodySize: BACKUP_DUMP_MAX_BYTES + 1024 * 1024,
     ...(process.env.OCLR_DATA_SOURCE === "remote"
       ? { serverComponentsHmrCache: false }
       : {}),

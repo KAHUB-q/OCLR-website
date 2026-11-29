@@ -115,6 +115,11 @@ describe("global backup authorization", () => {
       mock.grants = [{ role: "admin", editionSlug: null }];
       expect((await post("action=backup", undefined, "Bearer synthetic-only")).status).toBe(403);
       expect((await post("action=unknown")).status).toBe(400);
+      const oversized = await POST(new Request(origin + queueAdminBackupWrite.path + "?action=import", {
+        method: "POST",
+        headers: { origin, "Content-Length": String(queueAdminBackupWrite.maxBodyBytes + 1) },
+      }));
+      expect(oversized.status).toBe(413);
       expect(received).toHaveLength(0);
       const listed = await get();
       expect(listed.status).toBe(200);

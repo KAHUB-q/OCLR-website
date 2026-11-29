@@ -45099,14 +45099,14 @@
         ],
         "requestBody": {
           "required": false,
-          "x-max-body-bytes": 67125248,
+          "x-max-body-bytes": 268451840,
           "content": {
             "*/*": {
               "schema": {
                 "type": "string",
                 "format": "binary",
                 "contentEncoding": "binary",
-                "maxLength": 67125248,
+                "maxLength": 268451840,
                 "description": "Send the raw .oclr package for import. Backup and restore need no body."
               }
             }

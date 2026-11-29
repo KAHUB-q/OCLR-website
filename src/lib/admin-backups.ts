@@ -1,4 +1,5 @@
 import { databaseIdentity } from "../../operator/identity";
+import { BACKUP_PACKAGE_MAX_BYTES } from "../../operator/limits";
 import { request } from "node:http";
 import type { User } from "./auth/sessions";
 import { staffAccess } from "./auth/staff";
@@ -60,7 +61,7 @@ export async function operatorRequest(
         let size = 0;
         res.on("data", (chunk: Buffer) => {
           size += chunk.length;
-          if (size > 64 * 1024 * 1024 + 16384) {
+          if (size > BACKUP_PACKAGE_MAX_BYTES) {
             res.destroy();
             reject(new HttpError(502, "Backup service is unavailable."));
           } else chunks.push(chunk);

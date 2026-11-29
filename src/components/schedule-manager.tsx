@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useAppTranslations } from "@/i18n/shared";
 import type { ScheduleWorkspace } from "@/lib/schedule-reads";
 import type { ScheduleStatus } from "@/lib/schedule-model";
@@ -50,23 +51,10 @@ function FixtureEditor({
   reload: () => Promise<void>;
 }) {
   const tr = useAppTranslations();
-  const [intervals, setIntervals] = useState(f.ownAvailability.intervals);
-  const [start, setStart] = useState<string | null>(null),
-    [end, setEnd] = useState<string | null>(null);
-  const [startValid, setStartValid] = useState(false),
-    [endValid, setEndValid] = useState(false);
-  const [editing, setEditing] = useState<number | null>(null);
   const [proposal, setProposal] = useState<string | null>(null),
     [proposalValid, setProposalValid] = useState(false);
   const [note, setNote] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const clearSelection = () => {
-    setStart(null);
-    setEnd(null);
-    setStartValid(false);
-    setEndValid(false);
-    setEditing(null);
-  };
   const request = data.requests.findLast(
     (r) => r.fixtureId === f.id && activeSchedule(r.status),
   );
@@ -79,8 +67,30 @@ function FixtureEditor({
       timeStyle: "short",
     }).format(new Date(value));
   const canCaptain = data.captain && f.participant;
+  const canPropose =
+    f.eligible && canCaptain && (!request || request.status === "waiting");
+  const timetable = f.participant ? (data.timetable ?? []) : [];
+  const reported = timetable.filter((person) => person.intervals.length).length;
+  const ownIntervals =
+    timetable
+      .find((person) => person.userId === data.actorId)
+      ?.intervals.filter(
+        (interval) => !interval.status || interval.status === "available",
+      ) ?? [];
+  const teammates = timetable
+    .filter((person) => person.userId !== data.actorId)
+    .map((person) => ({
+      ...person,
+      intervals: person.intervals.filter(
+        (interval) => !interval.status || interval.status === "available",
+      ),
+    }));
+  const intervalStatus = {
+    available: { name: tr("Available"), className: "status-accepted" },
+    unsure: { name: tr("Unsure"), className: "status-pending" },
+    unavailable: { name: tr("Unavailable"), className: "status-rejected" },
+  };
   const proposalHeading = useId();
-  const personalHeading = useId();
   const availabilityHeading = useId();
   const action = (action: string, label: string, description?: string) => (
     <Mutation
@@ -182,170 +192,43 @@ function FixtureEditor({
           </div>
         </section>
       )}
-      {f.eligible && f.participant && (
-        <div className="schedule-forms">
-          {canCaptain && (!request || request.status === "waiting") && (
-            <section
-              className="schedule-proposal-form"
-              aria-labelledby={proposalHeading}
-            >
-              <h3 id={proposalHeading}>{tr("Propose a new start")}</h3>
-              <ZonedDateInput
-                hideEmptyError
-                label={tr("Proposed start")}
-                value={proposal}
-                timeZone={f.timeZone}
-                onChange={setProposal}
-                onValidityChange={setProposalValid}
-              />
-              <div className="schedule-form-actions">
-                <Mutation
-                  className="primary"
-                  key={JSON.stringify([proposal, request?.version, f.version])}
-                  label={tr("Send time proposal")}
-                  title={tr("Send time proposal")}
-                  description={tr(
-                    "The official start stays unchanged until both captains agree and staff approves.",
-                  )}
-                  url={url}
-                  onSuccess={reload}
-                  disabled={!proposalValid || !proposal}
-                  payload={{
-                    ...base,
-                    action: "propose",
-                    requestId: request?.id ?? null,
-                    expectedVersion: request?.version ?? 0,
-                    proposedAt: proposal,
-                    confirmed: true,
-                  }}
-                />
-              </div>
-            </section>
-          )}
-          <section aria-labelledby={personalHeading}>
-            <h3 id={personalHeading}>{tr("My availability")}</h3>
-            <p className="muted small">
-              {tr("Only you and your captain can see your time slots.")}
-            </p>
-            <div className="schedule-range">
-              <ZonedDateInput
-                hideEmptyError
-                label={tr("Available from")}
-                value={start}
-                timeZone={f.timeZone}
-                onChange={setStart}
-                onValidityChange={setStartValid}
-              />
-              <ZonedDateInput
-                hideEmptyError
-                label={tr("Available until")}
-                value={end}
-                timeZone={f.timeZone}
-                onChange={setEnd}
-                onValidityChange={setEndValid}
-              />
-            </div>
-            <div className="schedule-form-actions">
-              <button
-                className="secondary"
-                type="button"
-                disabled={
-                  !startValid ||
-                  !endValid ||
-                  !start ||
-                  !end ||
-                  Date.parse(end) <= Date.parse(start) ||
-                  (editing === null && intervals.length >= 40)
-                }
-                onClick={() => {
-                  if (start && end) {
-                    setIntervals(
-                      editing === null
-                        ? [...intervals, { start, end }]
-                        : intervals.map((i, n) =>
-                            n === editing ? { start, end } : i,
-                          ),
-                    );
-                    clearSelection();
-                  }
-                }}
-              >
-                {editing === null
-                  ? tr("Add time slot")
-                  : tr("Update time slot")}
-              </button>
-              {(editing !== null || start !== null || end !== null) && (
-                <button
-                  className="secondary"
-                  type="button"
-                  onClick={clearSelection}
-                >
-                  {tr("Cancel")}
-                </button>
+      {canPropose && (
+        <section
+          className="schedule-proposal-form"
+          aria-labelledby={proposalHeading}
+        >
+          <h3 id={proposalHeading}>{tr("Propose a new start")}</h3>
+          <ZonedDateInput
+            hideEmptyError
+            label={tr("Proposed start")}
+            value={proposal}
+            timeZone={f.timeZone}
+            onChange={setProposal}
+            onValidityChange={setProposalValid}
+          />
+          <div className="schedule-form-actions">
+            <Mutation
+              className="primary"
+              key={JSON.stringify([proposal, request?.version, f.version])}
+              label={tr("Send time proposal")}
+              title={tr("Send time proposal")}
+              description={tr(
+                "The official start stays unchanged until both captains agree and staff approves.",
               )}
-            </div>
-            {intervals.length > 0 && (
-              <ul className="schedule-slots">
-                {intervals.map((i, n) => (
-                  <li key={n}>
-                    <span>
-                      {time(i.start)} – {time(i.end)}
-                    </span>
-                    <div className="actions">
-                      <button
-                        className="secondary"
-                        onClick={() => {
-                          setEditing(n);
-                          setStart(i.start);
-                          setEnd(i.end);
-                        }}
-                      >
-                        {tr("Edit")}
-                      </button>
-                      <button
-                        className="secondary"
-                        onClick={() => {
-                          setIntervals(
-                            intervals.filter((_, index) => n !== index),
-                          );
-                          if (n === editing) {
-                            clearSelection();
-                          } else if (editing !== null && n < editing) {
-                            setEditing(editing - 1);
-                          }
-                        }}
-                      >
-                        {tr("Remove")}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="schedule-form-actions schedule-availability-save">
-              <Mutation
-                key={JSON.stringify([intervals, f.ownAvailability.version])}
-                loadingFeedback="region"
-                label={tr("Save availability")}
-                title={tr("Save availability")}
-                requireConfirmation={false}
-                url={url}
-                onSuccess={reload}
-                payload={{
-                  ...base,
-                  action: "availability",
-                  expectedVersion: f.ownAvailability.version,
-                  intervals,
-                }}
-              />
-              <p className="muted small">
-                {tr(
-                  "Time slots are saved only after you select Save availability.",
-                )}
-              </p>
-            </div>
-          </section>
-        </div>
+              url={url}
+              onSuccess={reload}
+              disabled={!proposalValid || !proposal}
+              payload={{
+                ...base,
+                action: "propose",
+                requestId: request?.id ?? null,
+                expectedVersion: request?.version ?? 0,
+                proposedAt: proposal,
+                confirmed: true,
+              }}
+            />
+          </div>
+        </section>
       )}
       <details
         className="schedule-calendar-disclosure"
@@ -356,54 +239,53 @@ function FixtureEditor({
           <Calendar
             timeZone={f.timeZone}
             official={f.scheduledAt}
-            proposed={request?.proposedAt}
-            intervals={f.participant ? intervals : []}
-            selection={
-              startValid && endValid && start && end ? { start, end } : null
-            }
-            editingIndex={editing}
-            summary={f.summary}
-            editable={f.participant && f.eligible && intervals.length < 40}
-            onSelect={(a, b) => {
-              setIntervals((previous) =>
-                previous.length < 40
-                  ? [...previous, { start: a, end: b }]
-                  : previous,
-              );
-              clearSelection();
-              setProposal(a);
+            proposed={proposal ?? request?.proposedAt}
+            intervals={ownIntervals}
+            teammates={teammates}
+            summary={[]}
+            editable={canPropose}
+            onSelect={(start) => {
+              setProposal(start);
               setProposalValid(true);
             }}
           />
         )}
       </details>
-      {canCaptain && (
+      {timetable.length > 0 && (
         <section
           className="schedule-team-availability"
           aria-labelledby={availabilityHeading}
         >
           <div className="schedule-availability-heading">
-            <h3 id={availabilityHeading}>{tr("Team availability")}</h3>
-            {f.roster.length > 0 && (
+            <h3 id={availabilityHeading}>
+              {canCaptain ? tr("Team availability") : tr("My availability")}
+            </h3>
+            {canCaptain && (
               <label className="schedule-availability-progress">
                 <span className="muted small">
                   {tr("{value0} of {value1} players submitted availability", {
-                    value0: f.roster.length - f.unreported,
-                    value1: f.roster.length,
+                    value0: reported,
+                    value1: timetable.length,
                   })}
                 </span>
-                <progress
-                  value={f.roster.length - f.unreported}
-                  max={f.roster.length}
-                />
+                <progress value={reported} max={timetable.length} />
               </label>
             )}
+            <Link
+              className="text-link"
+              href={`/tournaments/${slug}/player/availability`}
+            >
+              {tr("Season timetable")}
+            </Link>
           </div>
           <ul className="schedule-availability-roster">
-            {f.roster.map((member) => (
-              <li key={member.userId}>
+            {timetable.map((member) => (
+              <li key={member.userId} data-own={member.userId === data.actorId}>
                 <div className="schedule-availability-member">
                   <strong>{member.username}</strong>
+                  {member.userId === data.actorId && (
+                    <span className="muted small">{tr("You")}</span>
+                  )}
                   {member.intervals.length === 0 && (
                     <span className="badge status-pending">
                       {tr("Not submitted")}
@@ -411,18 +293,30 @@ function FixtureEditor({
                   )}
                 </div>
                 {member.intervals.length > 0 && (
-                  <ul className="schedule-availability-intervals">
-                    {member.intervals.map((interval) => (
-                      <li key={`${interval.start}-${interval.end}`}>
-                        <time dateTime={interval.start}>
-                          {time(interval.start)}
-                        </time>
-                        {" – "}
-                        <time dateTime={interval.end}>
-                          {time(interval.end)}
-                        </time>
-                      </li>
-                    ))}
+                  <ul
+                    className="schedule-availability-intervals"
+                    tabIndex={member.intervals.length > 3 ? 0 : undefined}
+                  >
+                    {member.intervals.map((interval) => {
+                      const status =
+                        intervalStatus[interval.status ?? "available"];
+                      return (
+                        <li key={`${interval.start}-${interval.end}`}>
+                          <span>
+                            <time dateTime={interval.start}>
+                              {time(interval.start)}
+                            </time>
+                            {" – "}
+                            <time dateTime={interval.end}>
+                              {time(interval.end)}
+                            </time>
+                          </span>
+                          <span className={`badge ${status.className}`}>
+                            {status.name}
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </li>

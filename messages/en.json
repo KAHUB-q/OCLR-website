@@ -5416,6 +5416,7 @@
     "m2bd469f1b302": "Teams are compared using the Tier-weighted average affinity of their members, plus a recurring-core bonus. Unrelated members remain in the average, and core bonuses are normalized by roster size. Team names and match scores do not affect lineage.",
     "mc09fbc124ed4": "Selecting a season compares its teams using public history up to that season. Undated history has no decay and is excluded from numeric-season views; selecting an undated edition uses that edition alone.",
     "m5bcf5e907daf": "Some roster history has no numeric season and is included without time decay.",
-    "m27e400bef6d3": "Some public rosters are temporarily unavailable; lineage may be incomplete."
+    "m27e400bef6d3": "Some public rosters are temporarily unavailable; lineage may be incomplete.",
+    "m9711c7fdc5f2": "All beatmaps"
   }
 }

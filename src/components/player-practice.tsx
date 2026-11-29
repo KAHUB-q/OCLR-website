@@ -10,9 +10,13 @@ import {
   type PracticeFeel,
   type PracticeValue,
 } from "@/lib/player-workspace-model";
-import { categories, slotLabel, fmPolicyName } from "@/lib/mappool-model";
+import {
+  compareMappoolSlots,
+  fmPolicyName,
+  mappoolSlotOrder,
+  slotLabel,
+} from "@/lib/mappool-model";
 import { beatmapLinks } from "@/lib/beatmap-links";
-import { BeatmapActions } from "./beatmap-actions";
 import { BeatmapCover } from "./beatmap-cover";
 import { EmptyState } from "./ui";
 import { SheetIcon } from "./sheet-icon";
@@ -120,11 +124,13 @@ function PracticeEntry({
   data,
   slug,
   onDirty,
+  hidden,
 }: {
   entry: Entry;
   data: PracticeWorkspace;
   slug: string;
   onDirty: (id: string, dirty: boolean) => void;
+  hidden: boolean;
 }) {
   const tr = useAppTranslations();
   const feelLabels = { bad: tr("Poor"), normal: tr("Okay"), good: tr("Good") };
@@ -256,7 +262,7 @@ function PracticeEntry({
             min={0}
             max={Number.MAX_SAFE_INTEGER}
             step={1}
-            placeholder={tr("Practice score")}
+            placeholder={tr("Score")}
             value={value.score ?? ""}
             aria-invalid={badScoreInput || undefined}
             onChange={(event) => {
@@ -291,7 +297,7 @@ function PracticeEntry({
           <textarea
             maxLength={2000}
             rows={1}
-            placeholder={tr("Practice comment")}
+            placeholder={tr("Notes")}
             value={value.comment}
             onChange={(event) => updateValue({ comment: event.target.value })}
           />
@@ -333,7 +339,7 @@ function PracticeEntry({
     </form>
   );
   return (
-    <tbody className={styles.practiceMap} aria-labelledby={`map-${entry.id}`}>
+    <tbody hidden={hidden} aria-labelledby={`map-${entry.id}`}>
       <tr>
         <th scope="row" className={styles.mapColumn}>
           <div className={styles.mapArtwork} aria-hidden="true">
@@ -342,42 +348,32 @@ function PracticeEntry({
           <div className={styles.mapHeading}>
             <div className={styles.mapTop}>
               <span className="badge">{label}</span>
-              <div className={styles.mapTools}>
-                <BeatmapActions
-                  beatmapId={entry.beatmapId}
-                  setId={entry.metadata.setId}
-                  searchTitle={entry.metadata.title}
-                  name={`${label} ${entry.metadata.title}`}
-                  compact
-                  showWeb={false}
-                />
-                <button
-                  type="button"
-                  className={`secondary ${styles.copyButton}`}
-                  aria-label={`${tr("Copy beatmap ID")}: ${entry.beatmapId}`}
-                  title={
-                    copyState === "failed"
-                      ? tr("Could not copy the beatmap ID.")
-                      : tr("Copy beatmap ID")
+              <button
+                type="button"
+                className={`secondary ${styles.copyButton}`}
+                aria-label={`${tr("Copy beatmap ID")}: ${entry.beatmapId}`}
+                title={
+                  copyState === "failed"
+                    ? tr("Could not copy the beatmap ID.")
+                    : tr("Copy beatmap ID")
+                }
+                data-copied={copyState === "copied"}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      String(entry.beatmapId),
+                    );
+                    setCopyState("copied");
+                  } catch {
+                    setCopyState("failed");
                   }
-                  data-copied={copyState === "copied"}
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(
-                        String(entry.beatmapId),
-                      );
-                      setCopyState("copied");
-                    } catch {
-                      setCopyState("failed");
-                    }
-                  }}
-                >
-                  <span className={styles.copyValue} aria-hidden="true">
-                    {entry.beatmapId}
-                  </span>
-                  <SheetIcon kind={copyState === "copied" ? "check" : "copy"} />
-                </button>
-              </div>
+                }}
+              >
+                <span className={styles.copyValue} aria-hidden="true">
+                  {entry.beatmapId}
+                </span>
+                <SheetIcon kind={copyState === "copied" ? "check" : "copy"} />
+              </button>
             </div>
             <div className={styles.identity}>
               <h2
@@ -497,13 +493,24 @@ export function PlayerPractice({
   useUnsavedWorkspace(dirty);
   const proceed = () =>
     !dirty || window.confirm(tr("Discard your unsaved changes?"));
-  const mods = categories.filter((category) =>
-    data.pool?.entries.some((entry) => entry.category === category),
+  const entries = data.pool?.entries.toSorted(compareMappoolSlots) ?? [];
+  const mods = mappoolSlotOrder.filter((category) =>
+    entries.some((entry) => entry.category === category),
   );
-  const [selectedMod, setSelectedMod] = useState<string>(mods[0] ?? "");
-  const mod = mods.includes(selectedMod as (typeof mods)[number])
-    ? selectedMod
-    : mods[0];
+  const filters = [
+    { id: "all", label: tr("All beatmaps") },
+    ...mods.map((category) => ({ id: category, label: category })),
+  ];
+  const [selectedMod, setSelectedMod] = useState("all");
+  const filter = filters.find((item) => item.id === selectedMod) ?? filters[0];
+  const recordsLabel = `${tr("Team practice records")} · ${filter.label}`;
+  const players = practiceParticipants(data);
+  const teammateCount = players.filter(
+    (player) => player.osuId !== data.actorId,
+  ).length;
+  const ownWidth =
+    teammateCount < players.length ? " + var(--practice-own-width)" : "";
+  const viewport = useRef<HTMLDivElement>(null);
   return (
     <div className={styles.workspace}>
       <div className={styles.practiceToolbar}>
@@ -568,83 +575,78 @@ export function PlayerPractice({
           <PracticeTabs
             id="practice-mod-tab"
             label={tr("Mods")}
-            items={mods.map((category) => ({ id: category, label: category }))}
-            value={mod}
-            panel={(category) => `practice-mod-panel-${category}`}
-            onChange={setSelectedMod}
+            items={filters}
+            value={filter.id}
+            panel={() => "practice-mod-panel"}
+            onChange={(id) => {
+              setSelectedMod(id);
+              if (viewport.current) viewport.current.scrollTop = 0;
+            }}
           />
-          {mods.map((category) => (
+          <div
+            id="practice-mod-panel"
+            role="tabpanel"
+            aria-labelledby={`practice-mod-tab-${filter.id}`}
+            className={styles.modPanel}
+          >
             <div
-              key={category}
-              id={`practice-mod-panel-${category}`}
-              role="tabpanel"
-              aria-labelledby={`practice-mod-tab-${category}`}
-              hidden={category !== mod}
-              className={styles.modPanel}
+              ref={viewport}
+              className={styles.comparisonViewport}
+              role="region"
+              aria-label={recordsLabel}
+              tabIndex={0}
             >
-              <div
-                className={styles.comparisonViewport}
-                role="region"
-                aria-label={`${tr("Team practice records")} · ${category}`}
-                tabIndex={0}
+              <table
+                className={styles.comparisonTable}
+                style={{
+                  minWidth: `calc(var(--practice-map-width)${ownWidth} + ${teammateCount} * var(--practice-teammate-width))`,
+                }}
               >
-                <table
-                  className={styles.comparisonTable}
-                  style={{
-                    minWidth: `calc(var(--practice-map-width) + var(--practice-own-width) + ${(data.participants.length - 1) * 13}rem)`,
-                  }}
-                >
-                  <colgroup>
-                    <col style={{ width: "var(--practice-map-width)" }} />
-                    {practiceParticipants(data).map((player) => (
-                      <col
+                <colgroup>
+                  <col style={{ width: "var(--practice-map-width)" }} />
+                  {players.map((player) => (
+                    <col
+                      key={player.osuId}
+                      style={{
+                        width:
+                          player.osuId === data.actorId
+                            ? "var(--practice-own-width)"
+                            : "var(--practice-teammate-width)",
+                      }}
+                    />
+                  ))}
+                </colgroup>
+                <caption className="sr-only">{recordsLabel}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{tr("Beatmap")}</th>
+                    {players.map((player) => (
+                      <th
+                        scope="col"
                         key={player.osuId}
-                        style={{
-                          width:
-                            player.osuId === data.actorId
-                              ? "var(--practice-own-width)"
-                              : "13rem",
-                        }}
-                      />
+                        data-own={player.osuId === data.actorId}
+                      >
+                        {player.username}
+                        {player.osuId === data.actorId && (
+                          <small>{tr("My practice")}</small>
+                        )}
+                      </th>
                     ))}
-                  </colgroup>
-                  <caption className="sr-only">
-                    {tr("Team practice records")} · {category}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{tr("Beatmap")}</th>
-                      {practiceParticipants(data).map((player) => (
-                        <th
-                          scope="col"
-                          key={player.osuId}
-                          data-own={player.osuId === data.actorId}
-                        >
-                          {player.username}
-                          {player.osuId === data.actorId && (
-                            <small>{tr("My practice")}</small>
-                          )}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  {data
-                    .pool!.entries.filter(
-                      (entry) => entry.category === category,
-                    )
-                    .map((entry) => (
-                      <PracticeEntry
-                        key={`${entry.id}-${entry.context}-${entry.ownVersion}`}
-                        slug={slug}
-                        data={data}
-                        entry={entry}
-                        onDirty={onDirty}
-                      />
-                    ))}
-                </table>
-              </div>
+                  </tr>
+                </thead>
+                {entries.map((entry) => (
+                  <PracticeEntry
+                    key={`${entry.id}-${entry.context}-${entry.ownVersion}`}
+                    slug={slug}
+                    data={data}
+                    entry={entry}
+                    onDirty={onDirty}
+                    hidden={filter.id !== "all" && entry.category !== filter.id}
+                  />
+                ))}
+              </table>
             </div>
-          ))}
+          </div>
         </section>
       ) : (
         <EmptyState title={tr("No practice maps yet")}>

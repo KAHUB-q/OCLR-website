@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { databaseIdentity } from "./identity";
-import { MAX_BYTES } from "./package";
+import { BACKUP_DUMP_MAX_BYTES, BACKUP_PACKAGE_MAX_BYTES } from "./limits";
 const root = process.env.OCLR_OPERATOR_DATA!,
   socket = process.env.OCLR_OPERATOR_SOCKET!,
   lock = process.env.OCLR_OPERATOR_LOCK!;
@@ -115,13 +115,13 @@ createServer(async (req, res) => {
             } catch {}
       if (jobs().length >= 20) throw Error("Quota");
       const space = statfsSync(root);
-      if (space.bavail * space.bsize < MAX_BYTES * 4)
+      if (space.bavail * space.bsize < BACKUP_DUMP_MAX_BYTES * 4)
         throw Error("Insufficient disk space");
       const chunks: Buffer[] = [];
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > MAX_BYTES + 16384) throw Error("Limit");
+        if (size > BACKUP_PACKAGE_MAX_BYTES) throw Error("Limit");
         chunks.push(chunk);
       }
       const body = Buffer.concat(chunks),

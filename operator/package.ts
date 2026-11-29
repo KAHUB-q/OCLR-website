@@ -4,7 +4,7 @@ import {
   createHash,
   randomBytes,
 } from "node:crypto";
-export const MAX_BYTES = 64 * 1024 * 1024;
+import { BACKUP_DUMP_MAX_BYTES, BACKUP_PACKAGE_MAX_BYTES } from "./limits";
 export type Manifest = {
   format: 1;
   createdAt: string;
@@ -22,7 +22,7 @@ export function seal(
   metadata: Omit<Manifest, "format" | "sha256" | "media">,
   key: Buffer,
 ) {
-  if (key.length !== 32 || dump.length > MAX_BYTES)
+  if (key.length !== 32 || dump.length > BACKUP_DUMP_MAX_BYTES)
     throw Error("Invalid package");
   const manifest: Manifest = {
     ...metadata,
@@ -39,7 +39,9 @@ export function seal(
   return Buffer.concat([
     Buffer.from("OCLR369\n"),
     iv,
-    cipher.update(Buffer.concat([size, header, dump])),
+    cipher.update(size),
+    cipher.update(header),
+    cipher.update(dump),
     cipher.final(),
     cipher.getAuthTag(),
   ]);
@@ -47,16 +49,15 @@ export function seal(
 export function open(bundle: Buffer, key: Buffer) {
   if (
     bundle.length < 40 ||
-    bundle.length > MAX_BYTES + 16384 ||
+    bundle.length > BACKUP_PACKAGE_MAX_BYTES ||
     bundle.subarray(0, 8).toString() !== "OCLR369\n"
   )
     throw Error("Invalid package");
   const cipher = createDecipheriv("aes-256-gcm", key, bundle.subarray(8, 20));
   cipher.setAuthTag(bundle.subarray(-16));
-  const plain = Buffer.concat([
-    cipher.update(bundle.subarray(20, -16)),
-    cipher.final(),
-  ]);
+  const plain = cipher.update(bundle.subarray(20, -16));
+  // GCM emits the plaintext in update and verifies the tag in final.
+  cipher.final();
   const length = plain.readUInt32BE();
   if (length > 8192 || length < 2 || length + 4 > plain.length)
     throw Error("Invalid manifest");
@@ -65,6 +66,7 @@ export function open(bundle: Buffer, key: Buffer) {
   ) as Manifest;
   const dump = plain.subarray(4 + length);
   if (
+    dump.length > BACKUP_DUMP_MAX_BYTES ||
     manifest.format !== 1 ||
     manifest.media !== false ||
     typeof manifest.source !== "string" ||

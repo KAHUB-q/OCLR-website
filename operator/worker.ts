@@ -18,7 +18,8 @@ import {
 } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { seal, open, MAX_BYTES } from "./package";
+import { seal, open } from "./package";
+import { BACKUP_DUMP_MAX_BYTES, BACKUP_PACKAGE_MAX_BYTES } from "./limits";
 const root = process.env.OCLR_OPERATOR_DATA!;
 const id = process.argv[2];
 if (!root?.startsWith("/") || !/^[a-f0-9-]{36}$/.test(id))
@@ -76,7 +77,8 @@ function tool(command: string, args: string[], target = database) {
       PGSSLROOTCERT: url.searchParams.get("sslrootcert") || undefined,
     },
     timeout: 300000,
-    maxBuffer: command === "pg_dump" ? MAX_BYTES : MAX_BYTES + 16384,
+    maxBuffer:
+      command === "pg_dump" ? BACKUP_DUMP_MAX_BYTES : BACKUP_PACKAGE_MAX_BYTES,
   });
   if (
     command === "pg_dump" &&
@@ -226,7 +228,7 @@ const candidate = database + "_r_" + id.slice(0, 8),
 try {
   save("running");
   const free = statfsSync(root);
-  if (free.bavail * free.bsize < MAX_BYTES * 4)
+  if (free.bavail * free.bsize < BACKUP_DUMP_MAX_BYTES * 4)
     throw Error("Insufficient disk space");
   const health = operatorHealthTarget({
     healthUrl: process.env.OCLR_OPERATOR_HEALTH_URL,

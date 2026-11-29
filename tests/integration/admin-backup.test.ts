@@ -10,6 +10,7 @@ import {
   mkdirSync,
   writeFileSync,
   readFileSync,
+  statSync,
   rmSync,
   unlinkSync,
 } from "node:fs";
@@ -17,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import { assertTestDatabase } from "../database";
+import { BACKUP_DUMP_MAX_BYTES } from "../../operator/limits";
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("Admin backup PostgreSQL round trip", () => {
   it("preserves business data, rejects corrupt imports and invalidates sessions and grants", async () => {
@@ -224,14 +226,25 @@ describe.skipIf(!url)("Admin backup PostgreSQL round trip", () => {
       expect(backup.state).toBe("completed");
       const bytes = readFileSync(join(root, backup.id + ".oclr"));
       expect(bytes.length).toBeLessThan(64 * 1024 * 1024);
-      // This payload exceeds the limit even after pg_dump compresses it.
+      // Confirm the real compressed archive can now exceed the old limit.
       await c.query("CREATE TABLE backup_noise (value bytea NOT NULL)");
       await c.query(
         "INSERT INTO backup_noise SELECT $1::bytea FROM generate_series(1, 65)",
         [randomBytes(1024 * 1024)],
       );
+      const large = await run("backup");
+      expect(large.state).toBe("completed");
+      expect(statSync(join(root, large.id + ".oclr")).size).toBeGreaterThan(64 * 1024 * 1024);
+      await c.query("DROP TABLE backup_noise");
+
+      // Exercise the output ceiling without storing 256 MiB of random rows.
+      const dumpStub = join(root, "bin/pg_dump");
+      writeFileSync(dumpStub, `#!/bin/sh\nexec head -c ${BACKUP_DUMP_MAX_BYTES + 1} /dev/zero\n`, {
+        mode: 0o700,
+      });
       writeFileSync(serviceLog, "");
       const oversized = await run("backup");
+      unlinkSync(dumpStub);
       expect(oversized.state).toBe("failed");
       expect(oversized.recovery).toBe("original-preserved");
       const failure = readFileSync(join(root, "audit.jsonl"), "utf8")
@@ -247,7 +260,6 @@ describe.skipIf(!url)("Admin backup PostgreSQL round trip", () => {
       for (const suffix of [".oclr", ".dump"]) {
         expect(existsSync(join(root, oversized.id + suffix))).toBe(false);
       }
-      await c.query("DROP TABLE backup_noise");
       const bad = Buffer.from(bytes);
       bad[25] ^= 1;
       expect((await run("import", undefined, bad)).state).toBe("failed");

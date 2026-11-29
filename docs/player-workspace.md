@@ -27,8 +27,8 @@ Each map has an optional manually entered score, an optional **Feel** selection
 (Poor / Okay / Good), and a compact, vertically resizable comment field (up to
 2,000 characters). Players edit their own record cell directly. Score, Feel and
 comment stack vertically. Each FM map has three tabs with independently saved
-mod combinations, scores, Feel and comments. Defaults are HD, HR and HD+HR, with
-NM, EZ and HD+EZ also available. Earlier FM records remain in the first tab with
+mod combinations, scores, Feel and comments. Defaults are HD, HR and NM, with
+HD+HR, EZ and HD+EZ also available. Earlier FM records remain in the first tab with
 their combination unset. Edits continue saving when switching tabs, and the
 comparison highlights scores within the same tab and mod combination. Clearing any field saves
 its empty value. The actor's column appears first beside the fixed map column,

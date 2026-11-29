@@ -81,70 +81,64 @@
     inset 8px 0 12px rgb(0 0 0 / 14%);
 }
 
-/* 微弱气泡：四层不同步的半透明气泡在进度条内缓慢上浮 */
+/* Independent particles replace the repeating texture. The tall, narrow
+   carriers make percentage travel follow the bar height at any viewport. */
 .bubbles {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background-image:
-    radial-gradient(
-      circle 7.8px at 58% 64%,
-      transparent 0 24%,
-      rgb(255 255 255 / 44%) 34% 58%,
-      rgb(255 255 255 / 12%) 76%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle 5.7px at 21% 38%,
-      rgb(255 255 255 / 52%) 0 38%,
-      rgb(255 255 255 / 16%) 70%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle 6.6px at 82% 78%,
-      transparent 0 28%,
-      rgb(255 255 255 / 40%) 38% 62%,
-      rgb(255 255 255 / 10%) 80%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle 4.5px at 46% 46%,
-      rgb(255 255 255 / 46%) 0 48%,
-      rgb(255 255 255 / 14%) 78%,
-      transparent 100%
-    );
-  background-repeat: repeat;
-  background-position:
-    23px 0,
-    97px 18px,
-    41px 36px,
-    181px 54px;
-  background-size:
-    379px 72px,
-    311px 72px,
-    251px 72px,
-    211px 72px;
   mix-blend-mode: screen;
-  opacity: 0.55;
   pointer-events: none;
-  animation: bubble-rise 20s linear infinite;
+}
+
+.bubble {
+  position: absolute;
+  top: -16px;
+  bottom: -16px;
+  left: var(--bubble-x);
+  width: var(--bubble-size);
+  opacity: 0;
+  animation: bubble-rise 10s linear infinite;
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: var(--bubble-size);
+  height: var(--bubble-size);
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 25%,
+    rgb(255 255 255 / 65%),
+    rgb(255 255 255 / 8%) 40%,
+    transparent 65%
+  );
 }
 
 @keyframes bubble-rise {
-  from {
-    background-position:
-      23px 0,
-      97px 18px,
-      41px 36px,
-      181px 54px;
+  0% {
+    opacity: 0;
+    transform: translate(var(--bubble-drift-start), 0);
   }
 
-  to {
-    background-position:
-      23px -288px,
-      97px -270px,
-      41px -252px,
-      181px -234px;
+  12% {
+    opacity: var(--bubble-opacity);
+  }
+
+  48% {
+    transform: translate(var(--bubble-drift-mid), -48%);
+  }
+
+  76% {
+    opacity: var(--bubble-opacity);
+  }
+
+  94%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--bubble-drift-end), -100%);
   }
 }
 
@@ -335,6 +329,10 @@
   }
 
   .bubbles {
+    display: none;
+  }
+
+  .bubble {
     animation: none;
   }
 

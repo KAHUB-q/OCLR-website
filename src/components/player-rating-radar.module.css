@@ -1,7 +1,11 @@
 .panels {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
+}
+
+.panels > .card {
+  flex: 1 1 19rem;
 }
 
 .card {

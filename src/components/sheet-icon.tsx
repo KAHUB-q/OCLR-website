@@ -9,6 +9,8 @@ export function SheetIcon({
     | "save"
     | "help"
     | "expand"
+    | "fullscreen"
+    | "fullscreen-exit"
     | "check"
     | "ban"
     | "copy"
@@ -70,6 +72,10 @@ export function SheetIcon({
           <rect x="9" y="9" width="12" height="12" rx="2" />
           <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
         </>
+      ) : kind === "fullscreen" ? (
+        <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
+      ) : kind === "fullscreen-exit" ? (
+        <path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5" />
       ) : (
         <path d="m6 9 6 6 6-6" />
       )}

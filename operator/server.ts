@@ -12,8 +12,11 @@ import {
   lstatSync,
   appendFileSync,
   statfsSync,
+  renameSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { open } from "node:fs/promises";
+import { pipeline } from "node:stream/promises";
 import { databaseIdentity } from "./identity";
 import { BACKUP_DUMP_MAX_BYTES, BACKUP_PACKAGE_MAX_BYTES } from "./limits";
 const root = process.env.OCLR_OPERATOR_DATA!,
@@ -35,6 +38,9 @@ const jobs = () =>
   readdirSync(root)
     .filter((x) => /^[a-f0-9-]{36}\.json$/.test(x))
     .map((x) => JSON.parse(readFileSync(join(root, x), "utf8")));
+for (const name of readdirSync(root)) {
+  if (/^[a-f0-9-]{36}\.upload\.tmp$/.test(name)) unlinkSync(join(root, name));
+}
 for (const job of jobs())
   if (["queued", "running"].includes(job.state)) {
     job.state = "failed";
@@ -90,7 +96,15 @@ createServer(async (req, res) => {
         }) + "\n",
         { mode: 0o600, flush: true },
       );
-      res.end(readFileSync(join(root, download[1] + ".oclr")));
+      const file = await open(join(root, download[1] + ".oclr"), "r");
+      try {
+        const { size } = await file.stat();
+        if (size > BACKUP_PACKAGE_MAX_BYTES) throw Error("Limit");
+        res.setHeader("Content-Length", size);
+        await pipeline(file.createReadStream(), res);
+      } finally {
+        await file.close();
+      }
       return;
     }
     if (req.method !== "POST" || url.pathname !== "/jobs" || busy) {
@@ -117,15 +131,7 @@ createServer(async (req, res) => {
       const space = statfsSync(root);
       if (space.bavail * space.bsize < BACKUP_DUMP_MAX_BYTES * 4)
         throw Error("Insufficient disk space");
-      const chunks: Buffer[] = [];
-      let size = 0;
-      for await (const chunk of req) {
-        size += chunk.length;
-        if (size > BACKUP_PACKAGE_MAX_BYTES) throw Error("Limit");
-        chunks.push(chunk);
-      }
-      const body = Buffer.concat(chunks),
-        action = url.searchParams.get("action");
+      const action = url.searchParams.get("action");
       if (!["backup", "import", "restore"].includes(action || ""))
         throw Error();
       const source = url.searchParams.get("source");
@@ -157,11 +163,41 @@ createServer(async (req, res) => {
           state: "queued",
           createdAt: new Date().toISOString(),
         };
-      if (action === "import")
-        writeFileSync(join(root, id + ".upload"), body, {
-          mode: 0o600,
-          flag: "wx",
-        });
+      const uploadPath = join(root, id + ".upload");
+      const uploadTemp = uploadPath + ".tmp";
+      if (Number(req.headers["content-length"]) > BACKUP_PACKAGE_MAX_BYTES) {
+        res.writeHead(413, { Connection: "close" }).end();
+        busy = false;
+        return;
+      }
+      const upload =
+        action === "import" ? await open(uploadTemp, "wx", 0o600) : undefined;
+      let complete = false;
+      let oversized = false;
+      try {
+        let size = 0;
+        for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+          size += chunk.length;
+          if (size > BACKUP_PACKAGE_MAX_BYTES) {
+            oversized = true;
+            break;
+          }
+          await upload?.writeFile(chunk);
+        }
+        if (!oversized) {
+          await upload?.sync();
+          complete = true;
+        }
+      } finally {
+        await upload?.close();
+        if (upload && !complete) unlinkSync(uploadTemp);
+      }
+      if (oversized) {
+        res.writeHead(413, { Connection: "close" }).end();
+        busy = false;
+        return;
+      }
+      if (upload) renameSync(uploadTemp, uploadPath);
       writeFileSync(join(root, id + ".json"), JSON.stringify(job), {
         mode: 0o600,
         flag: "wx",
@@ -225,6 +261,10 @@ createServer(async (req, res) => {
       throw error;
     }
   } catch {
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
     res.statusCode = 400;
     res.end(JSON.stringify({ error: "Operator request rejected" }));
   }

@@ -158,5 +158,11 @@ export function proxy(request: NextRequest) {
   return response;
 }
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|rookie-stage.svg).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|rookie-stage.svg|api/admin/backups/?$).*)",
+    {
+      source: "/api/admin/backups",
+      missing: [{ type: "query", key: "action", value: "import" }],
+    },
+  ],
 };

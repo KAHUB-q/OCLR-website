@@ -22,7 +22,16 @@ import { authorizeBackupActor } from "@/lib/admin-backups";
 import { HttpError } from "@/lib/http-error";
 import { queueAdminBackupWrite } from "@/lib/admin-operations-write-contracts";
 import { GET, POST } from "@/app/api/admin/backups/route";
+import { config as proxyConfig } from "@/proxy";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 describe("global backup authorization", () => {
+  it("streams only backup imports past the Proxy body clone", () => {
+    const matches = (url: string) => unstable_doesMiddlewareMatch({ config: proxyConfig, nextConfig: {}, url });
+    expect(matches("/api/admin/backups?action=import")).toBe(false);
+    expect(matches("/api/admin/backups?action=backup")).toBe(true);
+    expect(matches("/api/admin/backups")).toBe(true);
+    expect(matches("/api/admin/registrations?action=import")).toBe(true);
+  });
   beforeEach(() => {
     mock.grants = [];
     mock.requireUser.mockClear();
@@ -52,6 +61,7 @@ describe("global backup authorization", () => {
     const database = "postgresql://127.0.0.1:55315/oclr_synthetic_test";
     const id = "93000000-0000-4000-8000-000000000001";
     const source = "93000000-0000-4000-8000-000000000002";
+    const bytes = new Uint8Array([0, 255, 79, 67, 76, 82]);
     const received: {
       url: string;
       method?: string;
@@ -70,6 +80,12 @@ describe("global backup authorization", () => {
         body: Buffer.concat(chunks),
       });
       if (req.method === "GET") {
+        if (req.url === "/download/" + id) {
+          res.writeHead(200, { "Content-Length": bytes.byteLength });
+          res.write(bytes.subarray(0, 3));
+          res.end(bytes.subarray(3));
+          return;
+        }
         res.writeHead(200).end("[]");
         return;
       }
@@ -87,7 +103,6 @@ describe("global backup authorization", () => {
         createdAt: "2026-10-25T00:00:00.000Z",
       }));
     });
-    const bytes = new Uint8Array([0, 255, 79, 67, 76, 82]);
     try {
       await new Promise<void>((resolve, reject) => {
         server.once("error", reject);
@@ -132,6 +147,10 @@ describe("global backup authorization", () => {
         identity: databaseIdentity(database),
         body: Buffer.alloc(0),
       });
+      const downloaded = await GET(new Request(origin + queueAdminBackupWrite.path + "?download=" + id));
+      expect(downloaded.headers.get("Content-Disposition")).toContain(id + ".oclr");
+      expect(downloaded.headers.get("Content-Length")).toBe(String(bytes.byteLength));
+      expect(new Uint8Array(await downloaded.arrayBuffer())).toEqual(bytes);
       for (const [query, body] of [
         ["action=backup", undefined],
         ["action=import", bytes],

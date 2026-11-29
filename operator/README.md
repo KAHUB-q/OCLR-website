@@ -95,7 +95,7 @@ The website needs only `OCLR_OPERATOR_SOCKET`; its account must have socket grou
 access. Keep the parent directory operator-owned and inaccessible to other users.
 Use the fixed root-owned helper to fingerprint private media as the website
 account; retain mode-0600 files instead of granting broad file access. Adapt SELinux policy while
-keeping enforcement enabled. Set `client_max_body_size 257m` for
+keeping enforcement enabled. Set `client_max_body_size 1025m` for
 `/api/admin/backups` on the separate Nginx host. Retain authentication, HTTPS,
 request timeouts and no shared caching.
 
@@ -114,13 +114,13 @@ are operator configuration; database ACLs and ownership are deliberately omitted
 separately. Restore refuses if its exact filenames/content fingerprint differs.
 A database package alone is not a complete website disaster-recovery backup.
 
-The compressed PostgreSQL custom dump may contain up to 256 MiB. The transport
+The compressed PostgreSQL custom dump may contain up to 1024 MiB. The transport
 also allows space for the authenticated header and encryption overhead. Database
 files can occupy much more disk space because of indexes, empty pages and
-compressible data. The worker bounds pg_dump output during export. If it exceeds
-the limit, the private audit records `archive-size`, the worker attempts to
+compressible data. The worker bounds pg_dump output while streaming to private
+scratch space. If it exceeds the limit, the private audit records `archive-size`, the worker attempts to
 restart the original website and the job produces no downloadable package.
-The operator allows 20 jobs and requires at least 1 GiB of free package disk space. Each
+The operator allows 20 jobs and requires at least 4 GiB of free package disk space. Each
 external command has a five-minute timeout. Completed/imported/failed packages
 expire after seven days when another job is submitted; no cleanup runs during
 active work. Operators must monitor disk space and PostgreSQL capacity for a

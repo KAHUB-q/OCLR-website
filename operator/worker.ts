@@ -2,7 +2,7 @@
 import { Client } from "pg";
 import { operatorHealthTarget } from "./health";
 import { request as healthRequest } from "node:http";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   readFileSync,
   writeFileSync,
@@ -15,17 +15,21 @@ import {
   readSync,
   closeSync,
   unlinkSync,
+  createWriteStream,
 } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { seal, open } from "./package";
-import { BACKUP_DUMP_MAX_BYTES, BACKUP_PACKAGE_MAX_BYTES } from "./limits";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { sealFile, openFile, type Manifest } from "./package";
+import { BACKUP_DUMP_MAX_BYTES } from "./limits";
 const root = process.env.OCLR_OPERATOR_DATA!;
 const id = process.argv[2];
 if (!root?.startsWith("/") || !/^[a-f0-9-]{36}$/.test(id))
   throw Error("Invalid configuration");
 let phase = "configuration";
 const path = join(root, id + ".json");
+const restorePath = join(root, id + ".restore");
 const job = JSON.parse(readFileSync(path, "utf8"));
 const key = readFileSync(process.env.OCLR_OPERATOR_KEY!);
 const url = new URL(process.env.OCLR_OPERATOR_DATABASE_URL!);
@@ -63,33 +67,68 @@ function save(state: string, extra = {}) {
     { mode: 0o600, flush: true },
   );
 }
+function toolEnv(target: string) {
+  return {
+    PATH: process.env.PATH,
+    NODE_ENV: "production",
+    PGHOST: url.hostname,
+    PGPORT: url.port || "5432",
+    PGUSER: decodeURIComponent(url.username),
+    PGPASSWORD: decodeURIComponent(url.password),
+    PGDATABASE: target,
+    PGSSLMODE: url.searchParams.get("sslmode")!,
+    PGSSLROOTCERT: url.searchParams.get("sslrootcert") || undefined,
+  };
+}
 function tool(command: string, args: string[], target = database) {
   const result = spawnSync(command, args, {
-    env: {
-      PATH: process.env.PATH,
-      NODE_ENV: "production",
-      PGHOST: url.hostname,
-      PGPORT: url.port || "5432",
-      PGUSER: decodeURIComponent(url.username),
-      PGPASSWORD: decodeURIComponent(url.password),
-      PGDATABASE: target,
-      PGSSLMODE: url.searchParams.get("sslmode")!,
-      PGSSLROOTCERT: url.searchParams.get("sslrootcert") || undefined,
-    },
+    env: toolEnv(target),
     timeout: 300000,
-    maxBuffer:
-      command === "pg_dump" ? BACKUP_DUMP_MAX_BYTES : BACKUP_PACKAGE_MAX_BYTES,
+    maxBuffer: 1024 * 1024,
   });
-  if (
-    command === "pg_dump" &&
-    (result.error as NodeJS.ErrnoException)?.code === "ENOBUFS"
-  ) {
-    phase = "archive-size";
-    throw Error("Dump exceeds package limit");
-  }
   if (result.status !== 0 || result.error)
     throw Error("Operator command failed");
   return result.stdout;
+}
+async function dumpDatabase(dumpPath: string) {
+  const child = spawn("pg_dump", ["--format=custom", "--no-owner", "--no-acl"], {
+    env: toolEnv(database),
+    timeout: 300000,
+    killSignal: "SIGKILL",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const exited = new Promise<number | null>((resolve, reject) => {
+    child.once("close", resolve);
+    child.once("error", reject);
+  });
+  const digest = createHash("sha256");
+  let bytes = 0;
+  const bounded = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      bytes += chunk.length;
+      if (bytes > BACKUP_DUMP_MAX_BYTES) {
+        phase = "archive-size";
+        callback(Error("Dump exceeds package limit"));
+        return;
+      }
+      digest.update(chunk);
+      callback(null, chunk);
+    },
+  });
+  const written = pipeline(
+    child.stdout,
+    bounded,
+    createWriteStream(dumpPath, { flags: "wx", mode: 0o600 }),
+  );
+  try {
+    const [code] = await Promise.all([exited, written]);
+    if (code !== 0) throw Error("Operator command failed");
+    return digest.digest("hex");
+  } catch (error) {
+    child.kill("SIGKILL");
+    await Promise.allSettled([exited, written]);
+    throw error;
+  }
 }
 async function connection(name = database) {
   const copy = new URL(url);
@@ -223,6 +262,7 @@ function media() {
 let stopped = false,
   switched = false;
 let vectorTemplate: string | null = null;
+let incomingManifest: Manifest | undefined;
 const candidate = database + "_r_" + id.slice(0, 8),
   previous = database + "_p_" + id.slice(0, 8);
 try {
@@ -245,15 +285,6 @@ try {
           .server_version_num,
       ) / 10000,
     );
-    if (job.action === "import" || job.action === "restore") {
-      const name = job.action === "import" ? id : job.source;
-      const metadata = open(
-        readFileSync(join(root, name + ".upload")),
-        key,
-      ).manifest;
-      if (metadata.postgres !== serverMajor)
-        throw Error("Incompatible PostgreSQL version");
-    }
     const authorized =
       (process.env.ADMIN_OSU_IDS || "")
         .split(",")
@@ -274,19 +305,28 @@ try {
     if (job.action === "restore") {
       phase = "restore-template";
       vectorTemplate = await restoreVectorTemplate(current);
+      const source = JSON.parse(
+        readFileSync(join(root, job.source + ".json"), "utf8"),
+      );
+      if (source.state !== "validated") throw Error("Upload is not validated");
+    }
+    if (job.action === "import" || job.action === "restore") {
+      phase = "validation";
+      const source = job.action === "import" ? id : job.source;
+      incomingManifest = await openFile(
+        join(root, source + ".upload"),
+        restorePath,
+        key,
+      );
+      if (incomingManifest.postgres !== serverMajor)
+        throw Error("Incompatible PostgreSQL version");
     }
   } finally {
     await current.end();
   }
   if (job.action === "import") {
-    phase = "validation";
-    const { manifest, dump: importedDump } = open(
-      readFileSync(join(root, id + ".upload")),
-      key,
-    );
-    const validationPath = join(root, id + ".restore");
-    writeFileSync(validationPath, importedDump, { mode: 0o600 });
-    tool("pg_restore", ["--file=/dev/null", validationPath]);
+    const manifest = incomingManifest!;
+    tool("pg_restore", ["--file=/dev/null", restorePath]);
     if (manifest.release !== release || !manifest.mediaHash || !manifest.counts)
       throw Error("Incompatible release");
     const c = await connection();
@@ -321,14 +361,13 @@ try {
       .digest("hex");
     phase = "backup";
     const fingerprint = media();
-    // pg_dump writes a compressed custom archive to stdout. Bound the bytes
-    // while they are produced, before creating a scratch file or package.
-    const dump = tool("pg_dump", ["--format=custom", "--no-owner", "--no-acl"]);
     const dumpPath = join(root, id + ".dump");
-    writeFileSync(dumpPath, dump, { mode: 0o600 });
+    const sha256 = await dumpDatabase(dumpPath);
     tool("pg_restore", ["--file=/dev/null", dumpPath]);
-    const backup = seal(
-      dump,
+    const packageTemp = join(root, id + ".oclr.tmp");
+    const backupManifest = await sealFile(
+      dumpPath,
+      packageTemp,
       {
         createdAt: new Date().toISOString(),
         source: process.env.OCLR_ENVIRONMENT || "unconfigured",
@@ -344,25 +383,16 @@ try {
           0,
       },
       key,
+      sha256,
     );
-    writeFileSync(join(root, id + ".oclr"), backup, {
-      mode: 0o600,
-      flush: true,
-    });
+    renameSync(packageTemp, join(root, id + ".oclr"));
     writeFileSync(
       join(root, id + ".evidence"),
       JSON.stringify({ inv, media: fingerprint }),
       { mode: 0o600, flush: true },
     );
     if (job.action === "restore") {
-      const source = JSON.parse(
-        readFileSync(join(root, job.source + ".json"), "utf8"),
-      );
-      if (source.state !== "validated") throw Error("Upload is not validated");
-      const { manifest, dump: restored } = open(
-        readFileSync(join(root, job.source + ".upload")),
-        key,
-      );
+      const manifest = incomingManifest!;
       if (manifest.release !== release || manifest.schema !== schema)
         throw Error("Incompatible backup");
       if (manifest.mediaHash !== fingerprint)
@@ -373,8 +403,6 @@ try {
         await admin.query(
           `CREATE DATABASE ${q(candidate)} TEMPLATE ${q(vectorTemplate ?? "template0")}`,
         );
-        const input = join(root, id + ".restore");
-        writeFileSync(input, restored, { mode: 0o600 });
         tool(
           "pg_restore",
           [
@@ -386,7 +414,7 @@ try {
             ...(vectorTemplate ? ["--no-comments"] : []),
             "--dbname",
             candidate,
-            input,
+            restorePath,
           ],
           candidate,
         );
@@ -483,7 +511,7 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
     if (!healthy) throw Error("Health verification failed");
-    save("completed", { manifest: open(backup, key).manifest });
+    save("completed", { manifest: backupManifest });
   }
 } catch {
   if (switched) {
@@ -503,7 +531,7 @@ try {
   }
   process.exitCode = 1;
 } finally {
-  for (const suffix of [".dump", ".restore"]) {
+  for (const suffix of [".dump", ".restore", ".oclr.tmp"]) {
     try {
       unlinkSync(join(root, id + suffix));
     } catch {}

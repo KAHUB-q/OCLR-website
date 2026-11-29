@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { publicAssetCacheHeaders } from "./src/lib/static-asset-cache";
 import { join } from "node:path";
-import { BACKUP_DUMP_MAX_BYTES } from "./operator/limits";
+import { REPLAY_BEATMAP_MAX_BYTES } from "./src/lib/replay-model";
 if (
   process.env.OCLR_DATA_SOURCE &&
   process.env.OCLR_DATA_SOURCE !== "database" &&
@@ -34,9 +34,8 @@ const config: NextConfig = {
     : {}),
   distDir: process.env.OCLR_DATA_SOURCE === "remote" ? ".next-remote" : ".next",
   experimental: {
-    // Allow the full Nginx request for backup import through Next's Proxy.
-    // The route still enforces the smaller encrypted-package limit.
-    proxyClientMaxBodySize: BACKUP_DUMP_MAX_BYTES + 1024 * 1024,
+    // Backup imports skip Proxy's body clone. OSZ uploads still use it.
+    proxyClientMaxBodySize: REPLAY_BEATMAP_MAX_BYTES + 16384,
     ...(process.env.OCLR_DATA_SOURCE === "remote"
       ? { serverComponentsHmrCache: false }
       : {}),
@@ -75,6 +74,19 @@ const config: NextConfig = {
   },
   async headers() {
     return [
+      {
+        source: "/api/admin/backups",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; frame-ancestors 'none'",
+          },
+          { key: "Cache-Control", value: "no-store" },
+          ...(process.env.APP_URL?.startsWith("https://")
+            ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]
+            : []),
+        ],
+      },
       ...publicAssetCacheHeaders(
         join(process.cwd(), "public"),
         process.env.NODE_ENV === "production",

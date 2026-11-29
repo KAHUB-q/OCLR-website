@@ -96,6 +96,8 @@
 
 .dateRange {
   flex-basis: 100%;
+  padding-left: 0;
+  border-left: 0;
 }
 
 .status {
@@ -163,11 +165,5 @@
   .arrow,
   .deadline {
     display: none;
-  }
-  .dateRange {
-    display: block;
-    padding-left: 0;
-    border-left: 0;
-    font-size: 0.625rem;
   }
 }

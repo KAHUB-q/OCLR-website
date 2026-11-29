@@ -11,10 +11,12 @@ import {
   storedPlayerClass,
   PLAYER_CLASS_POLICY,
   type BaseClass,
+  type PlayerClass,
+  type RefinedCategory,
 } from "../../src/lib/player-class";
 import { relativeLuminance } from "../../src/lib/color-contrast";
 import { calculateRating, type RatingGame } from "../../src/lib/yumu-rating";
-const cases: [number, number, BaseClass][] = [
+const cases: [number, number, RefinedCategory][] = [
   [0, 0, "BC"],
   [0.2, 0.2, "CA"],
   [0.2, 0.5, "MF"],
@@ -197,13 +199,17 @@ describe("PlayerClass V1/V2", () => {
           normalized.code,
         );
       });
-    expect(
-      normalizeStoredClassification({
-        category: "FU",
-        code: "LSS",
-        policy: PLAYER_CLASS_POLICY,
-      }),
-    ).toEqual({ category: "EB", code: "LSH", policy: PLAYER_CLASS_POLICY });
+    // Persisted snapshots can still carry codes from before the type changed.
+    const legacyClassification = {
+      category: "FU",
+      code: "LSS",
+      policy: PLAYER_CLASS_POLICY,
+    } as unknown as PlayerClass;
+    expect(normalizeStoredClassification(legacyClassification)).toEqual({
+      category: "EB",
+      code: "LSH",
+      policy: PLAYER_CLASS_POLICY,
+    });
     expect(storedPlayerClass(null, "SMA", PLAYER_CLASS_POLICY)).toBeNull();
     expect(normalizeStoredClassification(null)).toBeNull();
   });

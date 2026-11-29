@@ -80,7 +80,7 @@ for (const theme of ["light", "dark"]) {
     await expect(form.getByRole("status")).toHaveText("Saved");
     await expect(history).toHaveCount(0);
   });
-  test(`${theme}: owner edits inside a single compact record row`, async ({
+  test(`${theme}: owner edits three stacked fields in one record column`, async ({
     page,
   }) => {
     const writes: Record<string, unknown>[] = [];
@@ -117,23 +117,27 @@ for (const theme of ["light", "dark"]) {
       const feel = form.getByRole("combobox", { name: "Feel", exact: true });
       await expect(feel).toHaveValue("normal");
       await expect(form.getByRole("button")).toHaveCount(0);
-      const boxes = await Promise.all(
+      const [scoreBox, feelBox, commentBox] = await Promise.all(
         [score, feel, comment].map((control) => control.boundingBox()),
       );
-      expect(boxes.every((box) => box !== null)).toBe(true);
-      expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(2);
-      if (width === 320) {
-        expect(boxes[2]!.y).toBeGreaterThan(boxes[0]!.y);
-      } else {
-        expect(Math.abs(boxes[2]!.y - boxes[0]!.y)).toBeLessThan(2);
-        expect(boxes[2]!.x).toBeGreaterThan(boxes[1]!.x);
+      if (!scoreBox || !feelBox || !commentBox) {
+        throw new Error("Expected all three practice fields to be visible");
+      }
+      expect(feelBox.x).toBeCloseTo(scoreBox.x);
+      expect(commentBox.x).toBeCloseTo(scoreBox.x);
+      expect(feelBox.width).toBeCloseTo(scoreBox.width);
+      expect(commentBox.width).toBeCloseTo(scoreBox.width);
+      for (const gap of [
+        feelBox.y - (scoreBox.y + scoreBox.height),
+        commentBox.y - (feelBox.y + feelBox.height),
+      ]) {
+        expect(gap).toBeGreaterThanOrEqual(0);
+        expect(gap).toBeLessThanOrEqual(6);
       }
       await expect(own.getByRole("row")).toHaveCount(1);
       await expect(own.locator('td[data-own="true"] form')).toHaveCount(1);
-      expect((await own.boundingBox())!.height).toBeLessThan(
-        width === 320 ? 155 : 135,
-      );
-      expect((await form.boundingBox())!.height).toBeLessThan(110);
+      expect((await own.boundingBox())!.height).toBeLessThan(170);
+      expect((await form.boundingBox())!.height).toBeLessThan(150);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

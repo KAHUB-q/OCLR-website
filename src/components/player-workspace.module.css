@@ -3,7 +3,7 @@
   gap: 0.625rem;
   min-width: 0;
   --practice-map-width: 12rem;
-  --practice-own-width: 15rem;
+  --practice-own-width: 11.5rem;
   --practice-teammate-width: 10rem;
 }
 .practiceToolbar {
@@ -371,8 +371,7 @@
 }
 .practiceRow {
   display: grid;
-  grid-template-columns: 5.25rem 4.25rem minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   min-width: 0;
 }
@@ -424,7 +423,7 @@
 @media (max-width: 640px) {
   .workspace {
     --practice-map-width: 6.5rem;
-    --practice-own-width: 11.5rem;
+    --practice-own-width: 9rem;
   }
   .comparisonTable th,
   .comparisonTable td,
@@ -448,12 +447,6 @@
   }
   .identity h2 {
     font-size: var(--text-label);
-  }
-  .practiceRow {
-    grid-template-columns: minmax(0, 1fr) 4.25rem;
-  }
-  .practiceComment {
-    grid-column: 1 / -1;
   }
   .workspace .practiceRow input {
     font-size: var(--text-support);

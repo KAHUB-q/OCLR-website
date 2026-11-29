@@ -74,10 +74,10 @@ function workspace(poolId: string): PracticeWorkspace {
       stage: one ? "group" : "knockout",
       fmMode: null,
       fmRestrictions: "",
-      entries: (one ? ["NM", "HD"] : ["HR"]).map((category, index) => ({
+      entries: (one ? ["NM", "HD", "DT", "HR"] : ["HR"]).map((category, index) => ({
         id: `67800000-0000-4000-8000-00000000001${one ? index : 5}`,
         poolId,
-        category: category as "NM" | "HD" | "HR",
+        category: category as "NM" | "HD" | "HR" | "DT",
         position: 1,
         beatmapId: (params.has("long-bid") ? 3774074 : 100) + index,
         source: null,

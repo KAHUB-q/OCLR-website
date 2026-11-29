@@ -34,7 +34,10 @@ for (const theme of ["light", "dark"]) {
         name: "osu!direct · NM1 NM Signal",
         exact: true,
       }),
-    ).toHaveAttribute("href", "osu://b/100");
+    ).toHaveCount(0);
+    await expect(
+      own.getByRole("button", { name: /download mirror/i }),
+    ).toHaveCount(0);
     const copy = own.getByRole("button", {
       name: "Copy beatmap ID: 100",
       exact: true,
@@ -77,7 +80,7 @@ for (const theme of ["light", "dark"]) {
     await expect(form.getByRole("status")).toHaveText("Saved");
     await expect(history).toHaveCount(0);
   });
-  test(`${theme}: owner edits inside a single compact record row`, async ({
+  test(`${theme}: owner edits three stacked fields in one record column`, async ({
     page,
   }) => {
     const writes: Record<string, unknown>[] = [];
@@ -114,21 +117,27 @@ for (const theme of ["light", "dark"]) {
       const feel = form.getByRole("combobox", { name: "Feel", exact: true });
       await expect(feel).toHaveValue("normal");
       await expect(form.getByRole("button")).toHaveCount(0);
-      const boxes = await Promise.all(
+      const [scoreBox, feelBox, commentBox] = await Promise.all(
         [score, feel, comment].map((control) => control.boundingBox()),
       );
-      expect(boxes.every((box) => box !== null)).toBe(true);
-      expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(2);
-      expect(boxes[2]!.y).toBeGreaterThan(boxes[0]!.y);
-      expect(boxes[2]!.width).toBeGreaterThan(
-        boxes[0]!.width + boxes[1]!.width,
-      );
+      if (!scoreBox || !feelBox || !commentBox) {
+        throw new Error("Expected all three practice fields to be visible");
+      }
+      expect(feelBox.x).toBeCloseTo(scoreBox.x);
+      expect(commentBox.x).toBeCloseTo(scoreBox.x);
+      expect(feelBox.width).toBeCloseTo(scoreBox.width);
+      expect(commentBox.width).toBeCloseTo(scoreBox.width);
+      for (const gap of [
+        feelBox.y - (scoreBox.y + scoreBox.height),
+        commentBox.y - (feelBox.y + feelBox.height),
+      ]) {
+        expect(gap).toBeGreaterThanOrEqual(0);
+        expect(gap).toBeLessThanOrEqual(6);
+      }
       await expect(own.getByRole("row")).toHaveCount(1);
       await expect(own.locator('td[data-own="true"] form')).toHaveCount(1);
-      expect((await own.boundingBox())!.height).toBeLessThan(
-        width === 320 ? 155 : 135,
-      );
-      expect((await form.boundingBox())!.height).toBeLessThan(110);
+      expect((await own.boundingBox())!.height).toBeLessThan(170);
+      expect((await form.boundingBox())!.height).toBeLessThan(150);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -156,6 +165,15 @@ for (const theme of ["light", "dark"]) {
       exact: true,
     });
     const mods = page.getByRole("tablist", { name: "Mods", exact: true });
+    const all = mods.getByRole("tab", { name: "All beatmaps", exact: true });
+    await expect(all).toHaveAttribute("aria-selected", "true");
+    await expect(mods.getByRole("tab")).toHaveText([
+      "All beatmaps",
+      "NM",
+      "HD",
+      "HR",
+      "DT",
+    ]);
     const own = page.getByRole("rowgroup", {
       name: "Synthetic Artist — NM Signal",
       exact: true,
@@ -191,9 +209,15 @@ for (const theme of ["light", "dark"]) {
         .boundingBox())!.height,
     ).toBeLessThan(80);
     const comparison = page.getByRole("region", {
-      name: "Team practice records · NM",
+      name: "Team practice records · All beatmaps",
       exact: true,
     });
+    await expect(comparison.locator("tbody h2")).toHaveText([
+      "Synthetic Artist — NM Signal",
+      "Synthetic Artist — HD Signal",
+      "Synthetic Artist — HR Signal",
+      "Synthetic Artist — DT Signal",
+    ]);
     const mapHeading = comparison.getByRole("columnheader", {
       name: "Beatmap",
       exact: true,
@@ -219,7 +243,7 @@ for (const theme of ["light", "dark"]) {
     await hd
       .getByRole("textbox", { name: "Practice comment", exact: true })
       .fill("Unsaved HD comment");
-    await mods.getByRole("tab", { name: "NM", exact: true }).click();
+    await all.click();
     await expect(own.getByLabel("Practice score", { exact: true })).toHaveValue(
       "920000",
     );
@@ -253,9 +277,7 @@ for (const theme of ["light", "dark"]) {
     await pools
       .getByRole("tab", { name: "Round 2 · Final Pool", exact: true })
       .click();
-    await expect(
-      mods.getByRole("tab", { name: "HR", exact: true }),
-    ).toHaveAttribute("aria-selected", "true");
+    await expect(all).toHaveAttribute("aria-selected", "true");
     await expect(
       page.getByRole("rowgroup", {
         name: "Synthetic Artist — HR Signal",

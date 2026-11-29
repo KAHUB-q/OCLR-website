@@ -40,8 +40,8 @@ describe("competition timeline", () => {
         "Group stage",
       ]);
       expect(model.schedule[0].dateLines).toEqual([
-        expect.stringMatching(/^Start time:.*UTC\+8/),
-        expect.stringMatching(/^End time:.*UTC\+8/),
+        expect.stringMatching(/^Start time:.*08:00$/),
+        expect.stringMatching(/^End time:.*08:00$/),
       ]);
       expect(model.schedule[1].dateLines).toBeUndefined();
     },
@@ -85,6 +85,11 @@ describe("competition timeline", () => {
       "Registration closes",
     ]);
     expect(model.stages.map((stage) => stage.id)).toEqual(["registration"]);
+    expect(model.timeZoneLabel).toBe("UTC+8");
+    expect(model.schedule.map((row) => row.date)).toEqual([
+      expect.stringMatching(/08:00$/),
+      expect.stringMatching(/08:00$/),
+    ]);
   });
 
   it("uses the selected milestone translation in the overview and schedule", () => {
@@ -138,9 +143,9 @@ describe("competition timeline", () => {
         "en",
       );
       expect(model.schedule[0].event).toBe(expected);
-      expect(model.schedule[0].date).toContain("UTC+8");
-      expect(model.schedule[0].date).not.toMatch(/End time|TBA/);
-      expect(model.stages[0].detail).toBe(model.schedule[0].date);
+      expect(model.timeZoneLabel).toBe("UTC+8");
+      expect(model.schedule[0].date).not.toMatch(/UTC|End time|TBA/);
+      expect(model.stages[0].detail).toBe(`${model.schedule[0].date} (UTC+8)`);
       expect(
         tournamentStages(model.stages, null, Date.parse(end))[0].state,
       ).toBe("past");
@@ -200,12 +205,12 @@ describe("competition timeline", () => {
     );
     expect(model.schedule).toHaveLength(5);
     expect(model.stages).toHaveLength(4);
-    expect(model.stages.find((s) => s.label === phase.label)?.detail).toBe(
-      model.schedule.find((s) => s.event === phase.label)?.date,
-    );
-    expect(model.schedule.find((s) => s.event === phase.label)?.date).toContain(
+    expect(model.stages.find((s) => s.label === phase.label)?.detail).toContain(
       "UTC+8",
     );
+    expect(
+      model.schedule.find((s) => s.event === phase.label)?.date,
+    ).not.toContain("UTC+8");
     expect(
       model.schedule.find((s) => s.event === "Unknown final")?.date,
     ).toContain("TBA");
@@ -216,6 +221,29 @@ describe("competition timeline", () => {
         "en",
       ).stages,
     ).toEqual([]);
+  });
+  it("keeps each row's offset when the schedule crosses a clock change", () => {
+    const model = tournamentTimeline(
+      {
+        ...edition,
+        timeZone: "Europe/London",
+        registration: null,
+        schedule: [
+          {
+            ...phase,
+            at: "2026-10-24T12:00:00Z",
+            endAt: "2026-10-26T12:00:00Z",
+          },
+        ],
+      },
+      tr,
+      "en",
+    );
+    expect(model.timeZoneLabel).toBe("Europe/London");
+    expect(model.schedule[0].dateLines).toEqual([
+      expect.stringMatching(/13:00 \(UTC\+1\)$/),
+      expect.stringMatching(/12:00 \(UTC\)$/),
+    ]);
   });
   it("uses half-open intervals, gaps, overlaps and partial uncertainty without business transitions", () => {
     const model = tournamentTimeline(

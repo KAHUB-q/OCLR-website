@@ -9,21 +9,18 @@ import type { PlannedStage } from "./tournament-stages";
 
 const phaseOrder = { draft: 2, group: 3, knockout: 4, exhibition: 5 };
 
-export function scheduleTimeZoneLabel(
-  timeZone: string,
-  stages: PlannedStage[],
-) {
+function sharedScheduleOffset(timeZone: string, stages: PlannedStage[]) {
   const formatOffset = createUtcOffsetFormatter(timeZone);
   let offset: string | undefined;
   for (const { at, endAt } of stages) {
     for (const value of [at, endAt]) {
       if (!value) continue;
       const next = formatOffset(value);
-      if (offset !== undefined && offset !== next) return timeZone;
+      if (offset !== undefined && offset !== next) return undefined;
       offset = next;
     }
   }
-  return offset ?? timeZone;
+  return offset;
 }
 
 /** One presentation model for the overview's stage browser and schedule table. */
@@ -155,12 +152,19 @@ export function tournamentTimeline(
       (a.at ? Date.parse(a.at) : Infinity) -
         (b.at ? Date.parse(b.at) : Infinity) || a.order - b.order,
   );
+  const sharedOffset = sharedScheduleOffset(edition.timeZone, stages);
+  const suffix = ` (${sharedOffset})`;
+  const tableDate = (value: string) =>
+    sharedOffset && value.endsWith(suffix)
+      ? value.slice(0, -suffix.length)
+      : value;
   return {
-    schedule: rows.map(({ event, date, dateLines }) => ({
-      event,
-      date,
-      ...(dateLines ? { dateLines } : {}),
-    })),
+    timeZoneLabel: sharedOffset ?? edition.timeZone,
+    schedule: rows.map(({ event, date, dateLines }) => {
+      if (!dateLines) return { event, date: tableDate(date) };
+      const lines = [tableDate(dateLines[0]), tableDate(dateLines[1])] as const;
+      return { event, date: lines.join(" · "), dateLines: lines };
+    }),
     stages,
   };
 }

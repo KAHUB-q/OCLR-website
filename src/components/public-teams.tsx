@@ -191,8 +191,10 @@ export function PublicTeams({
           />
         </label>
       </div>
-      <p className="muted small" role="status">
-        {filtered.length} / {teams.length} {tr(" teams")}
+      <p className="sr-only" role="status">
+        {selectedGroup || term
+          ? `${filtered.length} / ${teams.length}${tr(" teams")}`
+          : null}
       </p>
       <div className="public-team-workspace stack">
         {filtered.map(({ team, position }) => {

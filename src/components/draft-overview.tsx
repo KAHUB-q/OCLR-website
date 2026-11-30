@@ -1,7 +1,7 @@
 import { useAppTranslations } from "@/i18n/shared";
 import type { DraftBoard } from "@/lib/draft-types";
 import { Avatar } from "./avatar";
-import { DraftRosterName } from "./draft-roster-name";
+import { DraftRosterMarquee, DraftRosterName } from "./draft-roster-name";
 import { DraftTierBadge } from "./draft-tier-badge";
 
 function PickList({
@@ -87,7 +87,9 @@ export function DraftOverview({
                 key={team.id}
                 data-active={team.id === board.activeTeam?.id}
               >
-                <h3>{team.name}</h3>
+                <h3>
+                  <DraftRosterMarquee text={team.name} />
+                </h3>
                 <ul>
                   {[
                     team.captain,

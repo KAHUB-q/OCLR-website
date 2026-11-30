@@ -15,7 +15,6 @@
     var(--site-foreground, var(--color-text))
   );
   display: grid;
-  grid-template-rows: auto 1fr;
   container: rating-card / inline-size;
   min-width: 0;
   margin: 0;

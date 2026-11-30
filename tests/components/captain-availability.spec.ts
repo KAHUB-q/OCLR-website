@@ -402,6 +402,100 @@ test("cycles every state, paints backwards and retries the same save", async ({
   expect(writes[0]).toEqual(writes[1]);
 });
 
+for (const edit of ["add another slot", "undo the first edit"] as const) {
+  test(`recovers a lost timetable receipt after choosing to ${edit}`, async ({
+    page,
+  }) => {
+    const requests: {
+      requestKey: string;
+      expectedVersion: number;
+      intervals: { start: string; end: string }[];
+    }[] = [];
+    await page.route(
+      "**/api/tournaments/synthetic/player/availability",
+      async (route) => {
+        const body = route.request().postDataJSON();
+        requests.push(body);
+        // The first write committed version 2, but the connection dropped before the receipt arrived.
+        if (requests.length === 1) return route.abort("connectionreset");
+        if (body.requestKey === requests[0].requestKey) {
+          expect(body).toEqual(requests[0]);
+          return route.fulfill({ json: { saved: true, version: 2 } });
+        }
+        if (body.expectedVersion === 2)
+          return route.fulfill({ json: { saved: true, version: 3 } });
+        return route.fulfill({
+          status: 409,
+          json: { error: "Availability changed. Reload before saving." },
+        });
+      },
+    );
+    await page.goto("/schedule-selection?captain&empty-own");
+    await page.getByLabel("Week containing").fill("2026-11-01");
+    const save = page.getByRole("button", { name: "Save season timetable" });
+    await page.locator(slot("10:00")).press("Space");
+    await save.click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    if (edit === "add another slot")
+      await page.locator(slot("11:00")).press("Space");
+    else await page.getByRole("button", { name: "Undo" }).click();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect.poll(() => requests.length).toBeGreaterThanOrEqual(2);
+    expect(requests[1]).toEqual(requests[0]);
+    await expect(page.getByRole("status")).toContainText("Saved");
+    const expected =
+      edit === "add another slot"
+        ? [
+            ...requests[0].intervals,
+            {
+              start: "2026-11-01T11:00:00.000Z",
+              end: "2026-11-01T11:30:00.000Z",
+            },
+          ]
+        : [];
+    expect(requests).toHaveLength(3);
+    expect(requests[2]).toMatchObject({
+      expectedVersion: 2,
+      intervals: expected,
+    });
+    expect(requests[2].requestKey).not.toBe(requests[0].requestKey);
+    await expect(save).toBeDisabled();
+  });
+}
+
+test("keeps the draft and surfaces a genuine version conflict without replaying rejected edits", async ({
+  page,
+}) => {
+  const requests: {
+    requestKey: string;
+    expectedVersion: number;
+    intervals: unknown[];
+  }[] = [];
+  const conflict = "Availability changed. Reload before saving.";
+  await page.route(
+    "**/api/tournaments/synthetic/player/availability",
+    async (route) => {
+      requests.push(route.request().postDataJSON());
+      await route.fulfill({ status: 409, json: { error: conflict } });
+    },
+  );
+  await page.goto("/schedule-selection?captain&empty-own");
+  await page.getByLabel("Week containing").fill("2026-11-01");
+  const save = page.getByRole("button", { name: "Save season timetable" });
+  await page.locator(slot("10:00")).press("Space");
+  await save.click();
+  await expect(page.getByRole("alert")).toHaveText(conflict);
+  await page.locator(slot("11:00")).press("Space");
+  await save.click();
+  await expect.poll(() => requests.length).toBe(2);
+  await expect(page.getByRole("alert")).toHaveText(conflict);
+  expect(requests[1].intervals).toHaveLength(2);
+  expect(requests[1].expectedVersion).toBe(1);
+  expect(requests[1].requestKey).not.toBe(requests[0].requestKey);
+  await expect(page.getByRole("status")).toContainText("Unsaved changes");
+});
+
 test.describe("touch input on the timetable", () => {
   test.use({ hasTouch: true });
 

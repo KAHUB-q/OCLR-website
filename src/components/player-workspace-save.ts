@@ -16,7 +16,9 @@ export function useWorkspaceSave<
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{
+    unconfirmed?: WorkspaceWriteInput<Operation>;
+  }>();
   async function save(
     input: WorkspaceWriteInput<Operation>,
     successMessage = tr("Saved"),
@@ -28,8 +30,9 @@ export function useWorkspaceSave<
     running.current = true;
     setBusy(true);
     setMessage("");
-    setFailed(false);
-    let failure = tr(
+    setFailure(undefined);
+    let unconfirmed: WorkspaceWriteInput<Operation> | undefined = input;
+    let failureMessage = tr(
       "Could not confirm the save. Retry to safely confirm your change.",
     );
     try {
@@ -44,7 +47,11 @@ export function useWorkspaceSave<
       const result: unknown = await response.json();
       if (!response.ok) {
         const error = operation.error.safeParse(result);
-        if (error.success) failure = tr(error.data.error);
+        if (error.success) {
+          failureMessage = tr(error.data.error);
+          if (response.status >= 400 && response.status < 500)
+            unconfirmed = undefined;
+        }
         throw new Error();
       }
       const parsed = operation.response.parse(result);
@@ -52,14 +59,20 @@ export function useWorkspaceSave<
       setMessage(successMessage);
       return parsed.version;
     } catch {
-      setFailed(true);
-      setMessage(failure);
+      setFailure({ unconfirmed });
+      setMessage(failureMessage);
     } finally {
       running.current = false;
       setBusy(false);
     }
   }
-  return { save, busy, message, failed };
+  return {
+    save,
+    busy,
+    message,
+    failed: Boolean(failure),
+    unconfirmed: failure?.unconfirmed,
+  };
 }
 
 export function useUnsavedWorkspace(dirty: boolean) {

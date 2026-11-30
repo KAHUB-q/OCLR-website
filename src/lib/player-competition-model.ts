@@ -143,6 +143,9 @@ const earlyRound =
   /semi|quarter|half|upper|lower|loser|consolation|third|3rd|季军|季軍|半决赛|半決賽|败者|敗者|胜者组|勝者組|四分之一|八分之一/i;
 const grandFinal = /grand\s*final|\bgf\b|总决赛|總決賽|冠军赛|冠軍賽/i;
 const finalRound = /finals?\b|决赛|決賽/i;
+// "3rd round" describes a round number. Only a placement label identifies bronze.
+const thirdPlaceRound =
+  /\b(?:third|3rd)(?:[\s-]+(?:place|playoffs?)|\s*[/–—-]\s*(?:fourth|4th))\b|季[军軍]|三、?四名|3[-–—]4(?:名|\s+(?:place|playoffs?)\b)|^(?:knockout\s+)?(?:third|3rd|3[-–—]4|三、四)$/i;
 
 /** How strongly a label names the deciding series: 2 grand final, 1 final, 0 other. */
 export function finalRoundRank(label: string | null | undefined) {
@@ -181,7 +184,10 @@ function seriesFinalRank(match: DecisiveMatch) {
 export function decidingSeries<T extends DecisiveMatch>(
   matches: T[],
 ): T | null {
-  const knockout = matches.filter((match) => knockoutSeries(match));
+  const knockout = matches.filter(
+    (match) =>
+      knockoutSeries(match) && !thirdPlaceRound.test(match.label ?? ""),
+  );
   if (!knockout.length) return null;
   const ranked = knockout
     .map((match) => ({ match, rank: seriesFinalRank(match) }))
@@ -227,9 +233,6 @@ export type TournamentPlacements = {
   third: string[];
 };
 
-// A dedicated 3rd-place series names the position outright.
-const thirdPlaceRound = /third|3rd|季军|季軍|三四名|3[-–—]4|三、四/i;
-
 /**
  * Derive champion, runner-up and third place from recorded series.
  *
@@ -249,22 +252,27 @@ export function tournamentPlacements(
     return { champion: null, runnerUp: null, third: [] };
   const champion = deciding.winnerTeamId;
   const runnerUp = (deciding as SeriesResult).loserTeamId ?? null;
-  const thirdMatches = decided.filter(
-    (match) => thirdPlaceRound.test(match.label ?? "") && seriesTime(match),
+  const thirdMatches = matches.filter(
+    (match) => knockoutSeries(match) && thirdPlaceRound.test(match.label ?? ""),
   );
   if (thirdMatches.length) {
-    const latest = Math.max(...thirdMatches.map((match) => seriesTime(match)!));
-    return {
-      champion,
-      runnerUp,
-      third: [
-        ...new Set(
-          thirdMatches
-            .filter((match) => seriesTime(match) === latest)
-            .map((match) => match.winnerTeamId!),
-        ),
-      ],
-    };
+    const latest = Math.max(
+      ...thirdMatches.map((m) => seriesTime(m) ?? -Infinity),
+    );
+    // An undated placement series could be the latest, including an unplayed one.
+    const candidates = thirdMatches.filter((m) => {
+      const time = seriesTime(m);
+      return time === null || time === latest;
+    });
+    const winners = new Set<string>();
+    for (const match of candidates) {
+      if (!match.winnerTeamId || !match.loserTeamId)
+        return { champion, runnerUp, third: [] };
+      winners.add(match.winnerTeamId);
+    }
+    const ambiguous =
+      winners.size > 1 && candidates.some((m) => seriesTime(m) === null);
+    return { champion, runnerUp, third: ambiguous ? [] : [...winners] };
   }
   const decidingAt = seriesTime(deciding);
   if (decidingAt === null) return { champion, runnerUp, third: [] };

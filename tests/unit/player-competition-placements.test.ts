@@ -65,3 +65,28 @@ it("keeps the lower-final loser in third place after a grand-final reset", () =>
     third: ["c"],
   });
 });
+
+it("waits for the dedicated third-place result and accepts an undated result", () => {
+  const bronze: SeriesResult = {
+    label: "3rd/4th playoff",
+    round: { phase: "final", index: 3 },
+    at: "2026-11-03T18:00:00Z",
+    winnerTeamId: null,
+    loserTeamId: null,
+  };
+  const championship: SeriesResult = {
+    ...final,
+    label: "3rd round",
+    round: { phase: "final", index: 2 },
+  };
+  const matches = [semifinalA, semifinalB, championship, bronze];
+  expect(tournamentPlacements(matches)).toEqual({
+    champion: "a",
+    runnerUp: "b",
+    third: [],
+  });
+  bronze.at = null;
+  bronze.winnerTeamId = "d";
+  bronze.loserTeamId = "c";
+  expect(tournamentPlacements(matches).third).toEqual(["d"]);
+});

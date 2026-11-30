@@ -1766,6 +1766,9 @@ body:has(dialog[open].map-dialog) {
   gap: 1rem;
   align-items: end;
   flex-wrap: wrap;
+  margin-block-end: 1rem;
+  padding-block-end: 1rem;
+  border-block-end: 2px solid var(--site-control-border);
 }
 .team-browse-toolbar > .field {
   flex: 1 1 260px;

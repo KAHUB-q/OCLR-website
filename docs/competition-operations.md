@@ -155,8 +155,9 @@ when predictions and standings are next read.
 The round and season leaderboards show the current osu! name and points of
 everyone with a scored prediction. When a released, valid match is marked ended or its approved result is published,
 any visitor can see the osu! name, outcome and optional score on its prediction
-card. The deadline locks submissions. Individual picks and aggregate counts stay
-hidden until the match ends. The page shows submission
+card. The deadline locks submissions. Each visible, valid match card shows the
+total number of people who submitted a prediction. The outcome distribution and
+other players’ individual picks stay hidden until the match ends. The page shows submission
 terms before saving. Predictions saved before those terms applied contribute to
 totals and standings, with their individual selections visible only to their
 authors.

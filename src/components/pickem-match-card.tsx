@@ -369,21 +369,33 @@ export function PickemMatchCard({
         </span>
       </header>
       <div className={styles.cardBody}>
-        <div className={styles.times}>
-          {card.scheduledAt && (
-            <span className={styles.timeItem}>
-              <span className={styles.timeLabel}>{tr("Starts")}</span>
-              <time dateTime={card.scheduledAt}>
-                {formatDate(card.scheduledAt, card.timeZone, tr.locale)}
+        <div className={styles.cardMeta}>
+          <div className={styles.times}>
+            {card.scheduledAt && (
+              <span className={styles.timeItem}>
+                <span className={styles.timeLabel}>{tr("Starts")}</span>
+                <time dateTime={card.scheduledAt}>
+                  {formatDate(card.scheduledAt, card.timeZone, tr.locale)}
+                </time>
+              </span>
+            )}
+            <span className={styles.timeItem} data-deadline="true">
+              <span className={styles.timeLabel}>{tr("Pick deadline")}</span>
+              <time dateTime={card.closesAt}>
+                {formatDate(card.closesAt, card.timeZone, tr.locale)}
               </time>
             </span>
+          </div>
+          {card.predictionCount !== null && (
+            <span className={styles.predictionCount}>
+              {tr(
+                "{count, plural, one {# person has predicted} other {# people have predicted}}",
+                {
+                  count: card.predictionCount,
+                },
+              )}
+            </span>
           )}
-          <span className={styles.timeItem} data-deadline="true">
-            <span className={styles.timeLabel}>{tr("Pick deadline")}</span>
-            <time dateTime={card.closesAt}>
-              {formatDate(card.closesAt, card.timeZone, tr.locale)}
-            </time>
-          </span>
         </div>
         {card.status === "open" && signedIn ? (
           <>
@@ -477,9 +489,6 @@ export function PickemMatchCard({
                 <MarqueeName text={card.away.name || tr("To be announced")} />
               </div>
             </div>
-            {card.distribution && (
-              <span className={styles.muted}>{tr("No predictions yet")}</span>
-            )}
           </div>
         )}
         {problem && (

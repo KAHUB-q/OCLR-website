@@ -235,6 +235,7 @@ describe.skipIf(!dbUrl)(
         savePickemSettings(slug, bob, { enabled: true, expectedVersion: 0 }),
       ).rejects.toMatchObject({ status: 403 });
       const window = await opened();
+      expect((await pickemRead(slug, null)).cards[0].predictionCount).toBe(0);
       const body = {
         windowId: window.id,
         expectedVersion: null,
@@ -253,6 +254,7 @@ describe.skipIf(!dbUrl)(
       expect(
         await savePickemPick(slug, alice, fixture.id, body, requestId),
       ).toEqual(expect.objectContaining({ saved: first.saved }));
+      expect((await pickemRead(slug, null)).cards[0].predictionCount).toBe(1);
       await expect(
         savePickemPick(
           slug,
@@ -285,10 +287,19 @@ describe.skipIf(!dbUrl)(
       expect(
         competing.filter((result) => result.status === "fulfilled"),
       ).toHaveLength(1);
-      expect((await pickemRead(slug, bob)).cards[0]).not.toHaveProperty(
-        "distribution",
+      await savePickemPick(
+        slug,
+        bob,
+        fixture.id,
+        { ...body, expectedVersion: 1, score: { homeWins: 5, awayWins: 4 } },
+        randomUUID(),
       );
-      expect((await pickemRead(slug, null)).cards[0].mine).toBeNull();
+      const memberCard = (await pickemRead(slug, bob)).cards[0];
+      expect(memberCard.predictionCount).toBe(2);
+      expect(memberCard).not.toHaveProperty("distribution");
+      const publicCard = (await pickemRead(slug, null)).cards[0];
+      expect(publicCard).toMatchObject({ predictionCount: 2, mine: null });
+      expect(publicCard).not.toHaveProperty("distribution");
       await expect(
         pickemNamedPredictions(slug, fixture.id, window.id),
       ).rejects.toMatchObject({ status: 409 });
@@ -367,6 +378,7 @@ describe.skipIf(!dbUrl)(
         count: 2,
       });
       expect(guest.cards[0].mine).toBeNull();
+      expect(guest.cards[0].predictionCount).toBe(2);
       expect(guest.seasonLeaderboard).toHaveLength(0);
       await db().insert(matchResults).values({ fixtureId: fixture.id });
       await publish(1, 5, 3, false);
@@ -454,6 +466,7 @@ describe.skipIf(!dbUrl)(
         status: "void",
         voidReason: "round_changed",
         points: null,
+        predictionCount: null,
       });
       await expect(
         pickemNamedPredictions(slug, fixture.id, window.id),

@@ -27,6 +27,7 @@ export type PickemFixture = {
   outcomes: readonly PickemOutcome[];
   scoreRules: PickemRules | null;
   mine: PickemSaved | null;
+  predictionCount: number | null;
   distribution?: { outcomeKey: PickemOutcome; count: number }[];
   result: {
     outcomeKey: PickemOutcome;

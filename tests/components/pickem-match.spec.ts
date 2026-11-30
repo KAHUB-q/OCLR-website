@@ -53,6 +53,9 @@ test("replaces an incompatible score when changing the selected winner", async (
     },
   );
   await page.goto("/pickem-match");
+  await expect(
+    page.getByText("0 people have predicted", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(/anyone can see your osu!/)).toBeVisible();
   await expect(page.getByText("View named predictions")).toHaveCount(0);
   await page.getByRole("radio", { name: "Aurora Rookies" }).check();
@@ -186,11 +189,17 @@ test("keeps the list hidden at cutoff and reveals it to guests after the match",
   });
   await page.goto("/pickem-match?closed");
   await expect(
+    page.getByText("3 people have predicted", { exact: true }),
+  ).toBeVisible();
+  await expect(
     page.getByText("Predictions are revealed after the match ends."),
   ).toBeVisible();
   await expect(page.getByText("View named predictions")).toHaveCount(0);
   expect(loads).toBe(0);
   await page.goto("/pickem-match?ended");
+  await expect(
+    page.getByText("1 person has predicted", { exact: true }),
+  ).toBeVisible();
   const disclosure = page.getByText("View named predictions");
   await expect(disclosure).toBeVisible();
   expect(loads).toBe(0);

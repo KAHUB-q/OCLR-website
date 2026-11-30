@@ -33,6 +33,7 @@ const card: PickemFixture = {
     tiedMapPolicy: "require_replay",
   },
   mine: null,
+  predictionCount: state.has("ended") ? 1 : state.has("closed") ? 3 : 0,
   result: null,
   points: null,
 };

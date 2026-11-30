@@ -9,7 +9,6 @@ import {
 import { edition } from "../fixtures/edition";
 import { announcements } from "../fixtures/announcements";
 import { historicalArchive } from "../fixtures/historical-archive";
-import { tournamentTimeline } from "../../src/lib/tournament-timeline";
 const now = new Date("2026-10-20T12:00:00Z");
 const record: NewsEdition = {
   edition: {
@@ -25,11 +24,11 @@ describe("read-only deterministic public News", () => {
   it.each([
     ["2027-02-02T16:00:00Z", "day", "3 Feb 2027"],
     ["2027-04-12T07:45:00Z", "day", "12 Apr 2027"],
-    ["2027-04-12T07:45:00Z", "instant", "15:45 (UTC+8)"],
-    ["2027-04-12T07:45:00Z", undefined, "15:45 (UTC+8)"],
+    ["2027-04-12T07:45:00Z", "instant", "12 Apr 2027, 15:45 (UTC+8)"],
+    ["2027-04-12T07:45:00Z", undefined, "12 Apr 2027, 15:45 (UTC+8)"],
   ] as const)(
     "preserves milestone precision at %s (%s)",
-    (at, precision, expected) => {
+    (at, precision, displayDate) => {
       const e = {
         ...edition,
         timeZone: "Asia/Taipei",
@@ -43,10 +42,8 @@ describe("read-only deterministic public News", () => {
         true,
         now,
       );
-      const [row] = tournamentTimeline(e, (text) => text, "en-GB").schedule;
-      expect(item.summary).toContain(row.date);
-      expect(item.summary).toContain(expected);
-      expect(publicNewsDate(item, "en-GB")).toBe(row.date);
+      expect(item.summary).toContain(displayDate);
+      expect(publicNewsDate(item, "en-GB")).toBe(displayDate);
       expect(publicNewsDateTime(item)).toBe(
         precision === "day"
           ? at.startsWith("2027-02")

@@ -6,7 +6,10 @@ import { statisticsArchiveKey } from "@/lib/archive-statistics-key";
 import { supportsArchiveStatistics } from "@/lib/archive-statistics-model";
 import { getAppTranslations } from "@/i18n/server";
 import { archivePoolMetadata } from "@/lib/archive-map-metadata";
-import { archivePoolListArtwork } from "@/lib/archive-pool-artwork";
+import {
+  archiveCompetitionArtwork,
+  archivePoolListArtwork,
+} from "@/lib/archive-pool-artwork";
 import { attachArchiveDifficulties } from "@/lib/saved-difficulty";
 import { catalogDifficulty } from "@/lib/difficulty-catalog";
 import { archiveArtworkLookup } from "@/lib/archive-artwork";
@@ -372,6 +375,14 @@ async function HistoricalArchiveContent({
   function competition(
     bracket: Awaited<ReturnType<typeof competitionBracket>>,
   ) {
+    const displays = a.pools.map((pool) =>
+      archivePoolMetadata(pool, a.editionSlug),
+    );
+    // Decorative cards use saved metadata so results never wait on osu! API calls.
+    const artworkSetIds = Object.assign(
+      {},
+      ...displays.map((stage) => stage.setIds),
+    ) as Record<number, number>;
     const rules = historicalRulebook(a, edition.rules);
     const derived =
       rules && historicalRulebookSeason(rules) === "8"
@@ -480,6 +491,10 @@ async function HistoricalArchiveContent({
     ) : undefined;
     return (
       <ArchiveCompetition
+        stageArtwork={archiveCompetitionArtwork(
+          displays.map((stage) => stage.pool),
+          artworkSetIds,
+        )}
         bracket={bracket}
         teamUrls={Object.fromEntries(
           a.teams.map((t) => [t.id, href("teams", t.id)]),

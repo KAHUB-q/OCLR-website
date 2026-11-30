@@ -160,19 +160,17 @@ export function ArchivePoolStage({
   href,
   frame,
   current,
+  onSelect,
 }: {
   name: string;
-  href: string;
   frame?: StageFrame;
   current: boolean;
-}) {
-  return (
-    <Link
-      prefetch={false}
-      href={href}
-      className={`${cards.card} ${styles.card} ${current ? cards.selected : ""}`}
-      aria-current={current ? "page" : undefined}
-    >
+} & (
+  { href: string; onSelect?: never } | { href?: never; onSelect: () => void }
+)) {
+  const className = `${cards.card} ${styles.card} ${current ? cards.selected : ""}`;
+  const content = (
+    <>
       <span className={styles.art} aria-hidden="true">
         {frame?.current && (
           <span
@@ -192,6 +190,25 @@ export function ArchivePoolStage({
         )}
       </span>
       <span className={cards.label}>{name}</span>
+    </>
+  );
+  return href === undefined ? (
+    <button
+      type="button"
+      className={className}
+      aria-pressed={current}
+      onClick={onSelect}
+    >
+      {content}
+    </button>
+  ) : (
+    <Link
+      prefetch={false}
+      href={href}
+      className={className}
+      aria-current={current ? "page" : undefined}
+    >
+      {content}
     </Link>
   );
 }

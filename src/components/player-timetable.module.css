@@ -810,30 +810,30 @@
 }
 
 /* Team overlap heatmap footer row */
-.overlapRow th,
-.overlapRow td {
+.workspace .table .overlapRow :is(th, td) {
   height: 1.75rem;
   border-top: 1px solid var(--site-border);
   background: var(--site-surface);
 }
-.overlapRow th {
-  padding: 0 0.625rem;
+.workspace .table .overlapRow th {
+  padding: 0.25rem 0.5rem;
 }
 .overlapMeta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
+  gap: 0.5rem;
   font-size: 0.6875rem;
   font-weight: 500;
+  line-height: 1.25;
   color: var(--site-muted);
-  white-space: nowrap;
 }
 .overlapMeta small {
+  flex: none;
   font-size: 0.6875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--tt-avail-ink);
+  white-space: nowrap;
 }
 .overlapSeg {
   display: block;

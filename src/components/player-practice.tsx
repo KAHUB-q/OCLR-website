@@ -1,10 +1,19 @@
 "use client";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+  type RefObject,
+} from "react";
 import { useRouter } from "next/navigation";
 import { useAppTranslations } from "@/i18n/shared";
 import type { PracticeWorkspace } from "@/lib/player-workspace";
 import { practiceWrite } from "@/lib/player-workspace-contracts";
 import {
+  defaultFmMods,
   practiceValueSchema,
   practiceFeels,
   fmPracticeMods,
@@ -21,16 +30,18 @@ import {
 } from "@/lib/mappool-model";
 import { beatmapLinks } from "@/lib/beatmap-links";
 import { slotModInfo } from "@/lib/mod-colors";
+import { Avatar } from "./avatar";
 import { BeatmapCover } from "./beatmap-cover";
 import { EmptyState } from "./ui";
 import { SheetIcon } from "./sheet-icon";
 import { useUnsavedWorkspace, useWorkspaceSave } from "./player-workspace-save";
+import { PracticeMatchImport, type ImportScore } from "./practice-match-import";
 import styles from "./player-workspace.module.css";
 
 type Entry = NonNullable<PracticeWorkspace["pool"]>["entries"][number];
 type PracticeRecord = Entry["records"][number];
 const empty: PracticeValue = { score: null, feel: null, comment: "" };
-const defaultFmMods = { 1: "HD", 2: "HR", 3: "NM" } as const;
+type ImportEditors = RefObject<Map<string, ImportScore>>;
 const autosaveDelay = 750;
 function practiceParticipants(data: PracticeWorkspace) {
   return [
@@ -129,6 +140,7 @@ function PracticeComment({ comment }: { comment: string }) {
 }
 
 function PracticeEditor({
+  importRef,
   entry,
   data,
   slug,
@@ -148,6 +160,7 @@ function PracticeEditor({
   own: PracticeRecord | undefined;
   teammates: PracticeRecord[];
   onSaved: (variant: PracticeVariant, record: PracticeRecord) => void;
+  importRef: Ref<ImportScore>;
 }) {
   const tr = useAppTranslations();
   const feelLabels = { bad: tr("Poor"), normal: tr("Okay"), good: tr("Good") };
@@ -193,19 +206,9 @@ function PracticeEditor({
     setValue((current) => ({ ...current, ...changes }));
   }
   const label = slotLabel(entry.category, entry.position);
-  async function savePractice() {
-    if (
-      data.readOnly ||
-      composing ||
-      badScoreInput ||
-      busy ||
-      (!dirty && !pendingSave)
-    )
-      return;
+  async function persist(snapshot: PracticeValue) {
     setValidation("");
-    // A failed request may have committed. Confirm that exact snapshot before
-    // sending newer edits with the resulting version.
-    const parsed = practiceValueSchema.safeParse(pendingSave ?? value);
+    const parsed = practiceValueSchema.safeParse(snapshot);
     if (!parsed.success) {
       setValidation(tr("Enter a valid practice score, feel and comment."));
       return;
@@ -234,7 +237,38 @@ function PracticeEditor({
       updatedAt: new Date().toISOString(),
       stale: false,
     });
+    return next;
   }
+  async function savePractice() {
+    if (
+      data.readOnly ||
+      composing ||
+      badScoreInput ||
+      busy ||
+      (!dirty && !pendingSave)
+    )
+      return;
+    // A failed request may have committed. Confirm the same snapshot on retry.
+    await persist(pendingSave ?? value);
+  }
+  useImperativeHandle(importRef, () => async (candidate) => {
+    if (
+      data.readOnly ||
+      unsaved ||
+      composing ||
+      version !== candidate.expectedVersion ||
+      entry.context !== candidate.expectedContext ||
+      (value.score !== null && value.score >= candidate.score)
+    )
+      return false;
+    const imported = {
+      ...value,
+      score: candidate.score,
+      ...(fm ? { mods: candidate.mods } : {}),
+    };
+    setValue(imported);
+    return (await persist(imported)) !== undefined;
+  });
   const autosave = useEffectEvent(savePractice);
   useEffect(() => {
     if (!dirty || busy || failed || data.readOnly || composing || badScoreInput)
@@ -379,6 +413,7 @@ function PracticeEditor({
 }
 
 function PracticeEntry({
+  importEditors,
   entry,
   data,
   slug,
@@ -390,6 +425,7 @@ function PracticeEntry({
   slug: string;
   onDirty: (id: string, dirty: boolean) => void;
   hidden: boolean;
+  importEditors: ImportEditors;
 }) {
   const tr = useAppTranslations();
   const feelLabels = { bad: tr("Poor"), normal: tr("Okay"), good: tr("Good") };
@@ -601,6 +637,11 @@ function PracticeEntry({
                           item.variant === current.variant && display
                         ) : (
                           <PracticeEditor
+                            importRef={(apply) => {
+                              const key = `${entry.id}-${item.variant}`;
+                              if (apply) importEditors.current.set(key, apply);
+                              else importEditors.current.delete(key);
+                            }}
                             entry={entry}
                             data={data}
                             slug={slug}
@@ -642,6 +683,7 @@ export function PlayerPractice({
 }) {
   const tr = useAppTranslations(),
     router = useRouter();
+  const importEditors = useRef(new Map<string, ImportScore>());
   const [dirtyIds, setDirtyIds] = useState<string[]>([]);
   const [onDirty] = useState(
     () => (id: string, dirty: boolean) =>
@@ -758,21 +800,37 @@ export function PlayerPractice({
           <SheetIcon kind="reload" />
         </button>
       </div>
-      <p className={`muted small ${styles.sharing}`}>
-        {data.team
-          ? tr("Shared with {value0}. Only you can edit your own records.", {
-              value0: data.team.name,
-            })
-          : tr(
-              "You can save practice before joining a team. Your records become visible to your team when assigned.",
-            )}
-      </p>
-      {data.readOnly ? (
-        <p className="notice">{tr("This player workspace is read-only.")}</p>
-      ) : (
+      <div className={styles.sheetInfo}>
         <p className="muted small">
-          {tr("Practice changes save automatically.")}
+          {data.team
+            ? tr("Shared with {value0}. Only you can edit your own records.", {
+                value0: data.team.name,
+              })
+            : tr(
+                "You can save practice before joining a team. Your records become visible to your team when assigned.",
+              )}
         </p>
+        {data.readOnly ? (
+          <p className="notice">{tr("This player workspace is read-only.")}</p>
+        ) : (
+          <p className={`muted small ${styles.autosaveHint}`}>
+            <SheetIcon kind="save" />
+            {tr("Practice changes save automatically.")}
+          </p>
+        )}
+      </div>
+      {!data.readOnly && data.pool && data.pool.entries.length > 0 && (
+        <PracticeMatchImport
+          key={data.pool.id}
+          slug={slug}
+          poolId={data.pool.id}
+          applyScore={async (candidate) => {
+            const apply = importEditors.current.get(
+              `${candidate.entryId}-${candidate.variant}`,
+            );
+            return apply ? apply(candidate) : false;
+          }}
+        />
       )}
       {data.pool?.entries.length ? (
         <dialog
@@ -861,16 +919,27 @@ export function PlayerPractice({
                           key={player.osuId}
                           data-own={player.osuId === data.actorId}
                         >
-                          {player.username}
-                          {player.osuId === data.actorId && (
-                            <small>{tr("My practice")}</small>
-                          )}
+                          <div className={styles.memberHeading}>
+                            <Avatar
+                              osuId={player.osuId}
+                              username={player.username}
+                            />
+                            <div className={styles.memberName}>
+                              <strong title={player.username}>
+                                {player.username}
+                              </strong>
+                              {player.osuId === data.actorId && (
+                                <small>{tr("My practice")}</small>
+                              )}
+                            </div>
+                          </div>
                         </th>
                       ))}
                     </tr>
                   </thead>
                   {entries.map((entry) => (
                     <PracticeEntry
+                      importEditors={importEditors}
                       key={`${entry.id}-${entry.context}-${entry.ownVersion}-${entry.fmVariants?.map(({ ownVersion }) => ownVersion).join("-") ?? ""}`}
                       slug={slug}
                       data={data}

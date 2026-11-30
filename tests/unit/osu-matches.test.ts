@@ -56,10 +56,11 @@ describe("official MP history normalization", () => {
       clock.mockRestore();
     }
   });
-  it("accepts only IDs and canonical official match URLs", () => {
+  it("accepts official match IDs, community links and Bancho MP links", () => {
     for (const input of [
       "117427458",
       "https://osu.ppy.sh/community/matches/117427458",
+      "https://osu.ppy.sh/mp/117427458",
     ])
       expect(parseMatchId(input)).toBe(117427458);
     for (const input of [
@@ -73,6 +74,8 @@ describe("official MP history normalization", () => {
       "https://osu.ppy.sh/community/matches/1?url=https://example.com",
       "https://osu.ppy.sh/community/matches/1#score",
       "https://osu.ppy.sh/beatmaps/1",
+      "https://example.com/mp/1",
+      "https://osu.ppy.sh/mp/1/extra",
       "file:///community/matches/1",
     ])
       expect(() => parseMatchId(input)).toThrow();

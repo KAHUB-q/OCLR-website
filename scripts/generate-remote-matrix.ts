@@ -394,6 +394,7 @@ const rows = files.map((file) => {
     file ===
       "src/app/api/tournaments/[edition]/players/[osuId]/reactions/route.ts" ||
     /\/tournaments\/\[edition\]\/player\//.test(file) ||
+    file === "src/components/practice-match-import.tsx" ||
     /\/components\/player-(?:practice|timetable|workspace-save)\.tsx?$/.test(
       file,
     ) ||

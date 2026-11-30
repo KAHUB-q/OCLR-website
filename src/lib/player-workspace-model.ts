@@ -43,6 +43,7 @@ export const fmPracticeMods = [
   "HD+EZ",
 ] as const;
 export type FmPracticeMod = (typeof fmPracticeMods)[number];
+export const defaultFmMods = { 1: "HD", 2: "HR", 3: "NM" } as const;
 export const practiceValueSchema = z
   .object({
     score: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),

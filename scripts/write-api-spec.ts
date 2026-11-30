@@ -4,6 +4,7 @@ import ts from "typescript";
 import { z } from "zod";
 import {
   availabilityWrite,
+  practiceImportWrite,
   practiceWrite,
 } from "../src/lib/player-workspace-contracts";
 import { practiceValueSchema } from "../src/lib/player-workspace-model";
@@ -161,6 +162,7 @@ const operations: readonly WriteApiOperation[] = [
   createDeveloperTokenWrite,
   revokeDeveloperTokenWrite,
   availabilityWrite,
+  practiceImportWrite,
   practiceWrite,
   changeStaffRolesWrite,
   lookupArchiveStaffWrite,

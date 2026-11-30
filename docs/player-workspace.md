@@ -23,7 +23,7 @@ upcoming, or completed edition in that order and displays the destination's name
 published mappool, with tabs for other published pools and each available Mod.
 Changing Mod keeps each map's inputs and save progress. Changing pools asks
 before discarding pending changes. Hidden pools and historical archives are unavailable.
-Each map has an optional manually entered score, an optional **Feel** selection
+Each map has an optional score, an optional **Feel** selection
 (Poor / Okay / Good), and a compact, vertically resizable comment field (up to
 2,000 characters). Players edit their own record cell directly. Score, Feel and
 comment stack vertically. Each FM map has three tabs with independently saved
@@ -41,9 +41,19 @@ Retrying first confirms the previous attempt with the same request key
 so newer edits can save under the confirmed version. Inputs are retained on
 failure. Reload the sheet to resolve a conflict with a changed map or record.
 
+Players can paste an official osu! multiplayer link or match ID into **Import
+from osu! match**. The sheet matches their osu! user ID, difficulty ID and
+effective game/player mods against the selected published pool, including maps
+hidden by the current Mod filter. It keeps the highest matching score per
+record and saves improvements through the same versioned editor. An import
+preserves current Feel and comments and skips cells with pending edits or
+a changed version. The result reports how many records were saved. The
+lookup uses the site’s existing osu! API connection.
+
 Team records use a map-by-player comparison table with fixed map and player
-headers. The map identity column reuses the official beatmapset cover as a
-subdued decorative background behind the title, metadata and download controls.
+headers. Each player header shows their avatar beside their name. The map identity
+column reuses the official beatmapset cover as a subdued decorative background
+behind the title and metadata.
 It follows the MainSheet surface in light/dark, has no pointer targets or extra
 screen-reader text, and falls back to the original surface when unavailable.
 Scores, saved Feel and comments are visible together. Feel is independent
@@ -56,12 +66,10 @@ workspaces retain the saved-value display. Outdated own records remain available
 in a Previous map context disclosure beside the fresh form. The table scrolls
 horizontally with fixed map identity and player headers.
 
-Map titles link directly to their official difficulty page. Compact direct and
-Copy BID controls share the identity toolbar. BID is a purple capsule showing
-the literal difficulty ID and a copy icon; after success the icon becomes a
-check while the number remains visible. On narrow screens direct stays beside
-the slot and the capsule sits under the map title. Copy uses the difficulty ID,
-reports success or clipboard failure, and retains 44px targets for touch input.
+Map titles link directly to their official difficulty page. The slot badge and
+Copy BID control share the identity toolbar. After copying the difficulty ID,
+the icon becomes a check while the number remains visible. Copy reports success
+or clipboard failure and retains a 44px touch target.
 Long titles use a two-line preview and metadata one line with their literal full
 text retained in the DOM/title. Normal desktop controls use 32px rows.
 
@@ -166,6 +174,9 @@ Per-fixture Schedule reports and rescheduling requests retain their own workflow
 
 - Browser-session APIs: `/api/tournaments/[edition]/player/practice` and
   `/api/tournaments/[edition]/player/availability` (GET/POST).
+- `POST /api/tournaments/[edition]/player/practice/import` takes a pool ID and
+  match ID or official link. The response supplies matching scores and current
+  chart and record versions for the normal practice save command.
 - POST requires same-origin JSON, a direct browser session and current
   eligibility. The owner is derived from the authenticated session; commands
   reject extra owner fields. Completed editions are read-only. Season timetable

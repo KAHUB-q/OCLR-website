@@ -51,6 +51,97 @@ test("FM tabs keep edits and save each variant independently", async ({
   await first.click();
   await expect(score).toHaveValue("900000");
 });
+test("MP import saves matching scores across filters and protects a changed record", async ({
+  page,
+}) => {
+  const context = "a".repeat(64);
+  const entry = (suffix: number) =>
+    `67800000-0000-4000-8000-00000000001${suffix}`;
+  const writes: Record<string, unknown>[] = [];
+  await page.route(
+    "**/api/tournaments/synthetic/player/practice/import",
+    async (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        poolId: "67800000-0000-4000-8000-000000000001",
+        match: "https://osu.ppy.sh/mp/1234",
+      });
+      await route.fulfill({
+        json: {
+          candidates: [
+            {
+              entryId: entry(0),
+              variant: 1,
+              mods: null,
+              score: 980000,
+              expectedVersion: 1,
+              expectedContext: context,
+            },
+            {
+              entryId: entry(1),
+              variant: 1,
+              mods: null,
+              score: 700000,
+              expectedVersion: 2,
+              expectedContext: context,
+            },
+            {
+              entryId: entry(4),
+              variant: 2,
+              mods: "HR",
+              score: 880000,
+              expectedVersion: 0,
+              expectedContext: context,
+            },
+          ],
+        },
+      });
+    },
+  );
+  await page.route(
+    "**/api/tournaments/synthetic/player/practice",
+    async (route) => {
+      const body = route.request().postDataJSON();
+      writes.push(body);
+      await route.fulfill({
+        json: { saved: true, version: body.expectedVersion + 1 },
+      });
+    },
+  );
+  await page.goto("/practice-records?fm");
+  await page.getByRole("tab", { name: "NM", exact: true }).click();
+  await page.getByText("Import from osu! match", { exact: true }).click();
+  await page
+    .getByLabel("osu! MP link or match ID")
+    .fill("https://osu.ppy.sh/mp/1234");
+  await page
+    .getByRole("button", { name: "Import scores", exact: true })
+    .click();
+  await expect(page.getByText("Scores imported: 2.")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Could not save 1");
+  expect(writes).toHaveLength(2);
+  expect(writes[0]).toMatchObject({
+    entryId: entry(0),
+    score: 980000,
+    feel: "normal",
+    comment: "My saved comment",
+    expectedVersion: 1,
+  });
+  expect(writes[1]).toMatchObject({
+    entryId: entry(4),
+    variant: 2,
+    mods: "HR",
+    score: 880000,
+    expectedVersion: 0,
+  });
+  await expect(
+    page.getByRole("spinbutton", { name: "Practice score" }),
+  ).toHaveValue("980000");
+  await page.getByRole("tab", { name: "FM", exact: true }).click();
+  await page.getByRole("tab", { name: "2 · HR", exact: true }).click();
+  await expect(
+    page.getByRole("spinbutton", { name: "Practice score" }),
+  ).toHaveValue("880000");
+});
 for (const theme of ["light", "dark"]) {
   test(`${theme}: title opens osu and BID copies the difficulty ID with failure feedback`, async ({
     page,

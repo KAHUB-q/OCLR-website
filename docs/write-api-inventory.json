@@ -1215,6 +1215,20 @@
     }
   },
   {
+    "route": "/api/tournaments/{edition}/player/practice/import",
+    "source": "src/app/api/tournaments/[edition]/player/practice/import/route.ts",
+    "methods": {
+      "POST": {
+        "status": "documented",
+        "operationId": "previewPlayerPracticeImport",
+        "access": "browser",
+        "consumers": [
+          "src/components/practice-match-import.tsx"
+        ]
+      }
+    }
+  },
+  {
     "route": "/api/tournaments/{edition}/player/practice",
     "source": "src/app/api/tournaments/[edition]/player/practice/route.ts",
     "methods": {

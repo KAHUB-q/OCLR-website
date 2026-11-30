@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
+  fmPracticeMods,
   practiceCommandSchema,
+  practiceVariants,
   timetableCommandSchema,
 } from "./player-workspace-model";
 import {
@@ -45,6 +47,45 @@ export const practiceWrite = {
     404: "The workspace, published mappool entry, or record is unavailable.",
   },
   consumers: ["src/components/player-practice.tsx"],
+} as const satisfies WriteApiOperation;
+
+export const practiceImportWrite = {
+  ...transport,
+  id: "previewPlayerPracticeImport",
+  path: "/api/tournaments/{edition}/player/practice/import",
+  maxBodyBytes: 1024,
+  request: z.strictObject({
+    poolId: z.uuid(),
+    match: z.string().trim().min(1).max(250),
+  }),
+  response: z.strictObject({
+    candidates: z.array(
+      z.strictObject({
+        entryId: z.uuid(),
+        variant: z.literal(practiceVariants),
+        mods: z.enum(fmPracticeMods).nullable(),
+        score: z.number().int().nonnegative(),
+        expectedVersion: z.number().int().nonnegative(),
+        expectedContext: z.string().regex(/^[a-f0-9]{64}$/),
+      }),
+    ),
+  }),
+  summary: "Match personal practice scores from an osu! multiplayer lobby",
+  description:
+    "Requires a direct browser session, eligibility for a writable player workspace and a published mappool. Fetches official MP history by numeric ID or osu.ppy.sh match link, then returns matching scores for the signed-in player. The client saves those scores with writePlayerPractice.",
+  successDescription:
+    "Matching entries and FM variants with their current version and chart context.",
+  errors: {
+    ...errors,
+    400: "Invalid pool ID, match ID or match link.",
+    404: "The workspace, published pool or official match is unavailable.",
+    413: "The request or multiplayer history exceeded its size limit.",
+    415: "A JSON request is required.",
+    429: "The provider is busy or rate limited.",
+    502: "The provider returned unavailable or incomplete match data.",
+    503: "The provider is unavailable or the lookup timed out.",
+  },
+  consumers: ["src/components/practice-match-import.tsx"],
 } as const satisfies WriteApiOperation;
 
 export const availabilityWrite = {

@@ -20,7 +20,7 @@ export function parseMatchId(input: string) {
     } catch {
       throw new HttpError(
         400,
-        "Enter an osu! match ID or canonical multiplayer match link.",
+        "Enter an osu! match ID or official multiplayer match link.",
       );
     }
     if (
@@ -31,7 +31,9 @@ export function parseMatchId(input: string) {
       url.search
     )
       throw new HttpError(400, "Use an official osu! multiplayer match link.");
-    const match = /^\/community\/matches\/([1-9]\d*)\/?$/.exec(url.pathname);
+    const match = /^\/(?:community\/matches|mp)\/([1-9]\d*)\/?$/.exec(
+      url.pathname,
+    );
     if (!match)
       throw new HttpError(
         400,

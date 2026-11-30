@@ -1,6 +1,7 @@
 .workspace {
   display: grid;
-  gap: 0.625rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
   min-width: 0;
   --practice-map-width: 12rem;
   --practice-own-width: 11.5rem;
@@ -21,6 +22,7 @@
 }
 .practicePool {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   min-width: 0;
 }
@@ -57,9 +59,24 @@
 .modPanel {
   min-width: 0;
 }
-.sharing {
+.sheetInfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.sheetInfo p {
   margin: 0;
-  max-width: 65rem;
+}
+.autosaveHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.autosaveHint svg {
+  width: 1rem;
+  height: 1rem;
 }
 :global(.themed-site.private-site) .workspace .practiceTabs.practiceTabs {
   border: 0;
@@ -168,13 +185,39 @@
   z-index: 3;
   background: var(--site-raised);
   font-size: var(--text-support);
-  padding-block: 0.5rem;
+  padding-block: 0.625rem;
+  vertical-align: middle;
 }
-.comparisonTable thead th > span {
+.memberHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.memberHeading :global(.avatar) {
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--text-label);
+  font-weight: 650;
+}
+.memberName {
+  min-width: 0;
+  line-height: 1.35;
+}
+.memberName strong {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 650;
+  color: var(--site-foreground);
+}
+.comparisonTable tbody tr > td {
+  border-block-end: 1px solid var(--site-border);
+  border-inline-end: 1px solid
+    color-mix(in srgb, var(--site-border) 55%, transparent);
+}
+.comparisonTable tbody tr > td:last-child {
+  border-inline-end: 0;
 }
 .comparisonTable thead th:first-child,
 .comparisonTable .mapColumn {
@@ -192,17 +235,17 @@
   z-index: 1;
   padding: 0;
 }
-.comparisonTable th small {
+.memberName small {
   display: block;
   font-size: var(--text-label);
-  font-weight: 400;
-  color: var(--site-muted);
+  font-weight: 500;
+  color: var(--site-accent);
 }
 .comparisonTable [data-own="true"] {
   background: color-mix(in srgb, var(--site-primary) 4%, var(--site-surface));
 }
 .comparisonTable thead [data-own="true"] {
-  background: var(--site-raised);
+  background: var(--site-tint);
   box-shadow: inset 0 2px 0 var(--site-accent);
 }
 .mapHeading {
@@ -263,9 +306,9 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #130d17;
-  font-size: var(--text-support);
-  font-weight: 800;
+  color: var(--site-accent);
+  font-size: var(--text-label);
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   box-shadow: none;
@@ -273,7 +316,7 @@
 }
 .workspace.workspace .mapTop .copyButton:is(:hover, :focus-visible, :active) {
   background: transparent;
-  color: #130d17;
+  color: var(--site-accent);
   box-shadow: none;
   transform: none;
 }
@@ -283,11 +326,12 @@
   inset: 0.25rem 0;
   z-index: -1;
   border-radius: inherit;
-  background: #b84dc8;
+  background: var(--site-tint);
+  border: 1px solid var(--site-border);
   pointer-events: none;
 }
 .copyButton:is(:hover, :focus-visible)::before {
-  filter: brightness(1.1);
+  border-color: var(--site-accent);
 }
 .copyValue {
   min-width: 0;
@@ -327,7 +371,7 @@
   margin: 0.125rem 0 0;
   font-size: var(--text-label);
   line-height: 1.4;
-  color: var(--site-foreground);
+  color: var(--site-secondary-text);
 }
 .mapMetadata {
   white-space: nowrap;
@@ -409,7 +453,8 @@
   display: inline-block;
   padding-top: 0.25rem;
   color: var(--site-muted);
-  font-size: var(--text-heading);
+  font-size: var(--text-support);
+  font-weight: 400;
 }
 .practiceForm {
   display: grid;
@@ -489,6 +534,13 @@
   }
   .slotBadge {
     padding-inline: 0.25rem;
+  }
+  .memberHeading :global(.avatar) {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .memberHeading {
+    gap: 0.375rem;
   }
   .workspace.workspace .mapTop .copyButton {
     gap: 0.125rem;

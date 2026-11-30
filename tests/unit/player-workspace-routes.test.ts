@@ -3,6 +3,7 @@ import {
   GET as practiceGet,
   POST as practicePost,
 } from "../../src/app/api/tournaments/[edition]/player/practice/route";
+import { POST as previewPractice } from "../../src/app/api/tournaments/[edition]/player/practice/import/route";
 import {
   GET as timetableGet,
   POST as timetablePost,
@@ -16,6 +17,13 @@ import {
   playerTimetableWorkspace,
 } from "../../src/lib/player-workspace";
 import { HttpError } from "../../src/lib/http";
+import { osuApi } from "../../src/lib/osu-api";
+import {
+  syntheticApiGame,
+  syntheticEvent,
+  syntheticPage,
+} from "../fixtures/match";
+vi.mock("../../src/lib/osu-api", () => ({ osuApi: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("../../src/lib/auth/user", () => ({ requireUser: vi.fn() }));
 vi.mock("../../src/lib/player-workspace", () => ({
@@ -84,6 +92,7 @@ describe("personal workspace API transport", () => {
     for (const handler of [
       practiceGet,
       practicePost,
+      previewPractice,
       timetableGet,
       timetablePost,
     ]) {
@@ -96,7 +105,7 @@ describe("personal workspace API transport", () => {
     expect(playerTimetableCommand).not.toHaveBeenCalled();
   });
   it("requires sign-in and same-origin POST, rejecting bearer transport", async () => {
-    for (const handler of [practicePost, timetablePost]) {
+    for (const handler of [practicePost, timetablePost, previewPractice]) {
       expect(
         (await handler(request({}, "https://other.test"), params)).status,
       ).toBe(403);
@@ -117,6 +126,102 @@ describe("personal workspace API transport", () => {
     expect(
       (await practiceGet(new Request("https://example.test/"), params)).status,
     ).toBe(401);
+    expect(playerPracticeCommand).not.toHaveBeenCalled();
+  });
+  const poolId = "67800000-0000-4000-8000-000000000001";
+  const matchRequest = { poolId, match: "https://osu.ppy.sh/mp/999001" };
+  it("rejects an injected owner and hidden or completed pools before contacting osu!", async () => {
+    expect(
+      (await previewPractice(request({ ...matchRequest, owner: 2002 }), params))
+        .status,
+    ).toBe(400);
+    expect((await previewPractice(request(matchRequest), params)).status).toBe(
+      404,
+    );
+    vi.mocked(playerPracticeWorkspace).mockResolvedValueOnce({
+      actorId: actor.osuId,
+      team: null,
+      participants: [actor],
+      readOnly: true,
+      pools: [],
+      pool: null,
+    });
+    expect((await previewPractice(request(matchRequest), params)).status).toBe(
+      409,
+    );
+    expect(osuApi).not.toHaveBeenCalled();
+  });
+  it("returns only matching personal scores and rechecks access after the provider call", async () => {
+    const game = syntheticApiGame(1, 260000, 180000);
+    game.scores[0].user_id = actor.osuId;
+    vi.mocked(osuApi).mockResolvedValue(
+      syntheticPage([syntheticEvent(1, game)]),
+    );
+    const workspace = {
+      actorId: actor.osuId,
+      team: null,
+      participants: [actor],
+      readOnly: false,
+      pools: [],
+      pool: {
+        id: poolId,
+        name: "Pool",
+        roundName: "Round",
+        stage: "group" as const,
+        fmMode: null,
+        fmRestrictions: "",
+        entries: [
+          {
+            id: "67800000-0000-4000-8000-000000000012",
+            poolId,
+            beatmapId: game.beatmap_id,
+            category: "NM" as const,
+            position: 1,
+            source: null,
+            context: "a".repeat(64),
+            ownVersion: 0,
+            records: [],
+            metadata: {
+              setId: 42,
+              artist: "artist",
+              title: "chart",
+              difficulty: "hard",
+              mapper: "mapper",
+              stars: 4,
+              bpm: 150,
+              duration: 150,
+            },
+          },
+        ],
+      },
+    };
+    vi.mocked(playerPracticeWorkspace).mockResolvedValue(workspace);
+    const result = await previewPractice(request(matchRequest), params);
+    expect(result.status).toBe(200);
+    expect(result.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await result.json()).toEqual({
+      candidates: [
+        {
+          entryId: workspace.pool.entries[0].id,
+          variant: 1,
+          expectedVersion: 0,
+          expectedContext: "a".repeat(64),
+          score: 260000,
+          mods: null,
+        },
+      ],
+    });
+    expect(playerPracticeWorkspace).toHaveBeenCalledWith(
+      actor,
+      "test-cup",
+      poolId,
+    );
+    vi.mocked(playerPracticeWorkspace)
+      .mockResolvedValueOnce(workspace)
+      .mockRejectedValueOnce(new HttpError(403, "No access."));
+    expect((await previewPractice(request(matchRequest), params)).status).toBe(
+      403,
+    );
     expect(playerPracticeCommand).not.toHaveBeenCalled();
   });
   it("returns the saved version for safe retries with private cache controls", async () => {

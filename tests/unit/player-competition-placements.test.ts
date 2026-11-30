@@ -54,3 +54,14 @@ it("keeps a later lower final or dedicated third-place match authoritative", () 
     ]),
   ).toEqual({ champion: "a", runnerUp: "b", third: ["d"] });
 });
+
+it("keeps the lower-final loser in third place after a grand-final reset", () => {
+  const lower = series("Lower Final", "2026-11-01T18:00:00Z", "b", "c");
+  const first = series("Grand Final", "2026-11-02T18:00:00Z", "b", "a");
+  const reset = series("Grand Final reset", "2026-11-03T18:00:00Z", "a", "b");
+  expect(tournamentPlacements([lower, first, reset])).toEqual({
+    champion: "a",
+    runnerUp: "b",
+    third: ["c"],
+  });
+});

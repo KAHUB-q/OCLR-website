@@ -172,6 +172,11 @@ function knockoutSeries(match: Pick<SeriesResult, "label" | "round">) {
   return match.round ? stage === "knockout" : stage !== "group";
 }
 
+function seriesFinalRank(match: DecisiveMatch) {
+  if (match.round) return match.round.phase === "final" ? 2 : 0;
+  return finalRoundRank(match.label);
+}
+
 /** Latest final-like knockout series; null when the source cannot order them. */
 export function decidingSeries<T extends DecisiveMatch>(
   matches: T[],
@@ -179,14 +184,7 @@ export function decidingSeries<T extends DecisiveMatch>(
   const knockout = matches.filter((match) => knockoutSeries(match));
   if (!knockout.length) return null;
   const ranked = knockout
-    .map((match) => ({
-      match,
-      rank: match.round
-        ? match.round.phase === "final"
-          ? 2
-          : 0
-        : finalRoundRank(match.label),
-    }))
+    .map((match) => ({ match, rank: seriesFinalRank(match) }))
     .filter((entry) => entry.rank > 0);
   const best = ranked.length ? Math.max(...ranked.map((e) => e.rank)) : 0;
   const candidates = ranked.length
@@ -270,9 +268,16 @@ export function tournamentPlacements(
   }
   const decidingAt = seriesTime(deciding);
   if (decidingAt === null) return { champion, runnerUp, third: [] };
+  const finalists = [champion, runnerUp];
   const earlier = decided.filter((match) => {
     const time = seriesTime(match);
-    return time !== null && time < decidingAt;
+    if (time === null || time >= decidingAt) return false;
+    // The first grand final before a reset eliminates neither finalist.
+    return !(
+      seriesFinalRank(match) > 0 &&
+      finalists.includes(match.winnerTeamId) &&
+      finalists.includes(match.loserTeamId)
+    );
   });
   if (!earlier.length) return { champion, runnerUp, third: [] };
   const lastRoundAt = Math.max(...earlier.map((match) => seriesTime(match)!));

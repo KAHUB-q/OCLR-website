@@ -6,6 +6,7 @@ import { useId } from "react";
 import { useAppTranslations } from "@/i18n/shared";
 import { competitionStageLabel } from "@/lib/competition-stage";
 import type { publicMappools } from "@/lib/mappool-reads";
+import type { MappoolReviewSummaries } from "@/lib/mappool-reviews";
 import type { PublicMappoolReplays } from "@/lib/public-mappool-replays";
 import { MappoolBrowser } from "./mappool-browser";
 import type { MappoolReviewViewer } from "./mappool-review-button";
@@ -25,11 +26,13 @@ export function PublicMappools({
   slug,
   replays,
   reviewViewer,
+  reviewSummaries,
 }: {
   pools: Pool[];
   slug: string;
   replays?: PublicMappoolReplays;
   reviewViewer?: MappoolReviewViewer;
+  reviewSummaries?: MappoolReviewSummaries;
 }) {
   const tr = useAppTranslations();
   const id = useId();
@@ -130,6 +133,7 @@ export function PublicMappools({
           pool={active}
           replays={replays}
           reviewViewer={reviewViewer}
+          reviewSummaries={reviewSummaries}
         />
       </section>
     </div>

@@ -32,6 +32,7 @@ import {
   changeMappoolReview,
   postMappoolReview,
   publicMappoolReviews,
+  publicMappoolReviewSummaries,
 } from "../../src/lib/mappool-reviews";
 import { POST as postReviewRoute } from "../../src/app/api/tournaments/[edition]/mappools/entries/[entryId]/beatmaps/[beatmapId]/reviews/route";
 import { mappoolWorkspace, publicMappools } from "../../src/lib/mappool-reads";
@@ -969,6 +970,14 @@ describe.skipIf(!url)("edition mappool integrity and publication", () => {
       },
     );
     expect(await publicMappoolReviews(target)).toEqual([updated]);
+    const second = await postMappoolReview(player, target, {
+      ...review,
+      requestId: randomUUID(),
+      rating: 2,
+    });
+    expect(await publicMappoolReviewSummaries(edition.slug, pool.id)).toEqual({
+      [entry.id]: { beatmapId: entry.beatmapId, average: 3.5, count: 2 },
+    });
     await expect(
       changeMappoolReview(mapper, target, saved.id, "delete", {
         version: saved.version,
@@ -988,6 +997,9 @@ describe.skipIf(!url)("edition mappool integrity and publication", () => {
         beatmapId: String(otherBeatmap),
       }),
     ).toEqual([]);
+    expect(await publicMappoolReviewSummaries(edition.slug, pool.id)).toEqual(
+      {},
+    );
     await db()
       .update(mappoolEntries)
       .set({ beatmapId: entry.beatmapId })
@@ -999,6 +1011,9 @@ describe.skipIf(!url)("edition mappool integrity and publication", () => {
     await expect(publicMappoolReviews(target)).rejects.toMatchObject({
       status: 404,
     });
+    expect(await publicMappoolReviewSummaries(edition.slug, pool.id)).toEqual(
+      {},
+    );
     await db()
       .update(mappools)
       .set({ publishedAt: new Date() })
@@ -1006,6 +1021,15 @@ describe.skipIf(!url)("edition mappool integrity and publication", () => {
     await changeMappoolReview(mapper, target, saved.id, "delete", {
       version: updated!.version,
     });
+    expect(await publicMappoolReviewSummaries(edition.slug, pool.id)).toEqual({
+      [entry.id]: { beatmapId: entry.beatmapId, average: 2, count: 1 },
+    });
+    await changeMappoolReview(player, target, second.id, "delete", {
+      version: second.version,
+    });
+    expect(await publicMappoolReviewSummaries(edition.slug, pool.id)).toEqual(
+      {},
+    );
     expect(await publicMappoolReviews(target)).toEqual([]);
     await expect(
       postMappoolReview(mapper, target, review),

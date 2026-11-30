@@ -467,13 +467,13 @@ export function FixtureManager({
           })}
         </div>
         <div className="fixture-summary">
-          <p className="small muted">
+          <p className="fixture-time small muted">
             {f.scheduledAt
               ? tr(formatDate(f.scheduledAt, f.timeZone, tr.locale))
               : tr("Time TBA")}
           </p>
           {viewManagement && (
-            <p className="small muted">
+            <p className="fixture-pool small muted">
               {poolName ? (
                 <>
                   {tr("Associated mappool")} · {poolName}
@@ -483,7 +483,7 @@ export function FixtureManager({
               )}
             </p>
           )}
-          <p className="small">
+          <p className="fixture-publication small">
             <span className="badge">
               {f.publishedAt
                 ? tr("Published fixture")
@@ -507,7 +507,7 @@ export function FixtureManager({
               tr("No result submitted")
             )}
           </p>
-          <p className="small muted">
+          <p className="fixture-referees small muted">
             {tr("Assigned referees:")}{" "}
             {f.referees.map((r) => r.username).join(", ") || tr("None")}
           </p>

@@ -1785,6 +1785,20 @@
       "requiredVerification": "403 without database/provider access"
     },
     {
+      "file": "src/app/api/tournaments/[edition]/team/strategy/route.ts",
+      "kind": "read-route",
+      "authority": "denied",
+      "operations": [],
+      "commands": "Direct browser session only",
+      "metadata": "Private captain workspace",
+      "services": ["src/lib/captain-strategy.ts"],
+      "test": "integration/captain-strategy.test.ts + unit/captain-strategy-route.test.ts",
+      "authorization": "Current edition captain of a participating team; own team's plans for a published fixture and pool",
+      "adapter": "Disabled in remote development",
+      "media": "None",
+      "requiredVerification": "Opponent and edition isolation, publication checks, stale versions and idempotent saves"
+    },
+    {
       "file": "src/app/api/tournaments/route.ts",
       "kind": "read-route",
       "authority": "saved-read",
@@ -2815,6 +2829,20 @@
       "requiredVerification": "Desktop/mobile direct load, reload/navigation; authorized denial where applicable"
     },
     {
+      "file": "src/app/tournaments/[edition]/team/strategy/page.tsx",
+      "kind": "page",
+      "authority": "denied",
+      "operations": [],
+      "commands": "Direct browser session only",
+      "metadata": "Private captain workspace",
+      "services": ["src/lib/captain-strategy.ts"],
+      "test": "integration/captain-strategy.test.ts + unit/captain-strategy-route.test.ts",
+      "authorization": "Current edition captain of a participating team; own team's plans for a published fixture and pool",
+      "adapter": "Disabled in remote development",
+      "media": "None",
+      "requiredVerification": "Opponent and edition isolation, publication checks, stale versions and idempotent saves"
+    },
+    {
       "file": "src/app/tournaments/[edition]/teams/[teamId]/page.tsx",
       "kind": "page",
       "authority": "saved-read",
@@ -3073,6 +3101,20 @@
       "adapter": "no database; repository content/navigation/preferences",
       "media": "Existing public assets",
       "requiredVerification": "Browser interaction/polling + API snapshot immutability"
+    },
+    {
+      "file": "src/components/captain-strategy.tsx",
+      "kind": "client",
+      "authority": "denied",
+      "operations": [],
+      "commands": "Direct browser session only",
+      "metadata": "Private captain workspace",
+      "services": ["src/lib/captain-strategy.ts"],
+      "test": "integration/captain-strategy.test.ts + unit/captain-strategy-route.test.ts",
+      "authorization": "Current edition captain of a participating team; own team's plans for a published fixture and pool",
+      "adapter": "Disabled in remote development",
+      "media": "None",
+      "requiredVerification": "Opponent and edition isolation, publication checks, stale versions and idempotent saves"
     },
     {
       "file": "src/components/contributor-manager.tsx",

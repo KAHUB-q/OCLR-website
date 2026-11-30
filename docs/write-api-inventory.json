@@ -1334,6 +1334,20 @@
     }
   },
   {
+    "route": "/api/tournaments/{edition}/team/strategy",
+    "source": "src/app/api/tournaments/[edition]/team/strategy/route.ts",
+    "methods": {
+      "POST": {
+        "status": "documented",
+        "operationId": "saveCaptainStrategy",
+        "access": "browser",
+        "consumers": [
+          "src/components/captain-strategy.tsx"
+        ]
+      }
+    }
+  },
+  {
     "route": "/api/v1/[...path]",
     "source": "src/app/api/v1/[...path]/route.ts",
     "methods": {

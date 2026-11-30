@@ -1,7 +1,9 @@
 /** Personal tools have their own destinations, separate from public sections. */
 export function captainWorkspaceSection(path: string, base: string) {
   return (
-    (["team", "draft/captain", "schedule/requests"] as const).find(
+    (
+      ["team/strategy", "team", "draft/captain", "schedule/requests"] as const
+    ).find(
       (section) =>
         path === `${base}/${section}` || path.startsWith(`${base}/${section}/`),
     ) ?? null

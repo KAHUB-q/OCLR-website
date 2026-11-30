@@ -30,6 +30,7 @@ const bundle = await build({
   entryPoints: [
     "tests/components/liru-chat.tsx",
     "tests/components/pickem-admin.tsx",
+    "tests/components/captain-strategy.tsx",
     "tests/components/pickem-match.tsx",
     "tests/components/wiki-gallery.tsx",
     "tests/components/team-coach-draft.tsx",
@@ -114,6 +115,7 @@ const themedStyles = new Map(
       "workbench-compact.css",
       "country-flags.css",
       "practice-records.css",
+      "captain-strategy.css",
       "schedule-selection.css",
       "streaming-manager.css",
       "round-referee-policy.css",
@@ -287,6 +289,7 @@ createServer((request, response) => {
     const directFixture =
       path === "/pickem-match" ||
       path === "/pickem-admin" ||
+      path === "/captain-strategy" ||
       path === "/liru-chat";
     const fixtureName = directFixture
       ? path.slice(1)

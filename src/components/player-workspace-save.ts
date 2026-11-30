@@ -3,13 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import { useAppTranslations } from "@/i18n/shared";
 import type {
   availabilityWrite,
+  captainStrategyWrite,
   practiceWrite,
   WorkspaceWriteInput,
 } from "@/lib/player-workspace-contracts";
 
 /** Retain the request key after an uncertain response so retrying cannot duplicate a write. */
 export function useWorkspaceSave<
-  Operation extends typeof practiceWrite | typeof availabilityWrite,
+  Operation extends
+    | typeof practiceWrite
+    | typeof availabilityWrite
+    | typeof captainStrategyWrite,
 >(operation: Operation, edition: string) {
   const tr = useAppTranslations();
   const receipt = useRef<{ payload: string; key: string } | null>(null);

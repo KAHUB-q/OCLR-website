@@ -67,7 +67,7 @@ function Preview() {
                 playerWorkspace={!params.has("captainOnly")}
                 captainWorkspace={
                   params.has("captain") || params.has("captainOnly")
-                    ? { scheduleRequests: true }
+                    ? { directTools: true }
                     : undefined
                 }
               >

@@ -158,7 +158,7 @@ export function TournamentShell({
   name: string;
   liveDraft: boolean;
   archived?: boolean;
-  captainWorkspace?: { scheduleRequests: boolean };
+  captainWorkspace?: { directTools: boolean };
   playerWorkspace?: boolean;
   pickem?: boolean;
   children: ReactNode;
@@ -314,6 +314,16 @@ export function TournamentShell({
                 >
                   {tr("My team")}
                 </Link>
+                {captainWorkspace.directTools && (
+                  <Link
+                    href={`${base}/team/strategy`}
+                    aria-current={
+                      captainSection === "team/strategy" ? "page" : undefined
+                    }
+                  >
+                    {tr("Ban/Pick workbench")}
+                  </Link>
+                )}
                 <Link
                   href={`${base}/draft/captain`}
                   aria-current={
@@ -322,7 +332,7 @@ export function TournamentShell({
                 >
                   {tr("Captain draft room")}
                 </Link>
-                {captainWorkspace.scheduleRequests && (
+                {captainWorkspace.directTools && (
                   <Link
                     href={`${base}/schedule/requests`}
                     aria-current={

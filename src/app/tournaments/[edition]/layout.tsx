@@ -22,9 +22,7 @@ async function workspaceNavigation(slug: string) {
     const player =
       !remoteMode() && (await playerWorkspaceEligible(user, slug)).eligible;
     return {
-      captainWorkspace: captain
-        ? { scheduleRequests: !remoteMode() }
-        : undefined,
+      captainWorkspace: captain ? { directTools: !remoteMode() } : undefined,
       playerWorkspace: player,
     };
   } catch {

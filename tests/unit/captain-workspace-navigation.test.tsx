@@ -86,7 +86,7 @@ describe("edition-scoped captain navigation", () => {
   it("shows the saved captain's tools within the selected edition", async () => {
     vi.mocked(captainAppointment).mockResolvedValue(appointment);
     expect((await props()).captainWorkspace).toEqual({
-      scheduleRequests: true,
+      directTools: true,
     });
     expect(captainAppointment).toHaveBeenCalledExactlyOnceWith(
       actor.osuId,
@@ -106,11 +106,11 @@ describe("edition-scoped captain navigation", () => {
     );
     expect((await props()).captainWorkspace).toBeUndefined();
   });
-  it("does not advertise direct-session scheduling in delegated remote mode", async () => {
+  it("does not advertise direct-session captain tools in delegated remote mode", async () => {
     vi.mocked(remoteMode).mockReturnValue(true);
     vi.mocked(captainAppointment).mockResolvedValue(appointment);
     expect((await props()).captainWorkspace).toEqual({
-      scheduleRequests: false,
+      directTools: false,
     });
     expect((await props()).playerWorkspace).toBe(false);
     expect(playerWorkspaceEligible).not.toHaveBeenCalled();
@@ -136,7 +136,7 @@ describe("edition-scoped captain navigation", () => {
     });
     expect(await props()).toMatchObject({
       playerWorkspace: true,
-      captainWorkspace: { scheduleRequests: true },
+      captainWorkspace: { directTools: true },
     });
   });
 });

@@ -17,6 +17,15 @@ and the team page to appointed captains. Each shortcut prefers the edition
 shown on the current tournament page. Otherwise it uses an eligible live,
 upcoming, or completed edition in that order and displays the destination's name.
 
+## Captain Ban/Pick workbench
+
+Appointed captains can open **Ban/Pick workbench** from **My team** or the
+captain sidebar. Select a published matchup to load its linked, published
+mappool, or choose another published pool in the same edition. Captains can
+mark each slot **Ban** or **Pick**, write notes beside individual maps, and
+save an overall plan. Each team has its own private plan for each fixture,
+opponent and pool. Changing the Mod filter keeps edits for the other maps.
+
 ## Practice sheet
 
 `/tournaments/[edition]/player/practice` automatically selects the most recently

@@ -1,5 +1,6 @@
 import { useAppTranslations } from "@/i18n/shared";
 import type { ownTeam } from "@/lib/team-reads";
+import { Action } from "./ui";
 import { PlayerCard } from "./player-card";
 import styles from "./own-team.module.css";
 
@@ -8,7 +9,15 @@ type Team = Pick<
   "name" | "captainId" | "finalizedAt" | "members"
 >;
 
-export function OwnTeam({ team, edition }: { team: Team; edition: string }) {
+export function OwnTeam({
+  team,
+  edition,
+  showStrategy,
+}: {
+  team: Team;
+  edition: string;
+  showStrategy: boolean;
+}) {
   const tr = useAppTranslations();
   return (
     <section className={styles.team} aria-labelledby="own-team-heading">
@@ -21,6 +30,11 @@ export function OwnTeam({ team, edition }: { team: Team; edition: string }) {
               : tr("Draft roster in progress")}
           </p>
         </div>
+        {showStrategy && (
+          <Action href={`/tournaments/${edition}/team/strategy`} secondary>
+            {tr("Ban/Pick workbench")}
+          </Action>
+        )}
       </header>
       <ul className="archive-player-grid" aria-label={tr("My team roster")}>
         {team.members.map((member) => (

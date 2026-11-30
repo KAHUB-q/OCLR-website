@@ -83,12 +83,13 @@ export function PlayerTimetable({
   const drag = useRef<Drag | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const weekDaysRef = useRef<HTMLDivElement>(null);
-  const { save, busy, message, failed } = useWorkspaceSave(
+  const { save, busy, message, failed, unconfirmed } = useWorkspaceSave(
     availabilityWrite,
     slug,
   );
-  const dirty = JSON.stringify(intervals) !== JSON.stringify(saved);
-  useUnsavedWorkspace(dirty);
+  const dirty =
+    Boolean(unconfirmed) || JSON.stringify(intervals) !== JSON.stringify(saved);
+  useUnsavedWorkspace(dirty || busy);
   const disabled = !data.canEdit || busy;
   const error = validation || (failed ? message : "");
   const startDate = weekStart(anchor, timeZone);
@@ -202,6 +203,30 @@ export function PlayerTimetable({
     setIntervals(current.base);
     drag.current = null;
   };
+  async function saveTimetable() {
+    setValidation("");
+    let expectedVersion = version;
+    if (
+      unconfirmed &&
+      JSON.stringify(unconfirmed.intervals) !== JSON.stringify(intervals)
+    ) {
+      // Confirm the earlier write before submitting a different draft.
+      const confirmed = await save(unconfirmed);
+      if (confirmed === undefined) return;
+      expectedVersion = confirmed;
+      setVersion(confirmed);
+      setSaved(unconfirmed.intervals);
+    }
+    const next = await save({
+      action: "save_availability",
+      intervals,
+      expectedVersion,
+    });
+    if (next === undefined) return;
+    setVersion(next);
+    setSaved(intervals);
+    setHistory([]);
+  }
   const dateLabel = (date: string) =>
     new Intl.DateTimeFormat(tr.locale, {
       timeZone: "UTC",
@@ -420,19 +445,7 @@ export function PlayerTimetable({
               aria-label={busy ? tr("Saving…") : tr("Save season timetable")}
               title={tr("Save season timetable")}
               disabled={busy || !dirty}
-              onClick={async () => {
-                setValidation("");
-                const next = await save({
-                  action: "save_availability",
-                  intervals,
-                  expectedVersion: version,
-                });
-                if (next !== undefined) {
-                  setVersion(next);
-                  setSaved(intervals);
-                  setHistory([]);
-                }
-              }}
+              onClick={saveTimetable}
             >
               <SheetIcon kind="save" />
               <span>{busy ? tr("Saving…") : tr("Save")}</span>

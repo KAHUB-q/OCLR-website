@@ -11,10 +11,12 @@ import {
 import { and, eq, sql } from "drizzle-orm";
 import { closeDb, db } from "../../src/db";
 import {
+  editionEvents,
   fixtures,
   matchResults,
   pickemPicks,
   pickemVisibility,
+  pickemWindows,
   resultRevisions,
   tournamentRounds,
   tournamentStages,
@@ -22,6 +24,7 @@ import {
 } from "../../src/db/schema";
 import type { ScoringRules } from "../../src/lib/competition-model";
 import {
+  bulkOpenPickemFixtures,
   commandPickemFixture,
   pickemAdminRead,
   pickemRead,
@@ -115,6 +118,75 @@ describe.skipIf(!dbUrl)(
         scoreEnabled: true,
       });
     }
+
+    it("opens a batch at the individual match times and rolls back a stale selection", async () => {
+      const [second] = await db()
+        .insert(fixtures)
+        .values({
+          ...fixture,
+          id: randomUUID(),
+          label: "Synthetic second match",
+          position: 2,
+          scheduledAt: future(4),
+        })
+        .returning();
+      const batch = {
+        fixtures: [fixture, second].map(({ id, version }) => ({
+          fixtureId: id,
+          fixtureVersion: version,
+        })),
+        scoreEnabled: true,
+      };
+      await expect(
+        bulkOpenPickemFixtures(slug, bob, batch),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        bulkOpenPickemFixtures(slug, admin, {
+          ...batch,
+          fixtures: [
+            batch.fixtures[0],
+            { ...batch.fixtures[1], fixtureVersion: second.version + 1 },
+          ],
+        }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(await db().select().from(pickemWindows)).toHaveLength(0);
+      const audits = () =>
+        db()
+          .select()
+          .from(editionEvents)
+          .where(
+            and(
+              eq(editionEvents.editionSlug, slug),
+              eq(editionEvents.kind, "pickem_open"),
+            ),
+          );
+      expect(await audits()).toHaveLength(0);
+      const attempts = await Promise.allSettled([
+        bulkOpenPickemFixtures(slug, admin, batch),
+        bulkOpenPickemFixtures(slug, admin, batch),
+      ]);
+      expect(attempts).toEqual(
+        expect.arrayContaining([
+          { status: "fulfilled", value: { opened: 2 } },
+          {
+            status: "rejected",
+            reason: expect.objectContaining({ status: 409 }),
+          },
+        ]),
+      );
+      expect(await db().select().from(pickemWindows)).toEqual(
+        expect.arrayContaining(
+          [fixture, second].map(({ id, scheduledAt }) =>
+            expect.objectContaining({
+              fixtureId: id,
+              closesAt: scheduledAt,
+              scoreEnabled: true,
+            }),
+          ),
+        ),
+      );
+      expect(await audits()).toHaveLength(2);
+    });
 
     it("omits exhibition matches from administration and rejects opening predictions for them", async () => {
       const [stage] = await db()

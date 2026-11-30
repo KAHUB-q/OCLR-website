@@ -139,6 +139,9 @@ Previous releases remain in the database. No scheduler or second score store is 
 
 Edition Admins can enable Match predictions and open an individual published team
 fixture in the Pick’em workspace. The feature starts disabled for every edition.
+Admins can select eligible fixtures in the current round filter and open them in
+one transaction. Batch deadlines use each match's scheduled start. A stale or
+ineligible selection leaves all selected windows unchanged.
 Opening a match freezes its teams, legal series outcomes, optional score mode
 and scoring version. A deadline can move earlier but never later. Advancing the
 published schedule or changing a fixture to in progress tightens the deadline.

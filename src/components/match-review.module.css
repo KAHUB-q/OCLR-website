@@ -151,6 +151,57 @@
   font-size: var(--text-small);
 }
 
+.officialTeams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.officialTeam {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--site-border);
+  border-radius: 0.5rem;
+  background: var(--site-raised);
+}
+
+.officialRoster {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-support);
+}
+
+.officialRoster li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 0.75rem;
+  padding-block: 0.25rem;
+  border-block-start: 1px solid var(--site-border);
+  overflow-wrap: anywhere;
+}
+
+.rosterId {
+  color: var(--site-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.officialRules {
+  border-block-start: 1px solid var(--site-border);
+  padding-block-start: 0.5rem;
+}
+
+@container (max-width: 32rem) {
+  .officialTeams {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .importControls,
 .sourceMeta,
 .sourcePicker,

@@ -49,9 +49,10 @@ export async function pickemAdminActor(slug: string) {
 export async function pickemBody<Shape extends z.ZodType>(
   request: Request,
   schema: Shape,
+  maxBodyBytes = 4096,
 ) {
   requireSameOrigin(request);
-  const parsed = schema.safeParse(await readJson(request, 4096));
+  const parsed = schema.safeParse(await readJson(request, maxBodyBytes));
   if (!parsed.success)
     throw new PickemError(
       400,

@@ -1445,6 +1445,46 @@
   list-style: none;
 }
 
+.adminRows[data-selectable="true"] > li {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: start;
+}
+
+.adminRows[data-selectable="true"] .adminRow {
+  grid-column: 2;
+}
+
+.adminSelection {
+  display: grid;
+  place-items: center;
+  min-block-size: 3.25rem;
+}
+
+.adminSelection input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--site-accent);
+}
+
+.adminToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.adminToolbar .adminActions {
+  font-size: var(--text-support);
+}
+
+.adminBatchCaption {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: var(--text-support);
+}
+
 .adminSettings {
   display: flex;
   justify-content: space-between;

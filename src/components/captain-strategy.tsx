@@ -2,18 +2,12 @@
 
 import { useRef, useState } from "react";
 import { useAppTranslations } from "@/i18n/shared";
-import { beatmapLinks } from "@/lib/beatmap-links";
+import { CaptainStrategyMap } from "./captain-strategy-map";
 import {
-  captainStrategyMapNoteLimit,
   captainStrategyNoteLimit,
   type CaptainStrategyWorkspace,
 } from "@/lib/captain-strategy-model";
-import {
-  mappoolSlotOrder,
-  slotLabel,
-  type MappoolCategory,
-} from "@/lib/mappool-model";
-import { slotModInfo } from "@/lib/mod-colors";
+import { mappoolSlotOrder, type MappoolCategory } from "@/lib/mappool-model";
 import { captainStrategyWrite } from "@/lib/player-workspace-contracts";
 import { useUnsavedWorkspace, useWorkspaceSave } from "./player-workspace-save";
 import { SheetIcon } from "./sheet-icon";
@@ -21,8 +15,13 @@ import { WorkspaceTabs } from "./workspace-tabs";
 import styles from "./captain-strategy.module.css";
 
 type MapPlan = CaptainStrategyWorkspace["plan"]["maps"][number];
-type MapEdit = Pick<MapPlan, "action" | "note">;
-const unmarked: MapEdit = { action: "neutral", note: "" };
+type MapEdit = Omit<MapPlan, "entryId">;
+const unmarked: MapEdit = {
+  action: "neutral",
+  note: "",
+  ex: false,
+  playerIds: [],
+};
 
 export function CaptainStrategy({
   slug,
@@ -48,9 +47,9 @@ export function CaptainStrategy({
   const fixture = data.fixtures.find((item) => item.id === data.fixtureId);
   const savedMaps = new Map(data.plan.maps.map((row) => [row.entryId, row]));
   const rows = data.entries.map((entry) => {
-    const { action, note } =
+    const { action, note, ex, playerIds } =
       edits.get(entry.id) ?? savedMaps.get(entry.id) ?? unmarked;
-    return { entry, plan: { entryId: entry.id, action, note } };
+    return { entry, plan: { entryId: entry.id, action, note, ex, playerIds } };
   });
   const availableMods = mappoolSlotOrder.filter((category) =>
     data.entries.some((entry) => entry.category === category),
@@ -95,7 +94,13 @@ export function CaptainStrategy({
     const previous = savedMaps.get(entryId) ?? unmarked;
     setEdits((current) => {
       const next = new Map(current);
-      if (row.action === previous.action && row.note === previous.note)
+      if (
+        row.action === previous.action &&
+        row.note === previous.note &&
+        row.ex === previous.ex &&
+        row.playerIds.length === previous.playerIds.length &&
+        row.playerIds.every((id) => previous.playerIds.includes(id))
+      )
         next.delete(entryId);
       else next.set(entryId, row);
       return next;
@@ -117,11 +122,18 @@ export function CaptainStrategy({
     setShowReceipt(true);
     const chosen = rows
       .map(({ plan }) => ({ ...plan, note: plan.note.trim() }))
-      .filter((row) => row.action !== "neutral" || row.note);
+      .filter(
+        (row) =>
+          row.action !== "neutral" ||
+          row.note ||
+          row.ex ||
+          row.playerIds.length,
+      );
     const draft = { notes: notes.trim(), maps: chosen };
     const version = await write.save({
       fixtureId: fixture.id,
       opponentId: fixture.opponentId,
+      includesLineups: true,
       poolId: data.poolId,
       poolVersion: data.poolVersion,
       expectedVersion: data.plan.version,
@@ -200,6 +212,7 @@ export function CaptainStrategy({
         <p className="notice">{tr("No published mappools yet")}</p>
       ) : (
         <section
+          key={`${fixture.id}/${data.poolId}`}
           className={styles.board}
           aria-label={tr("Ban/Pick workbench")}
           aria-busy={busy}
@@ -211,7 +224,10 @@ export function CaptainStrategy({
                   opponent: fixture.opponentName,
                 })}
               </h2>
-              <p>{tr("Only your team's captain can view this plan.")}</p>
+              <p>
+                <SheetIcon kind="shield" />
+                {tr("Only your team's captain can view this plan.")}
+              </p>
             </div>
             <div className={styles.counts}>
               <span data-action="pick">
@@ -228,10 +244,16 @@ export function CaptainStrategy({
               </span>
             </div>
           </header>
-          <label className={styles.matchNotes}>
-            {tr("Match strategy notes")}
+          <details className={styles.matchNotes}>
+            <summary aria-label={tr("Match strategy notes")}>
+              <SheetIcon kind="note" />
+              <strong>{tr("Match strategy notes")}</strong>
+              {notes && <span className={styles.excerpt}>{notes}</span>}
+              <SheetIcon kind="expand" />
+            </summary>
             <textarea
               rows={2}
+              aria-label={tr("Match strategy notes")}
               maxLength={captainStrategyNoteLimit}
               value={notes}
               readOnly={data.readOnly}
@@ -241,7 +263,7 @@ export function CaptainStrategy({
                 setShowReceipt(false);
               }}
             />
-          </label>
+          </details>
           {data.readOnly && (
             <p className={styles.readOnly}>
               {tr("This strategy is read-only.")}
@@ -276,86 +298,18 @@ export function CaptainStrategy({
                     .filter(
                       ({ entry }) => mod === "all" || entry.category === mod,
                     )
-                    .map(({ entry, plan }) => {
-                      const label = slotLabel(entry.category, entry.position);
-                      const { bg, color } = slotModInfo(label);
-                      const url = beatmapLinks(entry.beatmapId, null).web;
-                      const title = entry.title || `#${entry.beatmapId}`;
-                      const meta = [
-                        entry.artist,
-                        entry.difficulty,
-                        entry.mapper,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ");
-                      return (
-                        <li
-                          key={entry.id}
-                          className={styles.map}
-                          data-action={plan.action}
-                        >
-                          <div className={styles.identity}>
-                            <span
-                              className={styles.slot}
-                              style={{ backgroundColor: bg, color }}
-                            >
-                              {label}
-                            </span>
-                            <div>
-                              {url ? (
-                                <a href={url} target="_blank" rel="noreferrer">
-                                  {title}
-                                </a>
-                              ) : (
-                                <strong>{title}</strong>
-                              )}
-                              {meta && <small>{meta}</small>}
-                            </div>
-                          </div>
-                          <div
-                            className={styles.actions}
-                            role="radiogroup"
-                            aria-label={`${label} · ${tr("Strategy")}`}
-                          >
-                            {(["neutral", "pick", "ban"] as const).map(
-                              (action) => (
-                                <label key={action} data-action={action}>
-                                  <input
-                                    type="radio"
-                                    name={`strategy-${entry.id}`}
-                                    value={action}
-                                    checked={plan.action === action}
-                                    disabled={busy || data.readOnly}
-                                    onChange={() =>
-                                      edit(entry.id, {
-                                        action,
-                                        note: plan.note,
-                                      })
-                                    }
-                                  />
-                                  <span>{actionLabels[action]}</span>
-                                </label>
-                              ),
-                            )}
-                          </div>
-                          <textarea
-                            rows={1}
-                            maxLength={captainStrategyMapNoteLimit}
-                            aria-label={`${label} · ${tr("Map note")}`}
-                            placeholder={tr("Map note")}
-                            value={plan.note}
-                            readOnly={data.readOnly}
-                            disabled={busy}
-                            onChange={(event) =>
-                              edit(entry.id, {
-                                action: plan.action,
-                                note: event.target.value,
-                              })
-                            }
-                          />
-                        </li>
-                      );
-                    })}
+                    .map(({ entry, plan }) => (
+                      <CaptainStrategyMap
+                        key={entry.id}
+                        entry={entry}
+                        plan={plan}
+                        roster={data.roster}
+                        actionLabels={actionLabels}
+                        readOnly={data.readOnly}
+                        busy={busy}
+                        onChange={(row) => edit(entry.id, row)}
+                      />
+                    ))}
                 </ul>
               </div>
             </>
@@ -364,7 +318,7 @@ export function CaptainStrategy({
               {tr("No beatmaps in this mappool yet.")}
             </p>
           )}
-          {!data.readOnly && (
+          {!data.readOnly && (dirty || showReceipt) && (
             <footer className={styles.footer}>
               <span
                 role="status"

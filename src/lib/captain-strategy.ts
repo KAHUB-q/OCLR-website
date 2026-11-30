@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, readOnlyData } from "@/db";
 import {
   captains,
   captainStrategyMaps,
   captainStrategyPlans,
+  draftSessions,
   editionState,
   memberships,
   mappoolEntries,
@@ -12,11 +13,14 @@ import {
   playerWorkspaceEvents,
   teams,
   tournamentRounds,
+  users,
 } from "@/db/schema";
 import { editionOperationState } from "./archive-guard";
+import { draftBoardTiers } from "./award-tiers";
 import type { User } from "./auth/sessions";
 import { assertUserWriteChannel } from "./auth/staff";
 import {
+  canPlayStrategyEx,
   captainStrategyCommandSchema,
   captainStrategySelectionSchema,
   type CaptainStrategyWorkspace,
@@ -44,7 +48,11 @@ async function strategyContext(
     );
 
   const [team] = await reader
-    .select({ id: teams.id, name: teams.name })
+    .select({
+      id: teams.id,
+      name: teams.name,
+      rosterReleased: sql<boolean>`${teams.finalizedAt} IS NOT NULL AND ${teams.identityPublished} AND ${teams.rosterPublished}`,
+    })
     .from(teams)
     .innerJoin(
       captains,
@@ -71,6 +79,45 @@ async function strategyContext(
     );
   if (!team)
     throw new HttpError(403, "Captain access for this edition is required.");
+
+  const [draft] = await reader
+    .select({ board: draftSessions.captainSnapshot })
+    .from(draftSessions)
+    .where(eq(draftSessions.editionSlug, slug));
+  const board = draft?.board;
+  const tiers = board
+    ? draftBoardTiers(board, board.turnSequence)
+    : new Map<number, number>();
+  const releasedPlayers = new Set(
+    board?.rosters
+      .find((r) => r.team.id === team.id)
+      ?.players.map((p) => p.osuId),
+  );
+  const members = await reader
+    .select({ osuId: users.osuId, username: users.username })
+    .from(memberships)
+    .innerJoin(users, eq(users.osuId, memberships.userId))
+    .where(
+      and(
+        eq(memberships.editionSlug, slug),
+        eq(memberships.teamId, team.id),
+        isNull(memberships.leftAt),
+      ),
+    )
+    .orderBy(memberships.joinedAt, users.osuId);
+  // Only current members known to the captain can appear on a private lineup.
+  const roster = members
+    .filter(
+      (m) =>
+        m.osuId === actor.osuId ||
+        team.rosterReleased ||
+        releasedPlayers.has(m.osuId),
+    )
+    .map((m) => ({
+      ...m,
+      isCaptain: m.osuId === actor.osuId,
+      tier: m.osuId === actor.osuId ? 0 : (tiers.get(m.osuId) ?? null),
+    }));
 
   // Progression slots can have stored team IDs before the source result is public.
   // Only the schedule projection can identify confirmed, released opponents.
@@ -124,7 +171,8 @@ async function strategyContext(
   if (selection.poolId && !pool)
     throw new HttpError(404, "Published mappool not found.");
   return {
-    team,
+    team: { id: team.id, name: team.name },
+    roster,
     fixtures,
     fixture,
     pools,
@@ -163,7 +211,7 @@ export async function captainStrategyWorkspace(
   if (!parsed.success) throw new HttpError(400, "Invalid request.");
   return readOnlyData(async () => {
     const reader = db();
-    const { team, fixtures, fixture, pools, pool, readOnly } =
+    const { team, roster, fixtures, fixture, pools, pool, readOnly } =
       await strategyContext(reader, actor, slug, parsed.data);
     const entries = pool
       ? (
@@ -204,6 +252,8 @@ export async function captainStrategyWorkspace(
             entryId: captainStrategyMaps.entryId,
             action: captainStrategyMaps.action,
             note: captainStrategyMaps.note,
+            ex: captainStrategyMaps.ex,
+            playerIds: captainStrategyMaps.playerIds,
           })
           .from(captainStrategyMaps)
           .innerJoin(
@@ -218,8 +268,10 @@ export async function captainStrategyWorkspace(
           .where(eq(captainStrategyMaps.planId, saved.id))
           .orderBy(captainStrategyMaps.entryId)
       : [];
+    const memberById = new Map(roster.map((member) => [member.osuId, member]));
     return {
       team,
+      roster,
       readOnly,
       fixtures: fixtures.map(
         ({
@@ -250,7 +302,17 @@ export async function captainStrategyWorkspace(
       poolId: pool?.id ?? null,
       poolVersion: pool?.version ?? 0,
       entries,
-      plan: { version: saved?.version ?? 0, notes: saved?.notes ?? "", maps },
+      plan: {
+        version: saved?.version ?? 0,
+        notes: saved?.notes ?? "",
+        maps: maps.map((map) => ({
+          ...map,
+          playerIds: map.playerIds.filter((id) => {
+            const member = memberById.get(id);
+            return member && (!map.ex || canPlayStrategyEx(member));
+          }),
+        })),
+      },
     };
   });
 }
@@ -272,7 +334,7 @@ export async function saveCaptainStrategy(
       .from(editionState)
       .where(eq(editionState.slug, slug))
       .for("update");
-    const { team, fixture, pool, readOnly } = await strategyContext(
+    const { team, roster, fixture, pool, readOnly } = await strategyContext(
       tx,
       actor,
       slug,
@@ -319,6 +381,23 @@ export async function saveCaptainStrategy(
     const before = await readPlan(tx, key);
     if ((before?.version ?? 0) !== command.expectedVersion)
       throw new HttpError(409, "The strategy changed. Reload before saving.");
+    if (before && !command.includesLineups) {
+      const [lineup] = await tx
+        .select({ entryId: captainStrategyMaps.entryId })
+        .from(captainStrategyMaps)
+        .where(
+          and(
+            eq(captainStrategyMaps.planId, before.id),
+            or(
+              eq(captainStrategyMaps.ex, true),
+              sql`cardinality(${captainStrategyMaps.playerIds}) > 0`,
+            ),
+          ),
+        )
+        .limit(1);
+      if (lineup)
+        throw new HttpError(409, "The strategy changed. Reload before saving.");
+    }
     const entries = await tx
       .select({
         id: mappoolEntries.id,
@@ -328,12 +407,37 @@ export async function saveCaptainStrategy(
       .from(mappoolEntries)
       .where(eq(mappoolEntries.poolId, pool.id));
     const entryById = new Map(entries.map((entry) => [entry.id, entry]));
+    const memberById = new Map(roster.map((member) => [member.osuId, member]));
     const maps = command.maps.flatMap((map) => {
       const entry = entryById.get(map.entryId);
       if (!entry)
         throw new HttpError(404, "Published mappool entry not found.");
-      if (map.action === "neutral" && !map.note) return [];
-      return [{ ...map, beatmapId: entry.beatmapId, category: entry.category }];
+      const ex = map.ex ?? false;
+      const playerIds = map.playerIds ?? [];
+      for (const id of playerIds) {
+        const member = memberById.get(id);
+        if (!member)
+          throw new HttpError(
+            400,
+            "Choose players from your current team roster.",
+          );
+        if (ex && !canPlayStrategyEx(member))
+          throw new HttpError(
+            400,
+            "EX excludes the captain and Tier 1 players.",
+          );
+      }
+      if (map.action === "neutral" && !map.note && !ex && !playerIds.length)
+        return [];
+      return [
+        {
+          ...map,
+          ex,
+          playerIds,
+          beatmapId: entry.beatmapId,
+          category: entry.category,
+        },
+      ];
     });
     const values = {
       notes: command.notes,

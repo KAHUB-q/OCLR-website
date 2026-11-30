@@ -6,6 +6,11 @@ import type {
 
 const strategy: CaptainStrategyWorkspace = {
   team: { id: "home", name: "Home" },
+  roster: [
+    { osuId: 401, username: "Rin", tier: 0, isCaptain: true },
+    { osuId: 402, username: "Kai", tier: 1, isCaptain: false },
+    { osuId: 403, username: "Yuki", tier: 2, isCaptain: false },
+  ],
   fixtures: ["A", "B"].map((side) => ({
     id: `match-${side}`,
     label: `M${side}`,
@@ -58,7 +63,19 @@ test("saves the whole plan across mod filters and keeps opponents' edits separat
         json: {
           ...strategy,
           fixtureId: "match-B",
-          plan: { version: 1, notes: "Opponent B plan", maps: [] },
+          plan: {
+            version: 1,
+            notes: "Opponent B plan",
+            maps: [
+              {
+                entryId: "NM",
+                action: "neutral",
+                note: "",
+                ex: false,
+                playerIds: [402],
+              },
+            ],
+          },
         },
       });
     },
@@ -66,8 +83,49 @@ test("saves the whole plan across mod filters and keeps opponents' edits separat
   await page.goto("/captain-strategy");
   const radioGroup = (slot: string) =>
     page.getByRole("radiogroup", { name: `${slot} · Strategy` });
+  const mapNoteName = "NM1 · Map note";
+  const mapNote = page.getByRole("textbox", { name: mapNoteName, exact: true });
+  const mapSummary = page.getByRole("button", {
+    name: mapNoteName,
+    exact: true,
+  });
+  const matchNoteName = "Match strategy notes";
+  const matchNote = page.getByRole("textbox", {
+    name: matchNoteName,
+    exact: true,
+  });
+  const matchSummary = page
+    .locator("summary")
+    .filter({ hasText: matchNoteName });
+  await expect(matchNote).toBeHidden();
+  await expect(mapNote).toBeHidden();
   await radioGroup("NM1").getByText("Ban", { exact: true }).click();
-  await page.getByLabel("NM1 · Map note").fill("Opening ban");
+  await mapSummary.press("Enter");
+  await mapNote.fill("Opening ban");
+  await mapSummary.click();
+  await expect(mapNote).toBeHidden();
+  await expect(
+    page.getByText("Opening ban", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  const lineupToggle = page.getByRole("button", {
+    name: "NM1 · Starting lineup",
+    exact: true,
+  });
+  await lineupToggle.click();
+  await expect(lineupToggle).toHaveAttribute("aria-expanded", "true");
+  const captain = page.getByRole("checkbox", { name: /Rin/ });
+  const tierOne = page.getByRole("checkbox", { name: /Kai/ });
+  const tierTwo = page.getByRole("checkbox", { name: /Yuki/ });
+  const ex = page.getByRole("checkbox", { name: "EX", exact: true });
+  await captain.check();
+  await tierOne.check();
+  await tierTwo.check();
+  await ex.check();
+  await expect(captain).toBeDisabled();
+  await expect(captain).not.toBeChecked();
+  await expect(tierOne).toBeDisabled();
+  await expect(tierOne).not.toBeChecked();
+  await expect(tierTwo).toBeChecked();
   await page.getByRole("tab", { name: "HR", exact: true }).click();
   await radioGroup("HR1").getByText("Pick", { exact: true }).click();
   const selector = page.getByRole("combobox", { name: "Match", exact: true });
@@ -89,18 +147,42 @@ test("saves the whole plan across mod filters and keeps opponents' edits separat
     poolId: "pool",
     poolVersion: 2,
     expectedVersion: 0,
+    includesLineups: true,
     maps: [
-      { entryId: "NM", action: "ban", note: "Opening ban" },
-      { entryId: "HR", action: "pick", note: "" },
+      {
+        entryId: "NM",
+        action: "ban",
+        note: "Opening ban",
+        ex: true,
+        playerIds: [403],
+      },
+      { entryId: "HR", action: "pick", note: "", ex: false, playerIds: [] },
     ],
   });
   await selector.selectOption("match-B");
-  await expect(page.getByLabel("Match strategy notes")).toHaveValue(
-    "Opponent B plan",
-  );
+  await expect(
+    page
+      .getByText("Opponent B plan", { exact: true })
+      .filter({ visible: true }),
+  ).toBeVisible();
+  await expect(matchNote).toBeHidden();
+  await matchSummary.click();
+  await expect(matchNote).toHaveValue("Opponent B plan");
   await expect(
     radioGroup("NM1").getByRole("radio", { name: "Unmarked" }),
   ).toBeChecked();
-  await expect(page.getByLabel("NM1 · Map note")).toHaveValue("");
+  await mapSummary.click();
+  await expect(mapNote).toHaveValue("");
+  await lineupToggle.click();
+  await expect(tierOne).toBeChecked();
+  await expect(tierTwo).not.toBeChecked();
+  await expect(ex).not.toBeChecked();
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
   expect(reads).toEqual(["fixtureId=match-B"]);
 });

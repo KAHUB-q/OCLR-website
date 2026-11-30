@@ -70,6 +70,7 @@ describe("private captain strategy transport", () => {
   it("loads the chosen matchup and pool for the signed-in captain without caching", async () => {
     vi.mocked(captainStrategyWorkspace).mockResolvedValueOnce({
       team: { id: fixtureId, name: "Synthetic team" },
+      roster: [],
       fixtures: [],
       pools: [],
       fixtureId: null,
@@ -149,5 +150,22 @@ describe("private captain strategy transport", () => {
       captainStrategyCommandSchema.safeParse({ ...command, teamId: fixtureId })
         .success,
     ).toBe(false);
+  });
+
+  it("distinguishes legacy edits from a full lineup replacement", () => {
+    const parse = (input: unknown) =>
+      captainStrategyCommandSchema.safeParse(input);
+    const withLineups = { ...command, includesLineups: true };
+    const map = { ...command.maps[0], ex: true, playerIds: [1125] };
+    expect(parse(command).data).toEqual(command);
+    expect(parse({ ...withLineups, maps: [map] }).success).toBe(true);
+    expect(parse({ ...withLineups, maps: [] }).success).toBe(true);
+    expect(parse(withLineups).success).toBe(false);
+    expect(parse({ ...command, maps: [map] }).success).toBe(false);
+    for (const playerIds of [[1125, 1125], [-3], [1.5]]) {
+      expect(
+        parse({ ...withLineups, maps: [{ ...map, playerIds }] }).success,
+      ).toBe(false);
+    }
   });
 });

@@ -1,0 +1,2 @@
+ALTER TABLE "captain_strategy_maps" ADD COLUMN "ex" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "captain_strategy_maps" ADD COLUMN "player_ids" bigint[] DEFAULT '{}'::bigint[] NOT NULL;

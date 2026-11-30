@@ -13,6 +13,7 @@ import { closeDb, db } from "../../src/db";
 import {
   captains,
   captainStrategyPlans,
+  draftSessions,
   fixtures,
   memberships,
   mappoolEntries,
@@ -259,7 +260,7 @@ describe.skipIf(!url)("private captain Ban/Pick strategies", () => {
     expect((await open()).plan).toEqual({
       version: 1,
       notes: command.notes,
-      maps: command.maps,
+      maps: command.maps.map((map) => ({ ...map, ex: false, playerIds: [] })),
     });
     const vacant = { version: 0, notes: "", maps: [] };
     expect(
@@ -321,6 +322,148 @@ describe.skipIf(!url)("private captain Ban/Pick strategies", () => {
     await expect(
       saveCaptainStrategy(captain, slug, { ...input(), expectedVersion: 1 }),
     ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("saves private per-map lineups, validates EX and protects lineups from legacy replacements", async () => {
+    const tier2 = { osuId: 1650005, username: "Synthetic Tier 2" };
+    const undrafted = { osuId: 1650006, username: "Synthetic Unranked" };
+    await db().insert(users).values([tier2, undrafted]);
+    await db()
+      .insert(memberships)
+      .values(
+        [tier2, undrafted].map((p) => ({
+          editionSlug: slug,
+          teamId: setup.own.id,
+          userId: p.osuId,
+          origin: "draft",
+        })),
+      );
+    const team = { id: setup.own.id, name: setup.own.name, captain };
+    const sessionId = randomUUID();
+    const turnSequence = [
+      team.id,
+      setup.opponent.id,
+      setup.opponent.id,
+      team.id,
+    ];
+    await db()
+      .insert(draftSessions)
+      .values({
+        editionSlug: slug,
+        id: sessionId,
+        state: "finalized",
+        captainSnapshot: {
+          sessionId,
+          state: "finalized",
+          version: 1,
+          engineRevision: 1,
+          turnIndex: 4,
+          turnCount: 4,
+          turnSequence,
+          activeTeam: null,
+          pool: null,
+          eligiblePool: [],
+          rosters: [{ team, players: [captain, player, tier2] }],
+          picks: [
+            { id: randomUUID(), team, player, turnIndex: 0 },
+            { id: randomUUID(), team, player: tier2, turnIndex: 3 },
+          ],
+        },
+      });
+    const view = await open();
+    expect(view.roster).toEqual([
+      { ...captain, tier: 0, isCaptain: true },
+      { ...player, tier: 1, isCaptain: false },
+      { ...tier2, tier: 2, isCaptain: false },
+      { ...undrafted, tier: null, isCaptain: false },
+    ]);
+    const nm = view.entries[0].id;
+    const hr = setup.entry.id;
+    const lineup = (entryId: string, ex: boolean, playerIds: number[]) => ({
+      entryId,
+      ex,
+      playerIds,
+      action: "neutral",
+      note: "",
+    });
+    const command = {
+      ...input(),
+      includesLineups: true,
+      maps: [
+        lineup(nm, false, [captain.osuId, player.osuId]),
+        lineup(hr, true, [tier2.osuId, undrafted.osuId]),
+      ],
+    };
+    for (const invalid of [
+      lineup(hr, false, [rival.osuId]),
+      lineup(hr, true, [tier2.osuId, captain.osuId]),
+      lineup(hr, true, [player.osuId]),
+      lineup(hr, false, [tier2.osuId, tier2.osuId]),
+    ]) {
+      await expect(
+        saveCaptainStrategy(captain, slug, {
+          ...command,
+          maps: [command.maps[0], invalid],
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    await saveCaptainStrategy(captain, slug, command);
+    expect((await open()).plan.maps).toEqual(
+      expect.arrayContaining(command.maps),
+    );
+    await expect(
+      saveCaptainStrategy(captain, slug, {
+        ...input(),
+        expectedVersion: 1,
+        maps: [],
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    await db()
+      .update(memberships)
+      .set({ leftAt: new Date() })
+      .where(eq(memberships.userId, tier2.osuId));
+    const changed = await open();
+    expect(changed.plan.maps.find((m) => m.entryId === hr)?.playerIds).toEqual([
+      undrafted.osuId,
+    ]);
+    await expect(
+      saveCaptainStrategy(captain, slug, {
+        ...command,
+        requestKey: randomUUID(),
+        expectedVersion: 1,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(saveCaptainStrategy(captain, slug, command)).resolves.toEqual({
+      saved: true,
+      version: 1,
+    });
+    const cleared = {
+      ...command,
+      maps: [lineup(hr, true, [])],
+      expectedVersion: 1,
+      requestKey: randomUUID(),
+    };
+    await saveCaptainStrategy(captain, slug, cleared);
+    expect((await open()).plan.maps).toEqual(cleared.maps);
+    await saveCaptainStrategy(captain, slug, {
+      ...cleared,
+      maps: [],
+      expectedVersion: 2,
+      requestKey: randomUUID(),
+    });
+    expect((await open()).plan.maps).toEqual([]);
+    // With the public roster withdrawn, the match is no longer confirmed.
+    await db()
+      .update(teams)
+      .set({ rosterPublished: false })
+      .where(eq(teams.id, team.id));
+    const privateWorkspace = await captainStrategyWorkspace(captain, slug);
+    expect(privateWorkspace.fixtureId).toBeNull();
+    expect(privateWorkspace.roster.map((m) => m.osuId)).toEqual([
+      captain.osuId,
+      player.osuId,
+    ]);
   });
 
   it("serializes concurrent edits, replays receipts, and clears choices atomically", async () => {

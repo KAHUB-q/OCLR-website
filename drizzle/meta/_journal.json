@@ -946,6 +946,13 @@
       "when": 1796061541496,
       "tag": "0134_captain_strategy",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1796062559685,
+      "tag": "0135_captain_strategy_lineups",
+      "breakpoints": true
     }
   ]
 }

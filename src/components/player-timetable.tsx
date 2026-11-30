@@ -260,7 +260,6 @@ export function PlayerTimetable({
     const day = visibleDates.find((entry) => entry.date === hovered.date);
     const slot = day?.slots[hovered.index];
     if (!day || !slot) return null;
-    const endTime = day.slots[hovered.index + 1]?.time ?? "24:00";
     let avail = 0;
     let unsure = 0;
     let unavail = 0;
@@ -272,7 +271,7 @@ export function PlayerTimetable({
     }
     return {
       date: hovered.date,
-      timeRange: `${slot.time}–${endTime} ${slot.offset}`,
+      timeRange: slot.timeRange,
       avail,
       unsure,
       unavail,

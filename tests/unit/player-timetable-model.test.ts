@@ -173,4 +173,39 @@ describe("local dates and real half-hour columns", () => {
     expect(daySlots("2026-10-04", "Australia/Lord_Howe")).toHaveLength(47);
     expect(daySlots("2026-04-05", "Australia/Lord_Howe")).toHaveLength(49);
   });
+  it.each([
+    [
+      "America/New_York",
+      "2026-11-01",
+      "2026-11-01T05:30:00.000Z",
+      "01:30 UTC-4–01:00 UTC-5",
+    ],
+    [
+      "America/New_York",
+      "2026-03-08",
+      "2026-03-08T06:30:00.000Z",
+      "01:30 UTC-5–03:00 UTC-4",
+    ],
+    [
+      "Africa/Cairo",
+      "2026-04-23",
+      "2026-04-23T21:30:00.000Z",
+      "23:30 UTC+2–01:00 UTC+3",
+    ],
+    [
+      "Asia/Kathmandu",
+      "2026-11-02",
+      "2026-11-01T18:15:00.000Z",
+      "00:00–00:30 UTC+5:45",
+    ],
+    ["UTC", "2026-11-02", "2026-11-02T23:30:00.000Z", "23:30–24:00 UTC"],
+  ])(
+    "labels the actual endpoints of %s slot %s at %s",
+    (zone, date, start, timeRange) => {
+      const slot = daySlots(date, zone).find(
+        (candidate) => candidate.start === start,
+      );
+      expect(slot).toMatchObject({ timeRange });
+    },
+  );
 });

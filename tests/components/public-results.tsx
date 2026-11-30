@@ -4,7 +4,10 @@ import {
   AppRouterContext,
   type AppRouterInstance,
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { PublicMatches } from "../../src/components/public-matches";
+import {
+  GroupStandings,
+  PublicMatches,
+} from "../../src/components/public-matches";
 import { calculateStandings } from "../../src/lib/standings";
 import type {
   PublicFixture,
@@ -13,9 +16,13 @@ import type {
 import en from "../../messages/en";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
+const showStandings = new URLSearchParams(location.search).has("standings");
 const teams: PublicTeam[] = ["a", "b", "c", "d"].map((id) => ({
   id,
-  name: `Synthetic ${id}`,
+  name:
+    showStandings && id === "c"
+      ? "Synthetic team with a deliberately long name for the standings table"
+      : `Synthetic ${id}`,
 }));
 const at = "2026-11-01T12:00:00Z";
 function fixture(
@@ -89,7 +96,11 @@ createRoot(document.getElementById("root")!).render(
   <AppRouterContext value={router}>
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
       <main className="themed-site">
-        <PublicMatches slug="synthetic" fixtures={fixtures} groups={groups} />
+        {showStandings ? (
+          <GroupStandings slug="synthetic" groups={groups} />
+        ) : (
+          <PublicMatches slug="synthetic" fixtures={fixtures} groups={groups} />
+        )}
       </main>
     </NextIntlClientProvider>
   </AppRouterContext>,

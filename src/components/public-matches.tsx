@@ -8,6 +8,7 @@ import { TeamAvatar } from "./team-avatar";
 import { useAppTranslations } from "@/i18n/shared";
 
 import Link from "./pending-link";
+import { MarqueeText } from "./marquee-text";
 import { useState } from "react";
 import { GROUP_TONE_COUNT } from "@/lib/group-tone";
 import type { PublicFixture, PublicGroup } from "@/lib/public-competition";
@@ -415,6 +416,13 @@ export function GroupStandings({
             >
               <table>
                 <caption className="sr-only">{g.name}</caption>
+                <colgroup>
+                  <col className={styles.rankColumn} />
+                  <col className={styles.teamColumn} />
+                  <col span={4} />
+                  <col span={3} className={styles.recordColumn} />
+                  <col />
+                </colgroup>
                 <thead>
                   <tr>
                     <th scope="col">{tr("Rank")}</th>
@@ -435,10 +443,10 @@ export function GroupStandings({
                       <td>{r.rank ?? "—"}</td>
                       <th scope="row">
                         <Link
-                          className="text-link"
+                          className={`text-link ${styles.teamLink}`}
                           href={`/tournaments/${slug}/teams/${r.team.id}`}
                         >
-                          {r.team.name}
+                          <MarqueeText text={r.team.name} />
                         </Link>
                       </th>
                       <td>{r.points ?? "—"}</td>

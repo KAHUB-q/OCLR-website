@@ -90,8 +90,21 @@
 }
 
 .group table {
-  min-width: 40rem;
+  min-width: 48rem;
+  table-layout: fixed;
   font-variant-numeric: tabular-nums;
+}
+
+.rankColumn {
+  width: 4rem;
+}
+
+.teamColumn {
+  width: 26%;
+}
+
+.recordColumn {
+  width: 2.75rem;
 }
 
 .group table :is(th, td) {
@@ -100,11 +113,13 @@
   white-space: nowrap;
 }
 
-.group table :is(th, td):nth-child(2) {
-  min-width: 9rem;
-  text-align: start;
+.group table thead th {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.group table :is(th, td):nth-child(2) {
+  text-align: start;
 }
 
 .group table tbody th[scope="row"] {
@@ -112,6 +127,16 @@
   font-size: inherit;
   letter-spacing: normal;
   text-transform: none;
+}
+
+.teamLink {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+
+.teamLink:focus-visible :global([data-marquee-track]) {
+  animation-play-state: paused;
 }
 
 .group table tbody td:nth-child(3) {

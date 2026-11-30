@@ -49,6 +49,7 @@ test("saves the whole plan across mod filters and keeps opponents' edits separat
   );
   const writes: CaptainStrategyCommand[] = [];
   const reads: string[] = [];
+  const nextRead = Promise.withResolvers<void>();
   await page.route(
     "**/api/tournaments/synthetic/team/strategy**",
     async (route) => {
@@ -59,6 +60,7 @@ test("saves the whole plan across mod filters and keeps opponents' edits separat
       }
       const params = new URL(route.request().url()).searchParams;
       reads.push(params.toString());
+      await nextRead.promise;
       return route.fulfill({
         json: {
           ...strategy,
@@ -175,6 +177,13 @@ test("saves the whole plan across mod filters and keeps opponents' edits separat
     ],
   });
   await selector.selectOption("match-B");
+  await expect(page.getByRole("button", { name: "Reload" })).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(radioGroup("HR1")).toBeVisible();
+  await expect(page.getByText("Loading…", { exact: true })).toBeHidden();
+  nextRead.resolve();
   await expect(
     page
       .getByText("Opponent B plan", { exact: true })

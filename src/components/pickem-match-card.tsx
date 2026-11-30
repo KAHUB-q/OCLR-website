@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAppTranslations } from "@/i18n/shared";
@@ -12,62 +12,12 @@ import {
 } from "@/lib/pickem-model";
 import { pickemStatusText, pickemVoidText } from "@/lib/pickem-labels";
 import type { PickemFixture, PickemSaved } from "@/lib/pickem-types";
+import { MarqueeText } from "./marquee-text";
 import { TeamAvatar } from "./team-avatar";
 import { PickemNamedPredictions } from "./pickem-named-predictions";
 import styles from "./pickem.module.css";
 
 type ScoreSelection = { homeWins: number; awayWins: number | null } | null;
-
-function MarqueeName({ text }: { text: string }) {
-  const viewportRef = useRef<HTMLSpanElement>(null);
-  const textRef = useRef<HTMLSpanElement>(null);
-  const [overflow, setOverflow] = useState(0);
-
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    const label = textRef.current;
-    if (!viewport || !label) return;
-    const measure = () => {
-      const next = Math.max(
-        0,
-        Math.ceil(label.scrollWidth - viewport.clientWidth),
-      );
-      setOverflow((prev) => (prev === next ? prev : next));
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(viewport);
-    observer.observe(label);
-    return () => observer.disconnect();
-  }, [text]);
-
-  const marquee = overflow > 0;
-  return (
-    <span
-      ref={viewportRef}
-      className={styles.choiceName}
-      data-marquee={marquee ? "true" : undefined}
-      title={marquee ? text : undefined}
-    >
-      <span
-        ref={textRef}
-        className={styles.choiceNameTrack}
-        data-marquee={marquee ? "true" : undefined}
-        style={
-          marquee
-            ? ({
-                "--marquee-offset": `${-overflow}px`,
-                "--marquee-duration": `${Math.max(3, overflow / 28 + 1.5)}s`,
-              } as CSSProperties)
-            : undefined
-        }
-      >
-        {text}
-      </span>
-    </span>
-  );
-}
 
 function ScoreFields({
   card,
@@ -434,7 +384,7 @@ export function PickemMatchCard({
                     }}
                   />
                   {key !== "draw" && <TeamAvatar team={card[key]} />}
-                  <MarqueeName text={name(key)} />
+                  <MarqueeText className={styles.choiceName} text={name(key)} />
                 </label>
               ))}
             </fieldset>
@@ -489,14 +439,20 @@ export function PickemMatchCard({
             <div className={styles.previewTeams}>
               <div className={styles.previewTeam}>
                 <TeamAvatar team={card.home} />
-                <MarqueeName text={card.home.name || tr("To be announced")} />
+                <MarqueeText
+                  className={styles.choiceName}
+                  text={card.home.name || tr("To be announced")}
+                />
               </div>
               <span className={styles.vsBadge} aria-hidden="true">
                 VS
               </span>
               <div className={styles.previewTeam}>
                 <TeamAvatar team={card.away} />
-                <MarqueeName text={card.away.name || tr("To be announced")} />
+                <MarqueeText
+                  className={styles.choiceName}
+                  text={card.away.name || tr("To be announced")}
+                />
               </div>
             </div>
           </div>

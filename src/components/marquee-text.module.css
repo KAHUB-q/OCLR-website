@@ -1,0 +1,38 @@
+.viewport {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.track {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.track[data-marquee="true"] {
+  animation: marquee var(--marquee-duration) linear infinite alternate;
+}
+
+.viewport:hover .track {
+  animation-play-state: paused;
+}
+
+@keyframes marquee {
+  0%,
+  16% {
+    transform: translateX(0);
+  }
+  84%,
+  100% {
+    transform: translateX(var(--marquee-offset));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track[data-marquee="true"] {
+    animation: none;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

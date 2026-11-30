@@ -655,10 +655,7 @@
 }
 
 .choiceName {
-  display: block;
   flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
   font-size: var(--text-small);
   font-weight: 600;
   line-height: 1.3;
@@ -668,32 +665,10 @@
   text-align: start;
 }
 
-.choiceNameTrack {
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.choiceNameTrack[data-marquee="true"] {
-  animation: pickem-marquee var(--marquee-duration, 6s) linear infinite
-    alternate;
-  will-change: transform;
-}
-
-.choice:hover .choiceNameTrack[data-marquee="true"],
-.choice:focus-within .choiceNameTrack[data-marquee="true"],
-.previewTeam:hover .choiceNameTrack[data-marquee="true"] {
+.choice:hover :global([data-marquee-track]),
+.choice:focus-within :global([data-marquee-track]),
+.previewTeam:hover :global([data-marquee-track]) {
   animation-play-state: paused;
-}
-
-@keyframes pickem-marquee {
-  0%,
-  16% {
-    transform: translateX(0);
-  }
-  84%,
-  100% {
-    transform: translateX(var(--marquee-offset));
-  }
 }
 
 .choice :global(.team-monogram),
@@ -1672,12 +1647,6 @@
 @media (prefers-reduced-motion: reduce) {
   .page * {
     transition: none;
-  }
-  .choiceNameTrack[data-marquee="true"] {
-    animation: none;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 }
 

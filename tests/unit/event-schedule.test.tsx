@@ -245,8 +245,13 @@ describe("published schedule semantics", () => {
     const standings =
       html.match(/<table><caption[^>]*>Group A<\/caption>.*?<\/table>/s)?.[0] ??
       "";
-    expect(standings).toMatch(/>Blue<\/a>.*>Red<\/a>/s);
-    expect(standings).toContain(`/tournaments/${edition.slug}/teams/blue`);
+    expect(
+      Array.from(standings.matchAll(/href="([^"]+)"/g), ([, url]) => url),
+    ).toEqual(
+      ["blue", "red", "green"].map(
+        (team) => `/tournaments/${edition.slug}/teams/${team}`,
+      ),
+    );
     expect(html.match(/>Ranking order<\/h3>/g)).toHaveLength(1);
     expect(html.indexOf("Ranking order")).toBeLessThan(html.indexOf(standings));
     expect(html).not.toContain("Ranking pending:");

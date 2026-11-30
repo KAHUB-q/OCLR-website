@@ -62,3 +62,41 @@ test("group selection excludes same-team knockout and exhibition rematches in bo
   await expect(cards).toHaveCount(1);
   await expect(cards.getByRole("heading")).toHaveText("Group A match");
 });
+
+test("standings columns align across groups and only overflowing names animate", async ({
+  page,
+}) => {
+  await page.goto("/public-results?standings");
+  const headers = (name: string) =>
+    page
+      .getByRole("table", { name })
+      .getByRole("columnheader")
+      .evaluateAll((cells) =>
+        cells.map((cell) => {
+          const { x, width } = cell.getBoundingClientRect();
+          return { x, width };
+        }),
+      );
+  await expect(page.getByRole("table")).toHaveCount(2);
+  expect(await headers("Group B")).toEqual(await headers("Group A"));
+  const longName = page.getByRole("link", { name: /deliberately long name/ });
+  const track = longName.locator("[data-marquee-track]");
+  await expect(track).toHaveAttribute("data-marquee", "true");
+  await expect(track).not.toHaveCSS("animation-name", "none");
+  await expect(longName).toHaveAttribute(
+    "href",
+    "/tournaments/synthetic/teams/c",
+  );
+  await expect(
+    page
+      .getByRole("link", { name: "Synthetic a" })
+      .locator("[data-marquee-track]"),
+  ).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(track).toHaveCSS("animation-name", "none");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

@@ -18,7 +18,11 @@ import {
   assertScheduleBrowserChannel,
   readScheduleContext,
 } from "./schedule-data";
-import { availabilitySummary, scheduleStatus } from "./schedule-model";
+import {
+  availabilitySummary,
+  scheduleProposalTimes,
+  scheduleStatus,
+} from "./schedule-model";
 
 export async function scheduleWorkspace(actor: User, slug: string) {
   assertScheduleBrowserChannel();
@@ -244,12 +248,21 @@ export async function scheduleWorkspace(actor: User, slug: string) {
             (m) => m.fixture.id === r.fixtureId,
           )?.fixture;
           const live = f ? c.match(f) : null;
+          const proposedAt = r.proposedAt.toISOString();
+          const proposedTimes = scheduleProposalTimes(
+            proposedAt,
+            r.proposedTimes,
+          );
           return {
             id: r.id,
             fixtureId: r.fixtureId,
             label: r.label,
             basis: r.basis,
-            proposedAt: r.proposedAt.toISOString(),
+            proposedAt,
+            proposedTimes,
+            availableProposedTimes: proposedTimes.filter(
+              (time) => Date.parse(time) > c.now,
+            ),
             proposerId: r.proposerId,
             proposerName: name(r.proposerId),
             status: scheduleStatus(
@@ -257,8 +270,9 @@ export async function scheduleWorkspace(actor: User, slug: string) {
               live?.eligible ?? false,
               r.basis,
               live?.basis ?? null,
-              r.proposedAt.toISOString(),
+              proposedAt,
               c.now,
+              proposedTimes,
             ),
             version: r.version,
             decisionNote: r.decisionNote,
@@ -291,6 +305,18 @@ export async function scheduleWorkspace(actor: User, slug: string) {
                       : null,
                   at: e.createdAt.toISOString(),
                   proposedAt,
+                  proposedTimes:
+                    e.action === "propose" &&
+                    after &&
+                    typeof after === "object" &&
+                    "proposedTimes" in after &&
+                    Array.isArray(after.proposedTimes)
+                      ? after.proposedTimes.filter(
+                          (value): value is string =>
+                            typeof value === "string" &&
+                            Number.isFinite(Date.parse(value)),
+                        )
+                      : [],
                 };
               }),
           };

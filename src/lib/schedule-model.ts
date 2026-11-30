@@ -14,6 +14,14 @@ export const availabilitySchema = z
   )
   .max(40);
 export type AvailabilityInterval = z.infer<typeof availabilitySchema>[number];
+export const maxScheduleProposalTimes = 5;
+
+export function scheduleProposalTimes(
+  proposedAt: string,
+  proposedTimes: readonly string[],
+): readonly string[] {
+  return proposedTimes.length ? proposedTimes : [proposedAt];
+}
 export type ScheduleBasis = {
   scheduledAt: string;
   timeZone: string;
@@ -66,6 +74,7 @@ export function scheduleStatus(
   current: ScheduleBasis | null,
   proposedAt: string,
   now: number,
+  proposedTimes: readonly string[] = [],
 ): ScheduleStatus {
   return activeSchedule(status) &&
     (!eligible ||
@@ -73,7 +82,11 @@ export function scheduleStatus(
       (Object.keys(basis) as (keyof ScheduleBasis)[]).some(
         (key) => basis[key] !== current[key],
       ) ||
-      Date.parse(proposedAt) <= now)
+      !(status === "waiting"
+        ? scheduleProposalTimes(proposedAt, proposedTimes).some(
+            (time) => Date.parse(time) > now,
+          )
+        : Date.parse(proposedAt) > now))
     ? "expired"
     : status;
 }

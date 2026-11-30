@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAppTranslations } from "@/i18n/shared";
 import type { ScheduleWorkspace } from "@/lib/schedule-reads";
 import type { ScheduleStatus } from "@/lib/schedule-model";
-import { activeSchedule } from "@/lib/schedule-model";
+import { activeSchedule, maxScheduleProposalTimes } from "@/lib/schedule-model";
 import { ConfirmMutation } from "./confirm-mutation";
 import { ZonedDateInput } from "./zoned-date-input";
 import "./schedule.css";
@@ -51,12 +51,28 @@ function FixtureEditor({
   reload: () => Promise<void>;
 }) {
   const tr = useAppTranslations();
-  const [proposal, setProposal] = useState<string | null>(null),
-    [proposalValid, setProposalValid] = useState(false);
+  const [drafts, setDrafts] = useState<
+    { id: number; value: string | null; valid: boolean }[]
+  >([{ id: 0, value: null, valid: false }]);
+  const nextDraftId = useRef(1);
+  const [chosen, setChosen] = useState("");
   const [note, setNote] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const requests = data.requests.filter((r) => r.fixtureId === f.id);
   const request = requests.findLast((r) => activeSchedule(r.status));
+  const proposedTimes = request?.proposedTimes ?? [];
+  const availableTimes = request?.availableProposedTimes ?? [];
+  const acceptTime =
+    proposedTimes.length === 1
+      ? availableTimes[0]
+      : availableTimes.includes(chosen)
+        ? chosen
+        : undefined;
+  const proposalTimes = drafts.flatMap(({ valid, value }) =>
+    valid && value ? [value] : [],
+  );
+  const distinct =
+    new Set(proposalTimes.map(Date.parse)).size === proposalTimes.length;
   const url = `/api/tournaments/${slug}/schedule/requests`;
   const base = { fixtureId: f.id, expectedFixtureVersion: f.version };
   const time = (value: string) =>
@@ -68,6 +84,29 @@ function FixtureEditor({
   const canCaptain = data.captain && f.participant;
   const canPropose =
     f.eligible && canCaptain && (!request || request.status === "waiting");
+  const canAccept =
+    f.eligible &&
+    canCaptain &&
+    request?.status === "waiting" &&
+    request.proposerId !== data.actorId;
+  function editDraft(id: number, patch: Partial<(typeof drafts)[number]>) {
+    setDrafts((rows) => {
+      const row = rows.find((candidate) => candidate.id === id);
+      if (!row) return rows;
+      const next = { ...row, ...patch };
+      return next.value === row.value && next.valid === row.valid
+        ? rows
+        : rows.map((candidate) => (candidate.id === id ? next : candidate));
+    });
+  }
+  function addDraft(value: string | null = null) {
+    const id = nextDraftId.current++;
+    setDrafts((rows) =>
+      rows.length < maxScheduleProposalTimes
+        ? [...rows, { id, value, valid: value !== null }]
+        : rows,
+    );
+  }
   const timetable = f.participant ? (data.timetable ?? []) : [];
   const reported = timetable.filter((person) => person.intervals.length).length;
   const ownIntervals =
@@ -90,15 +129,23 @@ function FixtureEditor({
     unavailable: { name: tr("Unavailable"), className: "status-rejected" },
   };
   const proposalHeading = useId();
+  const choiceName = useId();
   const availabilityHeading = useId();
   const action = (action: string, label: string, description?: string) => (
     <Mutation
-      key={JSON.stringify([action, request?.version, f.version, note])}
+      key={JSON.stringify([
+        action,
+        request?.version,
+        f.version,
+        note,
+        acceptTime,
+      ])}
       label={label}
       title={label}
       description={description}
       url={url}
       onSuccess={reload}
+      disabled={action === "accept" && !acceptTime}
       payload={{
         ...base,
         action,
@@ -106,6 +153,7 @@ function FixtureEditor({
         expectedVersion: request!.version,
         confirmed: true,
         ...(action === "reject" ? { decisionNote: note } : {}),
+        ...(action === "accept" ? { proposedAt: acceptTime } : {}),
       }}
       canConfirm={
         action !== "reject" || request?.status !== "pending" || !!note.trim()
@@ -148,22 +196,56 @@ function FixtureEditor({
       {request && (
         <section className="schedule-proposal-box">
           <span className="badge">{statusLabel(request.status, tr)}</span>
-          <h3>
-            {tr("Proposed start")}: {time(request.proposedAt)}
-          </h3>
+          {request.status === "waiting" && proposedTimes.length > 1 ? (
+            canAccept ? (
+              <fieldset className="schedule-time-choices">
+                <legend>{tr("Choose a proposed time")}</legend>
+                {proposedTimes.map((value) => (
+                  <label key={value}>
+                    <input
+                      type="radio"
+                      name={choiceName}
+                      checked={chosen === value}
+                      disabled={!availableTimes.includes(value)}
+                      onChange={() => setChosen(value)}
+                    />
+                    <time dateTime={value}>{time(value)}</time>
+                    {!availableTimes.includes(value) && (
+                      <span className="muted small">{tr("Expired")}</span>
+                    )}
+                  </label>
+                ))}
+              </fieldset>
+            ) : (
+              <>
+                <h3>{tr("Proposed times")}</h3>
+                <ul className="schedule-time-list">
+                  {proposedTimes.map((value) => (
+                    <li key={value}>
+                      <time dateTime={value}>{time(value)}</time>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )
+          ) : (
+            <h3>
+              {tr("Proposed start")}:{" "}
+              <time dateTime={request.proposedAt}>
+                {time(request.proposedAt)}
+              </time>
+            </h3>
+          )}
           <p className="muted">
             {tr("Proposed by {value0}", { value0: request.proposerName })}
           </p>
           <div className="actions">
-            {f.eligible &&
-              canCaptain &&
-              request.status === "waiting" &&
-              request.proposerId !== data.actorId && (
-                <>
-                  {action("accept", tr("Agree and submit to staff"))}
-                  {action("reject", tr("Decline proposal"))}
-                </>
-              )}
+            {canAccept && (
+              <>
+                {action("accept", tr("Agree and submit to staff"))}
+                {action("reject", tr("Decline proposal"))}
+              </>
+            )}
             {f.eligible &&
               canCaptain &&
               (request.status === "pending" ||
@@ -201,18 +283,55 @@ function FixtureEditor({
           aria-labelledby={proposalHeading}
         >
           <h3 id={proposalHeading}>{tr("Propose a new start")}</h3>
-          <ZonedDateInput
-            hideEmptyError
-            label={tr("Proposed start")}
-            value={proposal}
-            timeZone={f.timeZone}
-            onChange={setProposal}
-            onValidityChange={setProposalValid}
-          />
+          <div className="schedule-time-drafts">
+            {drafts.map(({ id, value }, index) => (
+              <div className="schedule-time-draft" key={id}>
+                <ZonedDateInput
+                  hideEmptyError
+                  label={
+                    index === 0
+                      ? tr("Proposed start")
+                      : tr("Proposed time {value0}", { value0: index + 1 })
+                  }
+                  value={value}
+                  timeZone={f.timeZone}
+                  onChange={(next) => editDraft(id, { value: next })}
+                  onValidityChange={(valid) => editDraft(id, { valid })}
+                />
+                {drafts.length > 1 && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label={tr("Remove proposed time {value0}", {
+                      value0: index + 1,
+                    })}
+                    onClick={() =>
+                      setDrafts((rows) => rows.filter((row) => row.id !== id))
+                    }
+                  >
+                    {tr("Remove")}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {!distinct && (
+            <p className="error-text small" role="alert">
+              {tr("Choose distinct proposed times.")}
+            </p>
+          )}
           <div className="schedule-form-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={drafts.length >= maxScheduleProposalTimes}
+              onClick={() => addDraft()}
+            >
+              {tr("Add proposed time")}
+            </button>
             <Mutation
               className="primary"
-              key={JSON.stringify([proposal, request?.version, f.version])}
+              key={JSON.stringify([proposalTimes, request?.version, f.version])}
               label={tr("Send time proposal")}
               title={tr("Send time proposal")}
               description={tr(
@@ -220,13 +339,13 @@ function FixtureEditor({
               )}
               url={url}
               onSuccess={reload}
-              disabled={!proposalValid || !proposal}
+              disabled={!distinct || proposalTimes.length !== drafts.length}
               payload={{
                 ...base,
                 action: "propose",
                 requestId: request?.id ?? null,
                 expectedVersion: request?.version ?? 0,
-                proposedAt: proposal,
+                proposedTimes: proposalTimes,
                 confirmed: true,
               }}
             />
@@ -242,14 +361,27 @@ function FixtureEditor({
           <Calendar
             timeZone={f.timeZone}
             official={f.scheduledAt}
-            proposed={proposal ?? request?.proposedAt}
+            proposed={
+              proposalTimes.length
+                ? [...new Set(proposalTimes)]
+                : request?.status === "pending"
+                  ? [request.proposedAt]
+                  : proposedTimes
+            }
             intervals={ownIntervals}
             teammates={teammates}
             summary={[]}
             editable={canPropose}
             onSelect={(start) => {
-              setProposal(start);
-              setProposalValid(true);
+              if (
+                proposalTimes.some(
+                  (value) => Date.parse(value) === Date.parse(start),
+                )
+              )
+                return;
+              const empty = drafts.find(({ valid }) => !valid);
+              if (empty) editDraft(empty.id, { value: start, valid: true });
+              else addDraft(start);
             }}
           />
         )}
@@ -348,7 +480,10 @@ function FixtureEditor({
           {requests.toReversed().map((r) => (
             <details key={r.id}>
               <summary>
-                {statusLabel(r.status, tr)} · {time(r.proposedAt)}
+                {statusLabel(r.status, tr)} ·{" "}
+                {r.history.some((e) => e.action === "accept")
+                  ? time(r.proposedAt)
+                  : r.proposedTimes.map(time).join(" · ")}
               </summary>
               <p>
                 {tr("Official start")}: {time(r.basis.scheduledAt)}
@@ -374,7 +509,11 @@ function FixtureEditor({
                             : e.action === "expired"
                               ? tr("Expired")
                               : tr("Rejected")}
-                    {e.proposedAt ? ` · ${time(e.proposedAt)}` : ""}
+                    {e.proposedTimes.length
+                      ? ` · ${e.proposedTimes.map(time).join(" · ")}`
+                      : e.proposedAt
+                        ? ` · ${time(e.proposedAt)}`
+                        : ""}
                   </li>
                 ))}
               </ol>
@@ -395,7 +534,11 @@ export function ScheduleManager({
   const tr = useAppTranslations();
   const [data, setData] = useState(initial),
     [error, setError] = useState("");
-  const [selected, setSelected] = useState(initial.fixtures[0]?.id ?? "");
+  const [selected, setSelected] = useState(
+    initial.fixtures.find((fixture) => fixture.eligible)?.id ??
+      initial.fixtures[0]?.id ??
+      "",
+  );
   const [status, setStatus] = useState(initial.admin ? "pending" : "all"),
     [round, setRound] = useState("");
   const reloadSequence = useRef(0);

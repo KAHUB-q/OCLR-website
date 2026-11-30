@@ -2184,6 +2184,7 @@ export const scheduleRequests = pgTable(
       .$type<import("@/lib/schedule-model").ScheduleBasis>()
       .notNull(),
     proposedAt: timestamp("proposed_at", { withTimezone: true }).notNull(),
+    proposedTimes: jsonb("proposed_times").$type<string[]>().notNull().default([]),
     proposerId: bigint("proposer_id", { mode: "number" })
       .notNull()
       .references(() => users.osuId),
@@ -2201,6 +2202,10 @@ export const scheduleRequests = pgTable(
       .on(t.fixtureId)
       .where(sql`${t.status} IN ('waiting', 'pending')`),
     index("schedule_requests_edition").on(t.editionSlug),
+    check(
+      "schedule_request_proposed_times",
+      sql`jsonb_typeof(${t.proposedTimes}) = 'array' AND jsonb_array_length(${t.proposedTimes}) <= 5`,
+    ),
     check(
       "schedule_request_status",
       sql`${t.status} IN ('waiting','pending','approved','rejected','withdrawn','expired')`,

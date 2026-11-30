@@ -83,8 +83,10 @@ export function MappoolReviewButton({
               <p className="map-review-kicker">
                 {tr("Review map {value0}", { value0: slot })}
               </p>
-              <h2 id={`${id}-title`}>{title}</h2>
-              <p id={`${id}-map`} className="muted">
+              <h2 id={`${id}-title`} title={title}>
+                {title}
+              </h2>
+              <p id={`${id}-map`} className="muted" title={difficulty}>
                 {difficulty}
               </p>
             </div>
@@ -98,23 +100,34 @@ export function MappoolReviewButton({
           </header>
           <div className="map-review-content">
             <div className="map-review-summary">
-              <span>{tr("Average rating")}</span>
               {summary && average !== undefined ? (
                 <>
-                  <strong>
+                  <strong className="map-review-average">
                     <span className="sr-only">{averageLabel}</span>
+                    <span
+                      className="map-review-average-star"
+                      aria-hidden="true"
+                    >
+                      ★
+                    </span>
                     <span aria-hidden="true">
-                      ★ {average} <small>/ 5</small>
+                      {average} <small>/ 5</small>
                     </span>
                   </strong>
-                  <span className="muted">
-                    {tr("{count, plural, one {# rating} other {# ratings}}", {
-                      count: summary.count,
-                    })}
-                  </span>
+                  <div className="map-review-summary-copy">
+                    <span aria-hidden="true">{tr("Average rating")}</span>
+                    <span className="muted">
+                      {tr("{count, plural, one {# rating} other {# ratings}}", {
+                        count: summary.count,
+                      })}
+                    </span>
+                  </div>
                 </>
               ) : (
-                <span className="muted">{averageLabel}</span>
+                <div className="map-review-summary-copy">
+                  <span>{tr("Average rating")}</span>
+                  <span className="muted">{averageLabel}</span>
+                </div>
               )}
             </div>
             <SignedMessageBoard

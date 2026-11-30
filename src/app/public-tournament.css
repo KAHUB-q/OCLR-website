@@ -1796,10 +1796,11 @@ html[data-appearance]
   }
 }
 .archive-map-list .beatmap-actions {
-  flex-direction: column;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: end;
   align-items: center;
-  gap: 0.125rem;
+  gap: 0.25rem;
   margin: 0;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -1814,6 +1815,12 @@ html[data-appearance]
   font-size: var(--text-small);
 }
 .themed-site .archive-map-list .archive-map-identity button.map-open-button {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-align: start;
   font-size: inherit;
   line-height: inherit;
 }

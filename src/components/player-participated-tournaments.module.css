@@ -66,8 +66,12 @@
   background-repeat: no-repeat;
   background-size: cover;
   opacity: 0.4;
-  filter: blur(3px);
+  filter: blur(1px);
   pointer-events: none;
+}
+
+.card[aria-current="page"] .art {
+  filter: none;
 }
 
 /* An edition's own cover art is already a picture: keep it sharp and only

@@ -4,8 +4,14 @@ import { InfoNote } from "@/components/info-note";
 
 import { BeatmapActions } from "./beatmap-actions";
 import { BeatmapCover } from "./beatmap-cover";
-import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { BwsCardNote } from "./bws-card-note";
+import { ArchiveMapTitle } from "./archive-map-title";
+import {
+  ArchivePoolStage,
+  useArchivePoolStageFrames,
+} from "./archive-pool-stage";
+import stageCards from "./player-participated-tournaments.module.css";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useAppTranslations } from "@/i18n/shared";
 import {
   parseArchiveTitle,
@@ -160,11 +166,12 @@ export function ArchiveMappools({
   pool: Pool;
   artworkSetIds: Record<number, number | null>;
   missingBeatmapIds?: number[];
-  stages: { id: string; name: string; count: number; href: string }[];
+  stages: { id: string; name: string; artwork: string[]; href: string }[];
 }) {
   const tr = useAppTranslations(),
     tabId = useId();
   const nav = useRef<HTMLElement>(null);
+  const stageFrames = useArchivePoolStageFrames(stages);
   useEffect(() => {
     const strip = nav.current;
     const active = strip?.querySelector('[aria-current="page"]');
@@ -265,11 +272,13 @@ export function ArchiveMappools({
     od: tr("OD"),
     hp: tr("HP"),
   };
-  const supplemented = (m: MapEntry) =>
-    (m.supplemented?.length || m.archivalSource) && (
+  const supplemented = (m: MapEntry, compact = false) => {
+    if (!m.supplemented?.length && !m.archivalSource) return null;
+    const Note = compact ? Fragment : InfoNote;
+    const content = (
       <>
         {!!m.supplemented?.length && (
-          <InfoNote>
+          <Note>
             <p className="muted small">
               {tr(
                 "Missing archive fields supplemented with current osu! base metadata (no mods): {fields}.",
@@ -286,10 +295,10 @@ export function ArchiveMappools({
                 {m.metadataFetchedAt?.slice(0, 10)}
               </time>
             </p>
-          </InfoNote>
+          </Note>
         )}
         {m.archivalSource && (
-          <InfoNote>
+          <Note>
             <p className="muted small">
               {tr("Historical source")}:{" "}
               {m.archivalSupplemented
@@ -299,10 +308,16 @@ export function ArchiveMappools({
                 {tr("Source")}
               </a>
             </p>
-          </InfoNote>
+          </Note>
         )}
       </>
     );
+    return compact ? (
+      <BwsCardNote label={tr("Notes")}>{content}</BwsCardNote>
+    ) : (
+      content
+    );
+  };
   const stats = (original: MapEntry) => {
     const d = difficulty(original),
       m = { ...original, ...d.values, drainSeconds: d.values.duration };
@@ -341,28 +356,20 @@ export function ArchiveMappools({
     <div className="archive-pools mappool-browse">
       <nav
         ref={nav}
-        className="archive-pool-stages"
+        className={`archive-pool-stages ${stageCards.row}`}
         aria-label={tr("Mappool stages")}
+        data-filtered
       >
         {stages.map((s) => (
-          <Link
+          <ArchivePoolStage
             key={s.id}
+            name={s.name}
             href={s.href}
-            aria-current={s.id === pool.id ? "page" : undefined}
-          >
-            <span>{s.name}</span>
-            <span className="archive-pool-count">{s.count}</span>
-          </Link>
+            frame={stageFrames.get(s.id)}
+            current={s.id === pool.id}
+          />
         ))}
       </nav>
-      <div className="pool-summary">
-        <p className="muted small" role="status">
-          {tr("{shown} / {total} maps", {
-            shown: maps.length,
-            total: pool.maps.length,
-          })}
-        </p>
-      </div>
       <div className="map-browse-toolbar">
         <div
           className="event-pills map-view-control"
@@ -520,7 +527,7 @@ export function ArchiveMappools({
                           })}
                           onClick={() => setSelected(m.slot)}
                         >
-                          {m.title ?? tr("Not recorded")}
+                          <ArchiveMapTitle title={m.title ?? tr("Not recorded")} />
                         </button>
                       </h3>
                       {m.artist && <p className="muted small">{m.artist}</p>}
@@ -529,19 +536,22 @@ export function ArchiveMappools({
                           {tr("Difficulty")}: {m.difficulty}
                         </p>
                       )}
-                      <p className="muted small">
-                        {tr("Mapper")}: {m.mapper ?? tr("Not recorded")}
-                        {m.beatmapId ? (
-                          <>
-                            {" "}
-                            · <span>#{m.beatmapId}</span>
-                          </>
-                        ) : (
-                          <> · {tr("Beatmap ID unresolved")}</>
-                        )}
-                      </p>
-                      <DifficultyStatus display={d} />
-                      {supplemented(m)}
+                      <div className="archive-map-credits">
+                        <p className="muted small">
+                          {tr("Mapper")}: {m.mapper ?? tr("Not recorded")}
+                          {m.beatmapId ? (
+                            <>
+                              {" "}
+                              · <span>#{m.beatmapId}</span>
+                            </>
+                          ) : (
+                            <> · {tr("Beatmap ID unresolved")}</>
+                          )}
+                          {" · "}
+                          <DifficultyStatus display={d} />
+                        </p>
+                        {supplemented(m, true)}
+                      </div>
                     </div>
                     {stats(m)}
                     <BeatmapActions

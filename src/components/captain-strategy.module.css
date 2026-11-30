@@ -310,11 +310,15 @@
   box-shadow: none;
   white-space: nowrap;
 }
-.board .mapTools button:hover,
+.board .mapTools button:enabled:hover,
 .board .mapTools button[aria-expanded="true"],
 .board .mapTools button[data-filled="true"] {
   color: var(--site-accent);
   background: var(--site-tint);
+  transform: none;
+}
+.board .mapTools button:disabled {
+  background: transparent;
   transform: none;
 }
 .mapTools button em {

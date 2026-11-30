@@ -125,6 +125,31 @@ const files = [
   ),
 ].sort();
 const rows = files.map((file) => {
+  if (
+    file.includes("/[edition]/team/strategy/") ||
+    file === "src/components/captain-strategy.tsx"
+  ) {
+    return {
+      file,
+      kind: file.endsWith("/route.ts")
+        ? "read-route"
+        : file.endsWith("/page.tsx")
+          ? "page"
+          : "client",
+      authority: "denied",
+      operations: [],
+      commands: "Direct browser session only",
+      metadata: "Private captain workspace",
+      services: ["src/lib/captain-strategy.ts"],
+      test: "integration/captain-strategy.test.ts + unit/captain-strategy-route.test.ts",
+      authorization:
+        "Current edition captain of a participating team; own team's plans for a published fixture and pool",
+      adapter: "Disabled in remote development",
+      media: "None",
+      requiredVerification:
+        "Opponent and edition isolation, publication checks, stale versions and idempotent saves",
+    };
+  }
   if (file === localRolePreviewPage) {
     return {
       file,
@@ -517,6 +542,7 @@ const pages = files
       p !== "src/app/streaming/page.tsx" &&
       !p.includes("/admin/backups/") &&
       !p.includes("/pickem/") &&
+      !p.includes("/[edition]/team/strategy/") &&
       p !== "src/app/tournaments/[edition]/chat/page.tsx" &&
       !p.includes("/schedule/requests/") &&
       !p.includes("/matches/schedule-requests/") &&

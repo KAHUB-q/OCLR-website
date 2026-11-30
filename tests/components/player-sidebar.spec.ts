@@ -56,6 +56,7 @@ test("player and captain navigation close the phone sidebar and Escape restores 
   for (const [name, suffix] of [
     ["Season timetable", "player/availability"],
     ["My team", "team"],
+    ["Ban/Pick workbench", "team/strategy"],
     ["Captain draft room", "draft/captain"],
     ["Practice sheet", "player/practice"],
   ]) {

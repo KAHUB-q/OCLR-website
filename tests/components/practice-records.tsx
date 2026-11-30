@@ -159,7 +159,7 @@ function Harness() {
         name="Synthetic Cup"
         liveDraft={false}
         playerWorkspace
-        captainWorkspace={{ scheduleRequests: true }}
+        captainWorkspace={{ directTools: true }}
       >
         <PageHeading
           eyebrow={tr("PLAYER WORKSPACE")}

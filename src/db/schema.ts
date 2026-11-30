@@ -2376,6 +2376,76 @@ export const playerSeasonAvailabilityIntervals = pgTable(
   ],
 );
 
+export const captainStrategyPlans = pgTable(
+  "captain_strategy_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    editionSlug: text("edition_slug").notNull(),
+    teamId: uuid("team_id").notNull(),
+    fixtureId: uuid("fixture_id").notNull(),
+    opponentId: uuid("opponent_id").notNull(),
+    poolId: uuid("pool_id").notNull(),
+    notes: text("notes").notNull(),
+    version: integer("version").notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "captain_plan_team_fk",
+      columns: [t.teamId, t.editionSlug],
+      foreignColumns: [teams.id, teams.editionSlug],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "captain_plan_opponent_fk",
+      columns: [t.opponentId, t.editionSlug],
+      foreignColumns: [teams.id, teams.editionSlug],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "captain_plan_fixture_fk",
+      columns: [t.fixtureId, t.editionSlug],
+      foreignColumns: [fixtures.id, fixtures.editionSlug],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "captain_plan_pool_fk",
+      columns: [t.poolId, t.editionSlug],
+      foreignColumns: [mappools.id, mappools.editionSlug],
+    }).onDelete("cascade"),
+    unique("captain_plan_team_fixture_opponent_pool").on(
+      t.teamId,
+      t.fixtureId,
+      t.opponentId,
+      t.poolId,
+    ),
+    check(
+      "captain_plan_valid",
+      sql`${t.teamId} <> ${t.opponentId} AND ${t.version} > 0 AND length(${t.notes}) <= 2000`,
+    ),
+  ],
+);
+
+export const captainStrategyMaps = pgTable(
+  "captain_strategy_maps",
+  {
+    planId: uuid("plan_id")
+      .notNull()
+      .references(() => captainStrategyPlans.id, { onDelete: "cascade" }),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => mappoolEntries.id, { onDelete: "cascade" }),
+    beatmapId: bigint("beatmap_id", { mode: "number" }).notNull(),
+    category: mappoolCategory("category").notNull(),
+    action: text("action").$type<"ban" | "pick" | "neutral">().notNull(),
+    note: text("note").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.planId, t.entryId] }),
+    check(
+      "captain_map_action_valid",
+      sql`${t.action} IN ('ban', 'pick', 'neutral')`,
+    ),
+    check("captain_map_note_bounded", sql`length(${t.note}) <= 500`),
+  ],
+);
+
 export const playerWorkspaceEvents = pgTable(
   "player_workspace_events",
   {
@@ -2384,7 +2454,9 @@ export const playerWorkspaceEvents = pgTable(
       .notNull()
       .references(() => editionState.slug),
     actorId: bigint("actor_id", { mode: "number" }).notNull(),
-    resource: text("resource").$type<"practice" | "availability">().notNull(),
+    resource: text("resource")
+      .$type<"practice" | "availability" | "captain_strategy">()
+      .notNull(),
     entityId: text("entity_id").notNull(),
     requestKey: uuid("request_key").notNull(),
     payloadHash: text("payload_hash").notNull(),
@@ -2404,7 +2476,7 @@ export const playerWorkspaceEvents = pgTable(
     ),
     check(
       "player_workspace_resource_valid",
-      sql`${t.resource} IN ('practice','availability')`,
+      sql`${t.resource} IN ('practice','availability','captain_strategy')`,
     ),
   ],
 );

@@ -43,6 +43,10 @@ describe("public edition navigation", () => {
     ).toBeNull();
   });
   it("keeps private tool destinations separate with segment boundaries", () => {
+    expect(captainWorkspaceSection(`${base}/team/strategy`, base)).toBe(
+      "team/strategy",
+    );
+    expect(isPublicPage(`${base}/team/strategy`)).toBe(false);
     expect(captainWorkspaceSection(`${base}/team`, base)).toBe("team");
     expect(captainWorkspaceSection(`${base}/draft/captain`, base)).toBe(
       "draft/captain",

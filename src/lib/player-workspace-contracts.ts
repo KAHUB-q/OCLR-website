@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { captainStrategyCommandSchema } from "./captain-strategy-model";
 import {
   fmPracticeMods,
   practiceCommandSchema,
@@ -47,6 +48,25 @@ export const practiceWrite = {
     404: "The workspace, published mappool entry, or record is unavailable.",
   },
   consumers: ["src/components/player-practice.tsx"],
+} as const satisfies WriteApiOperation;
+
+export const captainStrategyWrite = {
+  ...transport,
+  id: "saveCaptainStrategy",
+  path: "/api/tournaments/{edition}/team/strategy",
+  maxBodyBytes: 1024 * 1024,
+  request: captainStrategyCommandSchema,
+  summary: "Save the captain's private Ban/Pick plan for one fixture and pool",
+  description:
+    "Requires a direct browser session and the participating team's current captain in a published edition. Each map must belong to the selected published pool. Supply the observed opponent, pool version and plan version (0 for a new plan). Submit the complete notes and map choices. Repeat the same request key and payload to confirm an uncertain save.",
+  errors: {
+    ...errors,
+    400: "Invalid strategy input or duplicate map entry.",
+    404: "The edition, fixture, opponent, or published pool is unavailable.",
+    413: "The request is too large.",
+    415: "A JSON request is required.",
+  },
+  consumers: ["src/components/captain-strategy.tsx"],
 } as const satisfies WriteApiOperation;
 
 export const practiceImportWrite = {
@@ -102,7 +122,10 @@ export const availabilityWrite = {
 export type WorkspaceWriteReceipt = z.infer<typeof workspaceWriteReceipt>;
 
 export type WorkspaceWriteInput<
-  Operation extends typeof practiceWrite | typeof availabilityWrite,
+  Operation extends
+    | typeof practiceWrite
+    | typeof availabilityWrite
+    | typeof captainStrategyWrite,
 > = WithoutRequestKey<z.input<Operation["request"]>>;
 
 type WithoutRequestKey<Input> = Input extends { requestKey: string }

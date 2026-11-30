@@ -2,6 +2,7 @@ import { EmptyState, PageHeading } from "@/components/ui";
 import { OwnTeam } from "@/components/own-team";
 import { getAppTranslations } from "@/i18n/server";
 import { currentUser } from "@/lib/auth/user";
+import { remoteMode } from "@/lib/data-source";
 import { remotePage } from "@/lib/remote-page";
 import { ownTeam } from "@/lib/team-reads";
 import { redirect } from "next/navigation";
@@ -32,7 +33,7 @@ async function Issue271Page({
         )}
       </PageHeading>
       {team ? (
-        <OwnTeam team={team} edition={edition} />
+        <OwnTeam team={team} edition={edition} showStrategy={!remoteMode()} />
       ) : (
         <EmptyState title={tr("No captain team assigned")}>
           {tr(

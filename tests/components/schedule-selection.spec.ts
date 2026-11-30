@@ -102,6 +102,27 @@ test("the collapsed calendar can set a proposal without changing timetable entri
   await expect(page.locator(".schedule-calendar-root")).toHaveCount(0);
   await expect(date).toHaveValue("2026-11-01");
   await expect(time).toHaveValue(chosenTime);
+  await page.getByRole("button", { name: "Add proposed time" }).click();
+  await page
+    .getByLabel("Proposed time 2: date", { exact: true })
+    .fill("2026-11-01");
+  const alternative = page.getByLabel("Proposed time 2: time (HH:mm)", {
+    exact: true,
+  });
+  await alternative.fill(chosenTime);
+  await expect(page.getByRole("alert")).toContainText(
+    "Choose distinct proposed times.",
+  );
+  await expect(
+    page.getByRole("button", { name: "Send time proposal" }),
+  ).toBeDisabled();
+  await alternative.fill("21:30");
+  await expect(
+    page.getByRole("button", { name: "Send time proposal" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Remove proposed time 2" }).click();
+  await expect(alternative).toHaveCount(0);
+  await expect(time).toHaveValue(chosenTime);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

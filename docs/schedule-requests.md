@@ -14,10 +14,12 @@ review does not grant timetable access.
 Older clients can still save and read their per-fixture intervals through the
 existing authenticated schedule request endpoint.
 
-Current captains propose one new start time per active request. Proposing means
-the author agrees; only the opposing captain can confirm it. A counterproposal
-creates another version and requires the other captain's fresh agreement.
-Both agreements submit the request to staff. Either captain can withdraw their
+Current captains can propose up to five distinct future start times per active
+request. The author agrees to any of the listed times. The opposing captain
+selects one, and staff review that selected time. A counterproposal replaces
+the list, creates another version and requires fresh agreement. The request
+stays open while the fixture remains eligible and at least one offered time
+is in the future. Either captain can withdraw their
 agreement before approval; an unanswered proposal can only be withdrawn by its
 author. Staff cannot alter the proposed time while approving it.
 
@@ -71,10 +73,12 @@ tool, with MainSheet variables applied to the Classic theme.
 
 Open **Schedule calendar** to compare team members' available slots. Phones
 default to a day view. Captains can select a time to prefill a proposal, or
-enter a date and time directly. The official start and the proposed start are
+enter a date and time directly. The official start and candidate times are
 shown as separate markers. Staff approval remains a separate confirmation.
 
-Apply the additive migration before running this release. Application rollback
+Apply the additive migration `0133_schedule_proposed_times` before running this
+release. Existing requests with a single proposed time remain readable.
+Application rollback
 must retain these tables, events and invalidation triggers; do not remove saved
 requests or rewrite history. This document does not authorize a production
 migration, role grant or deployment. The organizer approved the new Chinese interface wording on 2026-10-31 during

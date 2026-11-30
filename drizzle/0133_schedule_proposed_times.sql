@@ -1,0 +1,2 @@
+ALTER TABLE "schedule_requests" ADD COLUMN "proposed_times" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "schedule_requests" ADD CONSTRAINT "schedule_request_proposed_times" CHECK (jsonb_typeof("schedule_requests"."proposed_times") = 'array' AND jsonb_array_length("schedule_requests"."proposed_times") <= 5);

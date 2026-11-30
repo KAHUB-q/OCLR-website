@@ -17,7 +17,7 @@ import {
 export default function ScheduleCalendar({
   timeZone,
   official,
-  proposed,
+  proposed = [],
   intervals,
   summary,
   editable,
@@ -30,7 +30,7 @@ export default function ScheduleCalendar({
 }: {
   timeZone: string;
   official: string | null;
-  proposed?: string;
+  proposed?: readonly string[];
   intervals: AvailabilityInterval[];
   summary: { start: string; end: string; count: number }[];
   editable: boolean;
@@ -100,7 +100,7 @@ export default function ScheduleCalendar({
         ref={calendar}
         plugins={[classic, timeGrid, interaction]}
         initialView="timeGridWeek"
-        initialDate={proposed ?? official ?? initialDate ?? undefined}
+        initialDate={proposed[0] ?? official ?? initialDate ?? undefined}
         timeZone={timeZone}
         slotEventOverlap={teammates.length ? false : undefined}
         eventContent={
@@ -130,7 +130,7 @@ export default function ScheduleCalendar({
         toolbarTitleClass="schedule-calendar-title"
         toolbarClass="schedule-calendar-toolbar"
         height={560}
-        scrollTime={`${String(Math.max(0, Number(localDateTime(proposed ?? official ?? initialDate ?? new Date().toISOString(), timeZone).slice(11, 13)) - 2)).padStart(2, "0")}:00:00`}
+        scrollTime={`${String(Math.max(0, Number(localDateTime(proposed[0] ?? official ?? initialDate ?? new Date().toISOString(), timeZone).slice(11, 13)) - 2)).padStart(2, "0")}:00:00`}
         allDaySlot={false}
         editable={false}
         selectable={editable}
@@ -193,17 +193,13 @@ export default function ScheduleCalendar({
                 },
               ]
             : []),
-          ...(proposed
-            ? [
-                {
-                  id: "proposal",
-                  start: proposed,
-                  title: tr("Proposed start"),
-                  contrastColor: "var(--site-foreground)",
-                  class: "schedule-point schedule-proposal",
-                },
-              ]
-            : []),
+          ...proposed.map((start) => ({
+            id: `proposal-${start}`,
+            start,
+            title: tr("Proposed start"),
+            contrastColor: "var(--site-foreground)",
+            class: "schedule-point schedule-proposal",
+          })),
         ]}
       />
     </div>

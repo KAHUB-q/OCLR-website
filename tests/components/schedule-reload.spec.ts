@@ -55,6 +55,8 @@ test("filters deleted fixture history and shows an empty state only when nothing
         awayCaptainId: 2,
       },
       proposedAt: "2090-01-02T08:00:00.000Z",
+      proposedTimes: ["2090-01-02T08:00:00.000Z"],
+      availableProposedTimes: [],
       proposerId: 1,
       proposerName: "Synthetic captain",
       status: "expired",

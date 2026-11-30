@@ -1307,6 +1307,7 @@
         "actions": [
           "availability",
           "propose",
+          "propose",
           "accept",
           "withdraw",
           "reject",

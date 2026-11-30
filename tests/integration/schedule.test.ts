@@ -541,6 +541,74 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       version: 3,
     });
   });
+  it("keeps distinct candidate times and approves only the opposing captain's selection", async () => {
+    const earlier = "2089-12-31T12:00:00.000Z";
+    const offer = (proposedTimes: string[]) =>
+      command("propose", {
+        requestId: null,
+        expectedVersion: 0,
+        proposedTimes,
+      });
+    await expect(
+      scheduleCommand(a, slug, offer([proposed, "2090-01-02T20:00:00+08:00"])),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      scheduleCommand(a, slug, offer([earlier, official])),
+    ).rejects.toMatchObject({ status: 400 });
+    await scheduleCommand(a, slug, offer([earlier, proposed]));
+    const [request] = (await scheduleWorkspace(b, slug)).requests;
+    expect(request.proposedTimes).toEqual([earlier, proposed]);
+
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.parse("2089-12-31T18:00:00Z"));
+    try {
+      const [waiting] = (await scheduleWorkspace(b, slug)).requests;
+      expect(waiting.status).toBe("waiting");
+      expect(waiting.availableProposedTimes).toEqual([proposed]);
+      const accept = (proposedAt?: string) =>
+        command("accept", {
+          requestId: request.id,
+          expectedVersion: 1,
+          proposedAt,
+        });
+      await expect(scheduleCommand(b, slug, accept())).rejects.toMatchObject({
+        status: 400,
+      });
+      await expect(
+        scheduleCommand(b, slug, accept(earlier)),
+      ).rejects.toMatchObject({ status: 400 });
+      await expect(
+        scheduleCommand(b, slug, accept("2090-01-03T12:00:00Z")),
+      ).rejects.toMatchObject({ status: 400 });
+      await expect(
+        scheduleCommand(a, slug, accept(proposed)),
+      ).rejects.toMatchObject({ status: 403 });
+      await scheduleCommand(b, slug, accept(proposed));
+      expect(
+        (await scheduleWorkspace(admin, slug)).fixtures[0].scheduledAt,
+      ).toBe(official);
+      await scheduleCommand(
+        admin,
+        slug,
+        command("approve", { requestId: request.id, expectedVersion: 2 }),
+      );
+      const workspace = await scheduleWorkspace(admin, slug);
+      expect(workspace.fixtures[0].scheduledAt).toBe(proposed);
+      expect(workspace.requests[0]).toMatchObject({
+        status: "approved",
+        proposedAt: proposed,
+        proposedTimes: [earlier, proposed],
+        history: [
+          { action: "propose", proposedTimes: [earlier, proposed] },
+          { action: "accept", proposedAt: proposed },
+          { action: "approve", proposedAt: proposed },
+        ],
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
   it("serializes competing first proposals", async () => {
     const results = await Promise.allSettled(
       [a, b].map((u) =>

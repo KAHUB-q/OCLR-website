@@ -17,7 +17,11 @@ import {
   assertScheduleBrowserChannel,
   readScheduleContext,
 } from "./schedule-data";
-import { activeSchedule, scheduleStatus } from "./schedule-model";
+import {
+  activeSchedule,
+  scheduleProposalTimes,
+  scheduleStatus,
+} from "./schedule-model";
 import {
   scheduleRequestWrite,
   type ScheduleRequestReceipt,
@@ -160,6 +164,7 @@ export async function scheduleCommand(
             live.basis,
             row.proposedAt.toISOString(),
             c.now,
+            row.proposedTimes,
           ) === "expired"
         )
           await tx
@@ -184,6 +189,7 @@ export async function scheduleCommand(
             live.basis,
             before.proposedAt.toISOString(),
             c.now,
+            before.proposedTimes,
           ) === "expired")
       )
         throw new HttpError(
@@ -196,14 +202,21 @@ export async function scheduleCommand(
             403,
             "Only the participating captains can negotiate this request.",
           );
+        const times = (
+          "proposedTimes" in cmd ? cmd.proposedTimes : [cmd.proposedAt]
+        ).map((value) => new Date(value).toISOString());
         if (
-          Date.parse(cmd.proposedAt) <= c.now ||
-          Date.parse(cmd.proposedAt) === f.scheduledAt!.getTime()
+          times.some((value) => {
+            const instant = Date.parse(value);
+            return instant <= c.now || instant === f.scheduledAt!.getTime();
+          })
         )
           throw new HttpError(
             400,
             "Choose a future time different from the official time.",
           );
+        if (new Set(times).size !== times.length)
+          throw new HttpError(400, "Choose distinct proposed times.");
         if (before && before.status !== "waiting")
           throw new HttpError(
             409,
@@ -222,6 +235,7 @@ export async function scheduleCommand(
                   live.basis,
                   r.proposedAt.toISOString(),
                   c.now,
+                  r.proposedTimes,
                 ) !== "expired",
             ))
         )
@@ -231,7 +245,8 @@ export async function scheduleCommand(
           );
         const values = {
           basis: live.basis,
-          proposedAt: new Date(cmd.proposedAt),
+          proposedAt: new Date(times[0]),
+          proposedTimes: times,
           proposerId: actor.osuId,
           status: "waiting" as const,
           version: (before?.version ?? 0) + 1,
@@ -303,6 +318,24 @@ export async function scheduleCommand(
             400,
             "Explain the rejected schedule request to both captains.",
           );
+        let proposedAt = before.proposedAt;
+        if (cmd.action === "accept") {
+          const times = scheduleProposalTimes(
+            before.proposedAt.toISOString(),
+            before.proposedTimes,
+          );
+          const chosen = cmd.proposedAt
+            ? new Date(cmd.proposedAt).toISOString()
+            : times.length === 1
+              ? times[0]
+              : null;
+          if (!chosen || !times.includes(chosen) || Date.parse(chosen) <= c.now)
+            throw new HttpError(
+              400,
+              "Choose one of the future proposed times.",
+            );
+          proposedAt = new Date(chosen);
+        }
         const status =
           cmd.action === "accept"
             ? "pending"
@@ -315,6 +348,7 @@ export async function scheduleCommand(
           .update(scheduleRequests)
           .set({
             status,
+            proposedAt,
             version: before.version + 1,
             decisionNote: cmd.decisionNote ?? null,
             updatedAt: new Date(),

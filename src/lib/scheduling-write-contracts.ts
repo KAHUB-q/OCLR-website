@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defaultJsonBodyLimit } from "./request-body-limits";
 import { matchVodUrl } from "./match-vod";
-import { availabilitySchema } from "./schedule-model";
+import { availabilitySchema, maxScheduleProposalTimes } from "./schedule-model";
 import type { WriteApiOperation } from "./write-api-contract";
 
 const browserPost = {
@@ -20,12 +20,24 @@ const fixtureRevision = {
   expectedFixtureVersion: z.number().int().nonnegative(),
   requestKey: z.uuid(),
 };
+const proposal = {
+  ...fixtureRevision,
+  action: z.literal("propose"),
+  requestId: z.uuid().nullable(),
+  expectedVersion: z.number().int().nonnegative(),
+};
+const decision = {
+  ...fixtureRevision,
+  requestId: z.uuid(),
+  expectedVersion: z.number().int().positive(),
+};
+const scheduleTime = z.iso.datetime({ offset: true });
 
 export const scheduleRequestWrite = {
   ...browserPost,
   id: "changeScheduleRequest",
   path: "/api/tournaments/{edition}/schedule/requests",
-  request: z.discriminatedUnion("action", [
+  request: z.union([
     z.strictObject({
       ...fixtureRevision,
       action: z.literal("availability"),
@@ -33,25 +45,32 @@ export const scheduleRequestWrite = {
       intervals: availabilitySchema,
     }),
     z.strictObject({
-      ...fixtureRevision,
-      action: z.literal("propose"),
-      requestId: z.uuid().nullable(),
-      expectedVersion: z.number().int().nonnegative(),
-      proposedAt: z.iso.datetime({ offset: true }),
+      ...proposal,
+      proposedAt: scheduleTime,
       confirmed: z.literal(true),
     }),
     z.strictObject({
-      ...fixtureRevision,
-      requestId: z.uuid(),
-      expectedVersion: z.number().int().positive(),
-      action: z.enum(["accept", "withdraw", "reject", "approve"]),
+      ...proposal,
+      proposedTimes: z.array(scheduleTime).min(1).max(maxScheduleProposalTimes),
+      confirmed: z.literal(true),
+    }),
+    z.strictObject({
+      ...decision,
+      action: z.literal("accept"),
+      confirmed: z.literal(true),
+      decisionNote: z.string().trim().max(1000).optional(),
+      proposedAt: scheduleTime.optional(),
+    }),
+    z.strictObject({
+      ...decision,
+      action: z.enum(["withdraw", "reject", "approve"]),
       confirmed: z.literal(true),
       decisionNote: z.string().trim().max(1000).optional(),
     }),
   ]),
   summary: "Save availability or negotiate a fixture schedule request",
   description:
-    "Current players can replace their own availability with up to 40 intervals whose end follows their start. Participating captains can negotiate a new time. Only independent staff with manage_fixtures can approve and update the official time. Fixture and request or availability versions are checked. Repeating the same request key and payload for the same edition and actor returns the original success shape without a second write.",
+    "Current players can replace their own availability with up to 40 intervals whose end follows their start. Captains can propose up to five distinct future times. The opposing captain selects one of the proposed times before staff review. Single-time proposals and acceptances remain supported. Only independent staff with manage_fixtures can approve the agreed time. Fixture and request or availability versions are checked. Repeating the same request key and payload for the same edition and actor returns the original success shape without a second write.",
   successStatus: 200,
   successDescription: "The command was saved or replayed.",
   response: z.object({ saved: z.literal(true) }),

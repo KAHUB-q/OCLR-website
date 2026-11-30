@@ -57,7 +57,7 @@ export function CaptainStrategy({
   );
   const actionLabels = {
     neutral: tr("Unmarked"),
-    pick: tr("Pick"),
+    pick: tr("referee_neutral_pick"),
     ban: tr("Ban"),
   };
 
@@ -216,14 +216,14 @@ export function CaptainStrategy({
             <div className={styles.counts}>
               <span data-action="pick">
                 <SheetIcon kind="check" />
-                {tr("Pick")}{" "}
+                {actionLabels.pick}{" "}
                 <b>
                   {rows.filter(({ plan }) => plan.action === "pick").length}
                 </b>
               </span>
               <span data-action="ban">
                 <SheetIcon kind="ban" />
-                {tr("Ban")}{" "}
+                {actionLabels.ban}{" "}
                 <b>{rows.filter(({ plan }) => plan.action === "ban").length}</b>
               </span>
             </div>

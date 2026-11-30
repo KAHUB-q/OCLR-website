@@ -185,6 +185,7 @@ export function CaptainStrategy({
           type="button"
           className="button secondary"
           disabled={busy}
+          aria-busy={loading}
           title={tr("Reload")}
           aria-label={tr("Reload")}
           onClick={() => void load(data.fixtureId, data.poolId)}
@@ -195,11 +196,6 @@ export function CaptainStrategy({
       {loadError && (
         <p className="notice" role="alert">
           {loadError}
-        </p>
-      )}
-      {loading && (
-        <p role="status" className="muted small">
-          {tr("Loading…")}
         </p>
       )}
       {!fixture ? (

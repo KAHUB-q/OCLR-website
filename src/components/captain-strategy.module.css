@@ -268,7 +268,7 @@
   opacity: 0;
 }
 .actions span,
-.mapTools button {
+.board .mapTools button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -303,18 +303,19 @@
   justify-content: flex-end;
   gap: 0.25rem;
 }
-.mapTools button {
+.board .mapTools button {
   gap: 0.35rem;
   padding: 0.2rem 0.45rem;
   background: transparent;
   box-shadow: none;
   white-space: nowrap;
 }
-.mapTools button:hover,
-.mapTools button[aria-expanded="true"],
-.mapTools button[data-filled="true"] {
+.board .mapTools button:hover,
+.board .mapTools button[aria-expanded="true"],
+.board .mapTools button[data-filled="true"] {
   color: var(--site-accent);
   background: var(--site-tint);
+  transform: none;
 }
 .mapTools button em {
   border-radius: 0.25rem;
@@ -440,7 +441,7 @@
 }
 @media (pointer: coarse) {
   .actions span,
-  .mapTools button,
+  .board .mapTools button,
   .players label,
   .exToggle,
   .matchNotes summary,

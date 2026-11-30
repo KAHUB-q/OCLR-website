@@ -779,11 +779,11 @@ export function SignedMessageBoard({
               ),
             );
           })
-        ) : (
-          <p>
-            {loaded ? (showAll ? tr("No comments yet.") : "—") : tr("Loading…")}
-          </p>
-        )}
+        ) : loaded ? (
+          <p>{showAll ? tr("No comments yet.") : "—"}</p>
+        ) : !review ? (
+          <p>{tr("Loading…")}</p>
+        ) : null}
       </div>
       {review &&
         (compose ||

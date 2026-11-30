@@ -96,6 +96,7 @@ test("the map review dialog submits a star rating and signed text", async ({
   if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
   const endpoint = "**/entries/entry-0-0/beatmaps/880000/reviews";
   let reads = 0;
+  const initialReviews = Promise.withResolvers<void>();
   const saved = {
     id: "28c51437-0e02-403f-9f34-5812bd29e664",
     authorId: 900001,
@@ -105,9 +106,10 @@ test("the map review dialog submits a star rating and signed text", async ({
     rating: 4,
     text: "A fun map for the pool",
   };
-  await page.route(endpoint, (route) => {
+  await page.route(endpoint, async (route) => {
     if (route.request().method() === "GET") {
       reads++;
+      await initialReviews.promise;
       return route.fulfill({ json: [] });
     }
     expect(route.request().postDataJSON()).toMatchObject({
@@ -142,6 +144,14 @@ test("the map review dialog submits a star rating and signed text", async ({
     .and(page.getByRole("dialog", { name: /^Synthetic 1:/ }));
   await expect(dialog.getByText("Average rating: 3.5 out of 5")).toBeVisible();
   await expect(dialog.getByText("2 ratings")).toBeVisible();
+  try {
+    await expect.poll(() => reads).toBe(1);
+    await expect(dialog.getByText("Loading…", { exact: true })).toHaveCount(0);
+    await expect(dialog.getByText("No comments yet.")).toHaveCount(0);
+  } finally {
+    initialReviews.resolve();
+  }
+  await expect(dialog.getByText("No comments yet.")).toBeVisible();
   const choose = (value: number) =>
     dialog
       .locator("label")

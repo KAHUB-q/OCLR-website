@@ -64,13 +64,17 @@ test("replaces an incompatible score when changing the selected winner", async (
   });
   const home = score.getByLabel("Aurora Rookies");
   const away = score.getByLabel("Night Train");
-  await home.selectOption("5");
+  await expect(home).toHaveValue("5");
+  await expect(home).toBeDisabled();
+  await expect(away).toBeEnabled();
   await away.selectOption("3");
   await page.getByRole("button", { name: "Save prediction" }).click();
   await expect(page.getByRole("status")).toContainText("5 : 3");
   await page.getByRole("radio", { name: "Night Train" }).check();
+  await expect(away).toHaveValue("5");
   await expect(away).toBeDisabled();
   await expect(home).toHaveValue("");
+  await expect(home).toBeEnabled();
   await page.getByRole("button", { name: "Save prediction" }).click();
   await expect(page.getByRole("status")).toContainText("Night Train");
   expect(saves).toMatchObject([
@@ -136,7 +140,7 @@ for (const strict of [false, true]) {
   });
 }
 
-test("clearing the away score keeps the home field and saves only the winner", async ({
+test("clearing the losing score keeps the winning score and saves only the winner", async ({
   page,
 }) => {
   await page.route("**/fixtures/fixture/pick", (route) =>
@@ -155,8 +159,8 @@ test("clearing the away score keeps the home field and saves only the winner", a
   const fields = page.getByRole("group", {
     name: "Predict the score (optional)",
   });
-  await fields.getByLabel("Night Train").selectOption("");
-  await expect(fields.getByLabel("Aurora Rookies")).toHaveValue("2");
+  await fields.getByLabel("Aurora Rookies").selectOption("");
+  await expect(fields.getByLabel("Night Train")).toHaveValue("5");
   const request = page.waitForRequest("**/fixtures/fixture/pick");
   await page.getByRole("button", { name: "Save prediction" }).click();
   expect((await request).postDataJSON()).toMatchObject({

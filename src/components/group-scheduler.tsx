@@ -1,5 +1,6 @@
 "use client";
 
+import { displayTimeZone } from "@/lib/edition-time";
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAppTranslations } from "@/i18n/shared";
@@ -110,7 +111,7 @@ export function GroupScheduler({
         <p className="small muted">
           {tr(
             "Matches use Saturday and Sunday slots within these dates. Each team can play at most once per day. Times use {timeZone}.",
-            { timeZone },
+            { timeZone: displayTimeZone(timeZone) },
           )}
         </p>
         <form

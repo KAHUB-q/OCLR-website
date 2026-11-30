@@ -1,3 +1,4 @@
+import { displayTimeZone } from "@/lib/edition-time";
 import { competitionStageLabel } from "@/lib/competition-stage";
 import Link from "next/link";
 import { MatchReviewPanel } from "@/components/match-review";
@@ -123,7 +124,9 @@ async function Issue271Page({
           title={data.fixture.label}
         >
           {data.teams.map((t) => t.name).join(" vs ")} ·{" "}
-          {data.fixture.status === "ended" ? tr("Ended") : tr(data.fixture.status)}
+          {data.fixture.status === "ended"
+            ? tr("Ended")
+            : tr(data.fixture.status)}
         </PageHeading>
         <div className={`panel ${styles.overview}`}>
           <div className={styles.layout}>
@@ -145,7 +148,7 @@ async function Issue271Page({
                     </time>
                   ) : (
                     <>
-                      {tr("TBA")} · {data.fixture.timeZone}
+                      {tr("TBA")} · {displayTimeZone(data.fixture.timeZone)}
                     </>
                   )}
                 </dd>

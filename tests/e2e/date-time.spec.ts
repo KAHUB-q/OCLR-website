@@ -389,7 +389,7 @@ test.describe("compact zoned date and 24-hour time editing", () => {
     await expect(suffix()).toHaveText("UTC");
     await expect(time()).toHaveValue("15:10");
     await saveZone("Asia/Hong_Kong");
-    await expect(suffix()).toHaveText("Asia/Hong_Kong (GMT+08:00)");
+    await expect(suffix()).toHaveText("Asia/Hong_Kong (UTC+8)");
     await expect(time()).toHaveValue("23:10");
     expect(
       (await (await context.request.get(endpoint)).json()).edition.registration
@@ -406,14 +406,14 @@ test.describe("compact zoned date and 24-hour time editing", () => {
           exact: true,
         })
         .locator(".zoned-date-zone"),
-    ).toHaveText("Asia/Hong_Kong (GMT+08:00)");
+    ).toHaveText("Asia/Hong_Kong (UTC+8)");
     await saveZone("America/New_York");
     await expect(time()).toHaveValue("11:10");
-    await expect(suffix()).toHaveText("America/New_York (GMT-04:00)");
+    await expect(suffix()).toHaveText("America/New_York (UTC-4)");
     await page
       .getByLabel("Registration opens: date", { exact: true })
       .fill("2026-11-10");
-    await expect(suffix()).toHaveText("America/New_York (GMT-05:00)");
+    await expect(suffix()).toHaveText("America/New_York (UTC-5)");
     expect(
       (await (await context.request.get(endpoint)).json()).edition.registration
         .opensAt,

@@ -16,7 +16,11 @@ import {
   seasonIntervalLimit,
   type SeasonAvailabilityInterval,
 } from "@/lib/player-workspace-model";
-import { localDateTime, zonedInstants } from "@/lib/edition-time";
+import {
+  displayTimeZone,
+  localDateTime,
+  zonedInstants,
+} from "@/lib/edition-time";
 import {
   cellState,
   daySlots,
@@ -297,7 +301,7 @@ export function PlayerTimetable({
                 checked={utc}
                 onChange={() => setUtc(true)}
               />
-              {tr("UTC+0")}
+              UTC
             </label>
           </fieldset>
           <button
@@ -346,7 +350,7 @@ export function PlayerTimetable({
         <span>
           {startDate} — {shiftDate(startDate, 3)}
         </span>
-        <span>{timeZone}</span>
+        <span>{displayTimeZone(timeZone)}</span>
       </div>
       {!data.canEdit && (
         <p className="notice">
@@ -564,7 +568,7 @@ export function PlayerTimetable({
               }}
             >
               <caption className="sr-only">
-                {dateLabel(date)} · {timeZone}
+                {dateLabel(date)} · {displayTimeZone(timeZone)}
               </caption>
               <colgroup>
                 <col style={{ width: "var(--timetable-name-width)" }} />

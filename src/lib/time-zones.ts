@@ -1,5 +1,6 @@
 import fallbackZones from "@/content/time-zones.json" with { type: "json" };
 import { editionSchema } from "./editions";
+import { displayTimeZone } from "./edition-time";
 export const commonTimeZones = [
   "UTC",
   "Asia/Hong_Kong",
@@ -26,16 +27,19 @@ export function availableTimeZones(current: string) {
   ];
 }
 export function timeZoneLabel(zone: string) {
-  return zone === "UTC"
-    ? "UTC"
+  const label = displayTimeZone(zone);
+  return label !== zone || zone === "UTC"
+    ? label
     : `${zone.split("/").at(-1)!.replaceAll("_", " ")} — ${zone}`;
 }
 export function searchTimeZones(zones: string[], query: string) {
   const normalize = (text: string) =>
     text.toLowerCase().replace(/[\s_/-]+/g, "");
   const term = normalize(query);
-  const matches = zones.filter((zone) =>
-    normalize(timeZoneLabel(zone)).includes(term),
+  const matches = zones.filter(
+    (zone) =>
+      normalize(zone).includes(term) ||
+      normalize(timeZoneLabel(zone)).includes(term),
   );
   const identifier = query.trim();
   if (

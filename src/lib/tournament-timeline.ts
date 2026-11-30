@@ -4,7 +4,8 @@ import {
   isSingleTimeMilestone,
 } from "./milestone-names";
 import type { Edition } from "./editions";
-import { createUtcOffsetFormatter, formatDate } from "./editions";
+import { formatDate } from "./editions";
+import { createUtcOffsetFormatter, displayTimeZone } from "./edition-time";
 import type { PlannedStage } from "./tournament-stages";
 
 const phaseOrder = { draft: 2, group: 3, knockout: 4, exhibition: 5 };
@@ -159,7 +160,7 @@ export function tournamentTimeline(
       ? value.slice(0, -suffix.length)
       : value;
   return {
-    timeZoneLabel: sharedOffset ?? edition.timeZone,
+    timeZoneLabel: sharedOffset ?? displayTimeZone(edition.timeZone),
     schedule: rows.map(({ event, date, dateLines }) => {
       if (!dateLines) return { event, date: tableDate(date) };
       const lines = [tableDate(dateLines[0]), tableDate(dateLines[1])] as const;

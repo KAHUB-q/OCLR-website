@@ -173,8 +173,8 @@ for (const theme of ["light", "dark"]) {
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(cell).toHaveAccessibleName(/Available$/);
     await cell.click();
-    await page.getByRole("radio", { name: "UTC+0", exact: true }).check();
-    await expect(cell).toHaveAccessibleName(/10:00 UTC\+0 · Unsure$/);
+    await page.getByRole("radio", { name: "UTC", exact: true }).check();
+    await expect(cell).toHaveAccessibleName(/10:00 UTC · Unsure$/);
     await page.getByRole("radio", { name: "Local time", exact: true }).check();
     await page
       .getByRole("button", { name: "Save season timetable", exact: true })
@@ -298,11 +298,11 @@ test("local/UTC midnight conversion retains draft instants", async ({
   await expect(monday).toHaveAccessibleName(
     /2026-11-02 · 00:00 UTC\+8 · Available$/,
   );
-  await page.getByRole("radio", { name: "UTC+0", exact: true }).check();
+  await page.getByRole("radio", { name: "UTC", exact: true }).check();
   await page.getByLabel("Week containing", { exact: true }).fill("2026-11-01");
   const sunday = page.locator('button[data-start="2026-11-01T16:00:00.000Z"]');
   await expect(sunday).toHaveAccessibleName(
-    /2026-11-01 · 16:00 UTC\+0 · Available$/,
+    /2026-11-01 · 16:00 UTC · Available$/,
   );
 });
 

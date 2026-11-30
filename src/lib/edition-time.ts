@@ -1,3 +1,37 @@
+export function normalizeUtcOffset(offset: string) {
+  return offset.replace(/^GMT/, "UTC").replace(/^UTC[+-]0(?::00)?$/, "UTC");
+}
+
+export function createUtcOffsetFormatter(timeZone: string) {
+  const formatter = new Intl.DateTimeFormat("en", {
+    timeZone,
+    timeZoneName: "shortOffset",
+  });
+  return (value: string | Date) =>
+    normalizeUtcOffset(
+      formatter
+        .formatToParts(new Date(value))
+        .find((part) => part.type === "timeZoneName")!.value,
+    );
+}
+
+export function displayTimeZone(timeZone: string) {
+  if (!/^(?:Etc\/)?(?:GMT(?:[+-]\d{1,2}|0)?|Greenwich)$/i.test(timeZone))
+    return timeZone;
+  try {
+    // IANA Etc/GMT offsets use the opposite sign to the displayed UTC offset.
+    return createUtcOffsetFormatter(timeZone)(new Date(0));
+  } catch {
+    return timeZone;
+  }
+}
+
+export function formatTimeZoneLabel(timeZone: string, instant?: string | null) {
+  const name = displayTimeZone(timeZone);
+  if (!instant || name !== timeZone || name === "UTC") return name;
+  return `${name} (${createUtcOffsetFormatter(timeZone)(instant)})`;
+}
+
 /** Wall-clock fields are interpreted in the edition's IANA zone, never the browser's zone. */
 export function localDateTime(instant: string, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {

@@ -5,7 +5,12 @@ import { InfoNote } from "@/components/info-note";
 import { useAppTranslations } from "@/i18n/shared";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { dateTimeDraft, localDateTime } from "@/lib/edition-time";
+import {
+  createUtcOffsetFormatter,
+  dateTimeDraft,
+  formatTimeZoneLabel,
+  localDateTime,
+} from "@/lib/edition-time";
 
 export function ZonedDateInput({
   label,
@@ -15,7 +20,7 @@ export function ZonedDateInput({
   onValidityChange,
   optional = false,
   hideEmptyError = false,
-  formatTimeZoneLabel,
+  offsetReference,
   trailingAction,
 }: {
   label: string;
@@ -25,7 +30,7 @@ export function ZonedDateInput({
   onValidityChange: (valid: boolean) => void;
   optional?: boolean;
   hideEmptyError?: boolean;
-  formatTimeZoneLabel?: (instant: string | null) => string;
+  offsetReference?: string | null;
   trailingAction?: ReactNode;
 }) {
   const tr = useAppTranslations();
@@ -84,15 +89,16 @@ export function ZonedDateInput({
         Math.floor(Date.parse(candidate) / 60000) ===
           Math.floor(Date.parse(value) / 60000),
     ) ?? draft.offset;
-  const offset =
-    !formatTimeZoneLabel && result.value && timeZone !== "UTC"
+  const clock =
+    result.candidates.length > 1
       ? new Intl.DateTimeFormat(tr.locale, {
           timeZone,
-          timeZoneName: "longOffset",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
         })
-          .formatToParts(new Date(result.value))
-          .find((part) => part.type === "timeZoneName")?.value
       : null;
+  const formatOffset = clock ? createUtcOffsetFormatter(timeZone) : null;
   return (
     <fieldset
       className="zoned-date-input"
@@ -142,8 +148,7 @@ export function ZonedDateInput({
             />
           </label>
           <span id={`${id}-help`} className="zoned-date-zone muted small">
-            {formatTimeZoneLabel?.(result.value ?? null) ??
-              (offset ? `${timeZone} (${offset})` : timeZone)}
+            {formatTimeZoneLabel(timeZone, result.value ?? offsetReference)}
           </span>
           {optional && (
             <button
@@ -159,7 +164,7 @@ export function ZonedDateInput({
         </div>
         {trailingAction}
       </div>
-      {result.candidates.length > 1 && (
+      {clock && formatOffset && (
         <label className="field zoned-offset">
           <span id={`${id}-offset-label`}>
             {label}
@@ -177,14 +182,8 @@ export function ZonedDateInput({
             <option value="">{tr("Choose UTC offset")}</option>
             {result.candidates.map((instant) => (
               <option key={instant} value={instant}>
-                {new Intl.DateTimeFormat(tr.locale, {
-                  timeZone,
-                  timeZoneName: "longOffset",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hourCycle: "h23",
-                }).format(new Date(instant))}{" "}
-                · {instant}
+                {clock.format(new Date(instant))} ({formatOffset(instant)}) ·{" "}
+                {instant}
               </option>
             ))}
           </select>

@@ -22,14 +22,14 @@ it("formats both repeated-hour choices in the interface language", () => {
       />
     </NextIntlClientProvider>,
   );
-  for (const instant of instants) {
+  for (const [index, instant] of instants.entries()) {
     const label = new Date(instant).toLocaleTimeString("zh-Hans", {
       timeZone: zone,
-      timeZoneName: "longOffset",
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
     });
-    expect(html).toContain(`${label} · ${instant}</option>`);
+    expect(html).toContain(`${label} (UTC-${4 + index}) · ${instant}</option>`);
   }
+  expect(html).toContain("America/New_York (UTC-4)");
 });

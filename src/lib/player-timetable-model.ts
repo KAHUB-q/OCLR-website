@@ -1,4 +1,8 @@
-import { localDateTime, zonedInstants } from "./edition-time";
+import {
+  localDateTime,
+  normalizeUtcOffset,
+  zonedInstants,
+} from "./edition-time";
 import {
   normalizeSeasonAvailability,
   type AvailabilityState,
@@ -59,7 +63,7 @@ function makeDaySlots(date: string, timeZone: string) {
       start: new Date(instant).toISOString(),
       end: new Date(instant + slotMilliseconds).toISOString(),
       time: `${part("hour")}:${part("minute")}`,
-      offset: part("timeZoneName").replace("GMT", "UTC"),
+      offset: normalizeUtcOffset(part("timeZoneName")),
     });
   }
   return slots;

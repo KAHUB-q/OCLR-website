@@ -1,6 +1,7 @@
 "use client";
 import { Avatar } from "./avatar";
 import { LoadingRegion } from "./loading-region";
+import { Spinner } from "./spinner";
 import {
   useCallback,
   useEffect,
@@ -783,6 +784,10 @@ export function SignedMessageBoard({
           <p>{showAll ? tr("No comments yet.") : "—"}</p>
         ) : !review ? (
           <p>{tr("Loading…")}</p>
+        ) : !error ? (
+          <p role="status" aria-label={tr("Loading…")}>
+            <Spinner compact />
+          </p>
         ) : null}
       </div>
       {review &&

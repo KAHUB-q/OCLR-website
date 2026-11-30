@@ -144,14 +144,17 @@ test("the map review dialog submits a star rating and signed text", async ({
     .and(page.getByRole("dialog", { name: /^Synthetic 1:/ }));
   await expect(dialog.getByText("Average rating: 3.5 out of 5")).toBeVisible();
   await expect(dialog.getByText("2 ratings")).toBeVisible();
+  const loading = dialog.getByRole("status", { name: "Loading…" });
   try {
     await expect.poll(() => reads).toBe(1);
+    await expect(loading.locator("[data-spinner]")).toHaveCSS("opacity", "1");
     await expect(dialog.getByText("Loading…", { exact: true })).toHaveCount(0);
     await expect(dialog.getByText("No comments yet.")).toHaveCount(0);
   } finally {
     initialReviews.resolve();
   }
   await expect(dialog.getByText("No comments yet.")).toBeVisible();
+  await expect(loading).toHaveCount(0);
   const choose = (value: number) =>
     dialog
       .locator("label")

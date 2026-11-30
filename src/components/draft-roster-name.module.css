@@ -15,6 +15,16 @@
   animation: scroll-name var(--name-duration) linear infinite alternate;
 }
 
+@media (hover: hover) {
+  .viewport:hover .name[data-overflow] {
+    animation-play-state: paused;
+  }
+}
+
+a:focus-visible > .viewport .name[data-overflow] {
+  animation-play-state: paused;
+}
+
 @keyframes scroll-name {
   0%,
   15% {
@@ -28,11 +38,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .name,
+  .viewport {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
   .name[data-overflow] {
     animation: none;
-    width: auto;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 }

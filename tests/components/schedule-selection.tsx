@@ -96,6 +96,14 @@ const schedule: ScheduleWorkspace = {
                   end: "2026-11-01T13:00:00.000Z",
                   status: "unavailable",
                 },
+                ...(params.has("overnight")
+                  ? [
+                      {
+                        start: "2026-11-01T15:45:00.000Z",
+                        end: "2026-11-01T16:15:00.000Z",
+                      },
+                    ]
+                  : []),
               ],
             }
           : person,

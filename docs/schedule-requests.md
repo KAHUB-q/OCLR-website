@@ -6,9 +6,11 @@ The tool keeps its protected URL,
 `/tournaments/[edition]/schedule/requests`.
 Players maintain their availability in the **Season timetable**. The schedule
 request page links to that timetable and displays the saved intervals in the
-fixture's time zone. Captains see their current team's timetable in one list,
-including their own entry. Other players see their own entry. Available,
-unsure, unavailable and missing responses are shown separately. Ordinary staff
+fixture's time zone. Captains compare their current team's availability in a
+read-only table with one row per player and a shared half-hour time axis. When
+no one has reported availability on the fixture date, the table opens to the
+nearest date with a report. Other players see their own row. Available,
+unsure, unavailable, partial slots and missing responses are marked separately. Ordinary staff
 review does not grant timetable access.
 
 Older clients can still save and read their per-fixture intervals through the

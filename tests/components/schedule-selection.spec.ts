@@ -33,28 +33,61 @@ async function selectRange(page: Page, mobile: boolean) {
   }
 }
 
-test("shows the captain's timetable with teammates and preserves each availability status", async ({
+test("compares teammates' availability by time and carries overnight slots into the next day", async ({
   page,
+  isMobile,
 }) => {
-  await page.goto("/schedule-selection?fixture&captain");
+  if (isMobile) await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/schedule-selection?fixture&captain&overnight");
   const team = page.getByRole("region", { name: "Team availability" });
   await expect(
     team.getByRole("link", { name: "Season timetable" }),
   ).toHaveAttribute("href", "/tournaments/synthetic/player/availability");
-  await expect(team.locator("li[data-own=true]")).toContainText("You");
-  const teammate = team
-    .locator(".schedule-availability-roster > li")
-    .filter({ hasText: "Synthetic teammate" });
-  await expect(teammate.getByText("Available", { exact: true })).toBeVisible();
-  await expect(teammate.getByText("Unsure", { exact: true })).toBeVisible();
+  const table = team.getByRole("table");
+  const ownRow = table.getByRole("row", { name: /Synthetic player You/ });
+  const teammate = table.getByRole("row", { name: /Synthetic teammate/ });
   await expect(
-    teammate.getByText("Unavailable", { exact: true }),
+    ownRow.getByRole("cell", { name: "18:30 · Available" }),
+  ).toBeVisible();
+  await expect(
+    teammate.getByRole("cell", { name: "18:30 · Available" }),
+  ).toBeVisible();
+  await expect(
+    teammate.getByRole("cell", { name: "20:00 · Unsure" }),
+  ).toBeVisible();
+  await expect(
+    teammate.getByRole("cell", { name: "20:30 · Unavailable" }),
   ).toBeVisible();
   await expect(team.getByText("Not submitted", { exact: true })).toHaveCount(1);
   await expect(team.getByRole("progressbar")).toHaveAttribute("value", "2");
   await expect(
     page.getByRole("button", { name: "Save availability" }),
   ).toHaveCount(0);
+  expect(
+    await team.evaluate((node) => node.scrollWidth === node.clientWidth),
+  ).toBe(true);
+  if (isMobile) {
+    const position = await ownRow.getByRole("rowheader").evaluate((header) => {
+      const scrollport = header.closest<HTMLElement>(
+        ".schedule-availability-table-scroll",
+      )!;
+      const before = header.getBoundingClientRect();
+      scrollport.scrollLeft = 100;
+      const after = header.getBoundingClientRect();
+      return { width: before.width, before: before.left, after: after.left };
+    });
+    expect(position.width).toBeGreaterThan(100);
+    expect(position.after).toBeCloseTo(position.before);
+  }
+  await team.getByLabel("Date", { exact: true }).fill("2026-11-02");
+  await expect(
+    teammate.getByRole("cell", {
+      name: "00:00 · Partly filled or mixed states",
+    }),
+  ).toBeVisible();
+  await expect(
+    ownRow.getByRole("cell", { name: /Not filled in/ }),
+  ).toBeVisible();
 });
 
 test("members see just their own saved timetable and the timetable link", async ({

@@ -8,6 +8,7 @@ import type { ScheduleWorkspace } from "@/lib/schedule-reads";
 import type { ScheduleStatus } from "@/lib/schedule-model";
 import { activeSchedule, maxScheduleProposalTimes } from "@/lib/schedule-model";
 import { ConfirmMutation } from "./confirm-mutation";
+import { ScheduleAvailabilityTable } from "./schedule-availability-table";
 import { ZonedDateInput } from "./zoned-date-input";
 import "./schedule.css";
 const Calendar = dynamic(() => import("./schedule-calendar"), { ssr: false });
@@ -124,11 +125,6 @@ function FixtureEditor({
         (interval) => !interval.status || interval.status === "available",
       ),
     }));
-  const intervalStatus = {
-    available: { name: tr("Available"), className: "status-accepted" },
-    unsure: { name: tr("Unsure"), className: "status-pending" },
-    unavailable: { name: tr("Unavailable"), className: "status-rejected" },
-  };
   const proposalHeading = useId();
   const choiceName = useId();
   const availabilityHeading = useId();
@@ -418,50 +414,12 @@ function FixtureEditor({
               {tr("Season timetable")}
             </Link>
           </div>
-          <ul className="schedule-availability-roster">
-            {timetable.map((member) => (
-              <li key={member.userId} data-own={member.userId === data.actorId}>
-                <div className="schedule-availability-member">
-                  <strong>{member.username}</strong>
-                  {member.userId === data.actorId && (
-                    <span className="muted small">{tr("You")}</span>
-                  )}
-                  {member.intervals.length === 0 && (
-                    <span className="badge status-pending">
-                      {tr("Not submitted")}
-                    </span>
-                  )}
-                </div>
-                {member.intervals.length > 0 && (
-                  <ul
-                    className="schedule-availability-intervals"
-                    tabIndex={member.intervals.length > 3 ? 0 : undefined}
-                  >
-                    {member.intervals.map((interval) => {
-                      const status =
-                        intervalStatus[interval.status ?? "available"];
-                      return (
-                        <li key={`${interval.start}-${interval.end}`}>
-                          <span>
-                            <time dateTime={interval.start}>
-                              {time(interval.start)}
-                            </time>
-                            {" – "}
-                            <time dateTime={interval.end}>
-                              {time(interval.end)}
-                            </time>
-                          </span>
-                          <span className={`badge ${status.className}`}>
-                            {status.name}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
+          <ScheduleAvailabilityTable
+            members={timetable}
+            actorId={data.actorId}
+            timeZone={f.timeZone}
+            scheduledAt={f.scheduledAt}
+          />
         </section>
       )}
       {data.admin && (

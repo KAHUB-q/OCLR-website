@@ -1225,6 +1225,13 @@ html[data-appearance] .themed-site .map-browse-card--band .map-open-button {
 .map-card-end > .map-card-mode {
   position: static;
 }
+.map-card-review-rating {
+  color: var(--site-accent);
+  font-size: var(--text-support);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .map-card-star {
   flex-shrink: 0;
   border-radius: 999px;
@@ -1396,22 +1403,136 @@ html[data-appearance]
   background: var(--site-backdrop);
 }
 .map-review-dialog {
-  width: min(34rem, calc(100% - 1rem));
+  width: min(38rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  color: var(--site-foreground);
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
   text-align: start;
   overflow-wrap: anywhere;
 }
 .map-review-dialog > header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  gap: 1rem;
+  padding: clamp(0.9rem, 3vw, 1.35rem);
+  background: var(--site-surface);
+  border-block-end: 1px solid var(--site-border);
 }
 .map-review-dialog > header :is(h2, p) {
   margin: 0;
 }
+.map-review-dialog > header h2 {
+  margin-block: 0.2rem;
+  font-size: var(--text-heading);
+  line-height: 1.15;
+}
+.map-review-kicker {
+  color: var(--site-accent);
+  font-size: var(--text-support);
+  font-weight: 750;
+}
 .map-review-dialog > header button {
   flex-shrink: 0;
+}
+.map-review-content {
+  padding: clamp(0.9rem, 3vw, 1.35rem);
+}
+.map-review-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.65rem;
+  padding: 0.55rem 0.8rem;
+  border-inline-start: 3px solid var(--site-accent);
+  border-radius: 0.45rem;
+  background: var(--site-raised);
+  font-size: var(--text-support);
+}
+.map-review-summary strong {
+  color: var(--site-accent);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.map-review-comments-heading {
+  margin: 1rem 0 0.35rem;
+  font-size: var(--text-label);
+}
+.map-review-dialog .event-message-list {
+  margin: 0;
+  gap: 0.55rem;
+  max-block-size: clamp(10rem, 34dvh, 22rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.map-review-dialog .event-message-list > p {
+  margin: 0;
+  padding: 0.45rem 0;
+  color: var(--site-muted);
+}
+.map-review-dialog .event-message-list > .event-message-entry {
+  min-width: 0;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--site-border);
+  border-radius: 0.65rem;
+}
+.map-review-meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  line-height: 1.25;
+}
+.map-review-dialog .map-review-meta .avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+}
+.map-review-dialog .map-review-meta img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.map-review-meta time {
+  display: block;
+  margin-block-start: 0.12rem;
+}
+.map-review-score {
+  white-space: nowrap;
+  letter-spacing: 0.05em;
+}
+.map-review-dialog .event-message-entry > .preserve-lines {
+  margin: 0.55rem 0 0;
+  line-height: 1.55;
+}
+.map-review-composer {
+  margin-block-start: 0.9rem;
+  padding-block-start: 0.7rem;
+  border-block-start: 1px solid var(--site-border);
+}
+.map-review-dialog .player-message-form {
+  display: grid;
+  gap: 0.25rem;
+  margin-block-start: 0;
+}
+.map-review-dialog .player-message-form label,
+.map-review-stars legend {
+  font-size: var(--text-label);
+  font-weight: 650;
+}
+.map-review-dialog .player-message-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+.map-review-dialog .player-message-form .player-message-controls {
+  justify-content: flex-end;
 }
 .map-review-stars {
   display: flex;
@@ -1435,6 +1556,9 @@ html[data-appearance]
 .map-review-stars label[data-selected="true"] > span,
 .map-review-score {
   color: var(--site-accent);
+}
+.map-review-stars label:is(:hover, [data-selected="true"]) > span {
+  background: var(--site-raised);
 }
 .map-review-stars label:has(input:focus-visible) > span {
   outline: 2px solid var(--site-accent);
@@ -1734,6 +1858,12 @@ body:has(dialog[open].map-dialog) {
   }
   .map-card-end {
     position: static;
+  }
+  .map-review-meta {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .map-review-score {
+    grid-column: 2;
   }
   .map-card-mode {
     right: 0.9rem;

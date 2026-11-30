@@ -6,6 +6,7 @@ import { mappoolDisplayName } from "@/lib/mappool-label";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { publicMappools } from "@/lib/mappool-reads";
+import type { MappoolReviewSummaries } from "@/lib/mappool-reviews";
 import type { PublicMappoolReplays } from "@/lib/public-mappool-replays";
 import {
   mappoolSlotOrder,
@@ -18,7 +19,10 @@ import { BeatmapActions } from "./beatmap-actions";
 import { BeatmapCover } from "./beatmap-cover";
 import { MapCardBand } from "./map-card-band";
 import { MappoolView } from "./mappool-view";
-import { MappoolReviewButton, type MappoolReviewViewer } from "./mappool-review-button";
+import {
+  MappoolReviewButton,
+  type MappoolReviewViewer,
+} from "./mappool-review-button";
 import { PublicMappoolReplayButton } from "./public-mappool-replay-button";
 import { WorkspaceTabs } from "./workspace-tabs";
 import styles from "./public-mappools.module.css";
@@ -177,17 +181,20 @@ export function MappoolBrowser({
   slug,
   replays,
   reviewViewer,
+  reviewSummaries,
   headingLevel = 2,
 }: {
   pool: Pool;
   slug: string;
   replays?: PublicMappoolReplays;
   reviewViewer?: MappoolReviewViewer;
+  reviewSummaries?: MappoolReviewSummaries;
   headingLevel?: 2 | 4 | 5;
 }) {
   const tr = useAppTranslations();
-  function reviewAction(entry: Entry) {
+  function reviewAction(entry: Entry, showAverage = false) {
     if (!reviewViewer || !pool.publishedAt) return null;
+    const summary = reviewSummaries?.[entry.id];
     return (
       <MappoolReviewButton
         endpoint={`/api/tournaments/${encodeURIComponent(slug)}/mappools/entries/${entry.id}/beatmaps/${entry.beatmapId}/reviews`}
@@ -195,6 +202,8 @@ export function MappoolBrowser({
         title={entry.metadata.title}
         difficulty={entry.metadata.difficulty}
         viewer={reviewViewer}
+        summary={summary?.beatmapId === entry.beatmapId ? summary : undefined}
+        showAverage={showAverage}
       />
     );
   }
@@ -437,7 +446,7 @@ export function MappoolBrowser({
                     ar={values.ar}
                     od={values.od}
                     hp={values.hp}
-                    mode={e.metadata.mode}
+                    showMode={false}
                     headingLevel={headingLevel}
                     openLabel={tr("View {value0}: {value1}", {
                       value0: slot,
@@ -445,7 +454,7 @@ export function MappoolBrowser({
                     })}
                     onOpen={() => setSelected(e.id)}
                     actions={replay}
-                    bottomAction={reviewAction(e)}
+                    bottomAction={reviewAction(e, true)}
                     chips={<DifficultyStatus display={d} />}
                     note={
                       e.category === "FM" && (

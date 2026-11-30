@@ -7,7 +7,7 @@ import {
   mappools,
   users,
 } from "@/db/schema";
-import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
+import { and, avg, count, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { User } from "./auth/sessions";
 import { assertUserWriteChannel } from "./auth/staff";
 import { remoteMode } from "./data-source";
@@ -86,6 +86,47 @@ const forMap = (entryId: string, beatmapId: number) =>
     eq(mappoolReviews.entryId, entryId),
     eq(mappoolReviews.beatmapId, beatmapId),
   );
+
+export type MappoolReviewSummaries = Record<
+  string,
+  { beatmapId: number; average: number; count: number }
+>;
+
+export async function publicMappoolReviewSummaries(
+  edition: string,
+  poolId?: string,
+): Promise<MappoolReviewSummaries> {
+  if (remoteMode() || !process.env.DATABASE_URL) return {};
+  const rows = await db()
+    .select({
+      entryId: mappoolEntries.id,
+      beatmapId: mappoolEntries.beatmapId,
+      average: avg(mappoolReviews.rating).mapWith(Number),
+      count: count(),
+    })
+    .from(mappoolReviews)
+    .innerJoin(
+      mappoolEntries,
+      and(
+        eq(mappoolReviews.entryId, mappoolEntries.id),
+        eq(mappoolReviews.beatmapId, mappoolEntries.beatmapId),
+      ),
+    )
+    .innerJoin(mappools, eq(mappools.id, mappoolEntries.poolId))
+    .innerJoin(editionState, eq(editionState.slug, mappools.editionSlug))
+    .where(
+      and(
+        eq(mappools.editionSlug, edition),
+        poolId === undefined ? undefined : eq(mappools.id, poolId),
+        isNotNull(mappools.publishedAt),
+        sql`${editionState.configuration}->>'published' = 'true'`,
+      ),
+    )
+    .groupBy(mappoolEntries.id, mappoolEntries.beatmapId);
+  return Object.fromEntries(
+    rows.map(({ entryId, ...summary }) => [entryId, summary]),
+  );
+}
 
 export async function publicMappoolReviews(
   target: MappoolReviewTarget,

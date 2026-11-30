@@ -7,6 +7,7 @@ import { getAppTranslations } from "@/i18n/server";
 import { currentUser } from "@/lib/auth/user";
 import { remoteMode } from "@/lib/data-source";
 import { publicMappools } from "@/lib/mappool-reads";
+import { publicMappoolReviewSummaries } from "@/lib/mappool-reviews";
 import { publicMappoolReplays } from "@/lib/public-mappool-replays";
 import { remotePage } from "@/lib/remote-page";
 import Link from "next/link";
@@ -29,9 +30,10 @@ async function Issue271Page({
   const [pool] = await publicMappools(edition, poolId);
   if (!pool) notFound();
   const localReviews = !remoteMode();
-  const [replays, viewer] = await Promise.all([
+  const [replays, viewer, reviewSummaries] = await Promise.all([
     publicMappoolReplays(edition, pool.id),
     localReviews ? currentUser() : null,
+    publicMappoolReviewSummaries(edition, pool.id),
   ]);
   return (
     <>
@@ -58,6 +60,7 @@ async function Issue271Page({
         pool={pool}
         replays={replays}
         reviewViewer={localReviews ? { id: viewer?.osuId } : undefined}
+        reviewSummaries={reviewSummaries}
       />
     </>
   );

@@ -133,8 +133,15 @@ test("the map review dialog submits a star rating and signed text", async ({
     .getByRole("button", { name: "Review map NM1" });
   await expect(opener).toBeVisible();
   expect(reads).toBe(0);
+  await expect(
+    page.locator("#map-entry-0-0 .map-card-review-rating"),
+  ).toHaveText(/★ 3.5/);
   await opener.click();
-  const dialog = page.getByRole("dialog", { name: "Review map NM1" });
+  const dialog = page
+    .locator(".map-review-dialog")
+    .and(page.getByRole("dialog", { name: /^Synthetic 1:/ }));
+  await expect(dialog.getByText("Average rating: 3.5 out of 5")).toBeVisible();
+  await expect(dialog.getByText("2 ratings")).toBeVisible();
   const choose = (value: number) =>
     dialog
       .locator("label")
@@ -161,6 +168,7 @@ test("the map review dialog submits a star rating and signed text", async ({
   await expect(
     dialog.getByRole("img", { name: "Rating: 5 out of 5" }),
   ).toBeVisible();
+  await expect(page.locator("#root")).toHaveAttribute("data-refreshes", "2");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
@@ -351,7 +359,7 @@ for (const locale of ["en", "zh-Hans", "zh-Hant"]) {
           parseFloat(getComputedStyle(node, "::before").width),
         ),
       ).toBe(20);
-      await expect(card.locator(".map-card-mode")).toBeVisible();
+      await expect(card.locator(".map-card-mode")).toHaveCount(0);
       const toggle = page.getByRole("switch");
       await toggle.check();
       await page.getByRole("button", { name: "HR", exact: true }).click();
@@ -642,9 +650,6 @@ test("public cards match the S10 archive card geometry at each breakpoint", asyn
                 artOpacity: getComputedStyle(
                   node.querySelector(".map-card-art")!,
                 ).opacity,
-                modePosition: getComputedStyle(
-                  node.querySelector(".map-card-mode")!,
-                ).position,
                 actionPosition: getComputedStyle(
                   node.querySelector(".beatmap-actions")!,
                 ).position,

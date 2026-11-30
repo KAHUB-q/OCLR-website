@@ -1,4 +1,8 @@
 import { createRoot } from "react-dom/client";
+import {
+  AppRouterContext,
+  type AppRouterInstance,
+} from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { NextIntlClientProvider } from "next-intl";
 import { PublicMappools } from "../../src/components/public-mappools";
 import { MappoolBrowser } from "../../src/components/mappool-browser";
@@ -21,6 +25,7 @@ import hans from "../../messages/zh-Hans";
 import hant from "../../messages/zh-Hant";
 import "../../src/app/globals.css";
 import "../../src/app/public-tournament.css";
+import "../../src/app/community-interactions.css";
 import "../../src/app/skyline-theme.css";
 import "../../src/app/glacier-theme.css";
 import "../../src/app/sakura-theme.css";
@@ -135,8 +140,12 @@ const pools = params.has("difficulty")
           name: "Shared authored name",
           roundName: index ? "Final round" : "Group round",
           stage: index ? ("knockout" as const) : ("group" as const),
-          showcaseVodUrl: index ? undefined : "https://video.example.test/group",
-          mappackUrl: index ? undefined : "https://files.example.test/group.osz",
+          showcaseVodUrl: index
+            ? undefined
+            : "https://video.example.test/group",
+          mappackUrl: index
+            ? undefined
+            : "https://files.example.test/group.osz",
         }))
       : syntheticPublicPools;
 const translated = (english: string) =>
@@ -144,6 +153,13 @@ const translated = (english: string) =>
 const replays = params.has("replay")
   ? { "entry-0-0": { replayId: "public-replay", beatmapMd5: "a".repeat(32) } }
   : undefined;
+
+const router = {
+  refresh() {
+    const root = document.getElementById("root")!;
+    root.dataset.refreshes = String(Number(root.dataset.refreshes ?? 0) + 1);
+  },
+} as AppRouterInstance;
 
 createRoot(document.getElementById("root")!).render(
   <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
@@ -222,12 +238,21 @@ createRoot(document.getElementById("root")!).render(
       ) : params.has("detail") ? (
         <MappoolBrowser slug="synthetic" pool={pools[0]} replays={replays} />
       ) : (
-        <PublicMappools
-          slug="synthetic"
-          pools={pools}
-          replays={replays}
-          reviewViewer={params.has("review") ? { id: 900001 } : undefined}
-        />
+        <AppRouterContext value={router}>
+          <PublicMappools
+            slug="synthetic"
+            pools={pools}
+            replays={replays}
+            reviewViewer={params.has("review") ? { id: 900001 } : undefined}
+            reviewSummaries={
+              params.has("review")
+                ? {
+                    "entry-0-0": { beatmapId: 880000, average: 3.5, count: 2 },
+                  }
+                : undefined
+            }
+          />
+        </AppRouterContext>
       )}
     </main>
   </NextIntlClientProvider>,

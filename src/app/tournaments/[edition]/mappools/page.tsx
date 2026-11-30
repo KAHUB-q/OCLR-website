@@ -5,6 +5,7 @@ import { getAppTranslations } from "@/i18n/server";
 import { currentUser } from "@/lib/auth/user";
 import { remoteMode } from "@/lib/data-source";
 import { publicMappools } from "@/lib/mappool-reads";
+import { publicMappoolReviewSummaries } from "@/lib/mappool-reviews";
 import { publicMappoolReplays } from "@/lib/public-mappool-replays";
 import { remotePage } from "@/lib/remote-page";
 export async function generateMetadata() {
@@ -21,10 +22,11 @@ async function Issue271Page({
   const archivePage = await historicalPage(edition, "mappools");
   if (archivePage) return archivePage;
   const localReviews = !remoteMode();
-  const [pools, replays, viewer] = await Promise.all([
+  const [pools, replays, viewer, reviewSummaries] = await Promise.all([
     publicMappools(edition),
     publicMappoolReplays(edition),
     localReviews ? currentUser() : null,
+    publicMappoolReviewSummaries(edition),
   ]);
   return (
     <>
@@ -35,6 +37,7 @@ async function Issue271Page({
           slug={edition}
           replays={replays}
           reviewViewer={localReviews ? { id: viewer?.osuId } : undefined}
+          reviewSummaries={reviewSummaries}
         />
       ) : (
         <EmptyState title={tr("No mappools published")}>

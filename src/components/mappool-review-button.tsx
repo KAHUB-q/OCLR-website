@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAppTranslations } from "@/i18n/shared";
 import { MappoolActionIcon } from "./mappool-action-icon";
 import { SignedMessageBoard } from "./player-message-board";
@@ -13,18 +14,30 @@ export function MappoolReviewButton({
   title,
   difficulty,
   viewer,
+  summary,
+  showAverage = false,
 }: {
   endpoint: string;
   slot: string;
   title: string;
   difficulty: string;
   viewer: MappoolReviewViewer;
+  summary?: { average: number; count: number };
+  showAverage?: boolean;
 }) {
   const tr = useAppTranslations();
+  const router = useRouter();
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const average = summary?.average.toLocaleString(tr.locale, {
+    maximumFractionDigits: 2,
+  });
+  const averageLabel =
+    average === undefined
+      ? tr("No ratings yet")
+      : tr("Average rating: {score} out of 5", { score: average });
 
   useEffect(() => {
     if (open && dialog.current && !dialog.current.open)
@@ -33,6 +46,12 @@ export function MappoolReviewButton({
 
   return (
     <>
+      {showAverage && average !== undefined && (
+        <span className="map-card-review-rating" title={averageLabel}>
+          <span className="sr-only">{averageLabel}</span>
+          <span aria-hidden="true">★ {average} / 5</span>
+        </span>
+      )}
       <button
         ref={trigger}
         className="secondary mappool-icon-action"
@@ -61,11 +80,12 @@ export function MappoolReviewButton({
         >
           <header>
             <div>
-              <h2 id={`${id}-title`}>
+              <p className="map-review-kicker">
                 {tr("Review map {value0}", { value0: slot })}
-              </h2>
+              </p>
+              <h2 id={`${id}-title`}>{title}</h2>
               <p id={`${id}-map`} className="muted">
-                {title} · {difficulty}
+                {difficulty}
               </p>
             </div>
             <button
@@ -76,14 +96,37 @@ export function MappoolReviewButton({
               {tr("Close")}
             </button>
           </header>
-          <SignedMessageBoard
-            endpoint={endpoint}
-            name={title}
-            signedIn={viewer.id !== undefined}
-            viewerId={viewer.id}
-            showAll
-            review
-          />
+          <div className="map-review-content">
+            <div className="map-review-summary">
+              <span>{tr("Average rating")}</span>
+              {summary && average !== undefined ? (
+                <>
+                  <strong>
+                    <span className="sr-only">{averageLabel}</span>
+                    <span aria-hidden="true">
+                      ★ {average} <small>/ 5</small>
+                    </span>
+                  </strong>
+                  <span className="muted">
+                    {tr("{count, plural, one {# rating} other {# ratings}}", {
+                      count: summary.count,
+                    })}
+                  </span>
+                </>
+              ) : (
+                <span className="muted">{averageLabel}</span>
+              )}
+            </div>
+            <SignedMessageBoard
+              endpoint={endpoint}
+              name={title}
+              signedIn={viewer.id !== undefined}
+              viewerId={viewer.id}
+              showAll
+              review
+              onChange={router.refresh}
+            />
+          </div>
         </dialog>
       )}
     </>

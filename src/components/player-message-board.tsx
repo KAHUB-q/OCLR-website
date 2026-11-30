@@ -59,6 +59,7 @@ export function SignedMessageBoard({
   showAll = false,
   collectionAuthorIds,
   review = false,
+  onChange,
 }: {
   endpoint: string;
   name: string;
@@ -68,6 +69,7 @@ export function SignedMessageBoard({
   showAll?: boolean;
   collectionAuthorIds?: number[];
   review?: boolean;
+  onChange?: () => void;
 }) {
   const tr = useAppTranslations();
   const id = useId();
@@ -191,6 +193,7 @@ export function SignedMessageBoard({
     pendingRead.current?.push(change);
     setMessages((rows) => limitHistory(change(rows), showAll));
     setLoaded(true);
+    onChange?.();
   }
   function showMessage(message: SignedMessage) {
     applyConfirmedChange((rows) => {
@@ -630,7 +633,7 @@ export function SignedMessageBoard({
       : undefined;
     const authorLink = (
       <a href={`https://osu.ppy.sh/users/${message.authorId}`}>
-        {showAll && (
+        {showAll && !review && (
           <Avatar osuId={message.authorId} username={message.author} />
         )}
         <strong>{message.author}</strong>
@@ -676,6 +679,18 @@ export function SignedMessageBoard({
         </time>
       </>
     );
+    const score = review && message.rating !== undefined && (
+      <span
+        className="map-review-score"
+        role="img"
+        aria-label={tr("Rating: {value0} out of 5", { value0: message.rating })}
+      >
+        <span aria-hidden="true">
+          {"★".repeat(message.rating)}
+          {"☆".repeat(5 - message.rating)}
+        </span>
+      </span>
+    );
     return (
       <div
         key={message.id}
@@ -683,18 +698,16 @@ export function SignedMessageBoard({
         id={showAll ? `${id}-message-${message.id}` : undefined}
         tabIndex={showAll ? -1 : undefined}
       >
-        {showAll ? <div className="event-message-meta">{meta}</div> : meta}
-        {review && message.rating !== undefined && (
-          <span
-            className="map-review-score"
-            role="img"
-            aria-label={tr("Rating: {value0} out of 5", {
-              value0: message.rating,
-            })}
-          >
-            {"★".repeat(message.rating)}
-            {"☆".repeat(5 - message.rating)}
-          </span>
+        {review ? (
+          <div className="map-review-meta">
+            <Avatar osuId={message.authorId} username={message.author} />
+            <div>{meta}</div>
+            {score}
+          </div>
+        ) : showAll ? (
+          <div className="event-message-meta">{meta}</div>
+        ) : (
+          meta
         )}
         <p className="preserve-lines">{message.text}</p>
         {showAll && (
@@ -732,20 +745,24 @@ export function SignedMessageBoard({
     );
   }
 
+  const composer = (
+    <>
+      {compose && <div className="player-message-controls">{compose}</div>}
+      {!editing && !replyTo && form}
+      {draftRecovery}
+      {!editing && !deleting && !replyTo && errorPanel}
+    </>
+  );
   return (
     <>
-      {showAll && (
-        <>
-          {compose && <div className="player-message-controls">{compose}</div>}
-          {!editing && !replyTo && form}
-          {draftRecovery}
-          {!editing && !deleting && !replyTo && errorPanel}
-        </>
+      {showAll && !review && composer}
+      {review && (
+        <h3 className="map-review-comments-heading">{tr("Map reviews")}</h3>
       )}
       <div
         ref={region}
         className={showAll ? "event-message-list" : "event-message-scroll"}
-        tabIndex={showAll ? undefined : 0}
+        tabIndex={showAll && !review ? undefined : 0}
         role="region"
         aria-label={tr("Messages for {name}", { name })}
         aria-live={showAll ? undefined : "polite"}
@@ -768,6 +785,13 @@ export function SignedMessageBoard({
           </p>
         )}
       </div>
+      {review &&
+        (compose ||
+          (!editing && !replyTo && form) ||
+          draftRecovery ||
+          (!editing && !deleting && !replyTo && errorPanel)) && (
+          <div className="map-review-composer">{composer}</div>
+        )}
       {!showAll && (
         <>
           <div className="player-message-controls">

@@ -112,7 +112,40 @@ it("skips covered pairings and occupied slots and counts existing matches on the
   ]);
 });
 
-it("rejects reversed dates and a range with enough slots but too few distinct days", () => {
+it("reserves Saturday for a pairing that cannot play Sunday, in either group order", () => {
+  const flexible = { name: "A", teamIds: ["a", "b"] };
+  const saturdayOnly = { name: "B", teamIds: ["c", "d"] };
+  for (const groups of [
+    [flexible, saturdayOnly],
+    [saturdayOnly, flexible],
+  ]) {
+    const matches = planGroupSchedule({
+      ...options,
+      groups,
+      startDate: "2026-12-05",
+      endDate: "2026-12-06",
+      times: ["20:00"],
+      existing: [
+        {
+          roundId: "another-group-round",
+          position: 1,
+          homeTeamId: "c",
+          awayTeamId: "other",
+          status: "scheduled",
+          scheduledAt: new Date("2026-12-06T10:00:00Z"),
+        },
+      ],
+    });
+    expect(
+      matches.map(({ group, scheduledAt }) => [group, scheduledAt]),
+    ).toEqual([
+      ["B", "2026-12-05T12:00:00.000Z"],
+      ["A", "2026-12-06T12:00:00.000Z"],
+    ]);
+  }
+});
+
+it("uses a third day for three shared-team pairings and rejects shorter or reversed ranges", () => {
   const request = {
     ...options,
     groups: [{ name: "A", teamIds: ["a", "b", "c"] }],
@@ -125,4 +158,10 @@ it("rejects reversed dates and a range with enough slots but too few distinct da
   expect(() =>
     planGroupSchedule({ ...request, endDate: "2026-12-06" }),
   ).toThrow("Could not fit all matches with one match per team per day.");
+  const matches = planGroupSchedule({ ...request, endDate: "2026-12-12" });
+  expect(matches.map(({ scheduledAt }) => scheduledAt.slice(0, 10))).toEqual([
+    "2026-12-05",
+    "2026-12-06",
+    "2026-12-12",
+  ]);
 });

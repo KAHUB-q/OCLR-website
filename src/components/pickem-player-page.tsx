@@ -125,6 +125,9 @@ export async function PickemPlayerPage({
     inRound.filter((card) => card.mine),
     requestedCursor,
   );
+  const inGroup = activeGroup
+    ? inRound.filter((card) => card.group?.key === activeGroup)
+    : inRound;
   const statusFiltered = inRound.filter((card) => matchesStatus(card, status));
   const groupCounts = new Map<string, number>();
   if (showGroups) {
@@ -139,7 +142,7 @@ export async function PickemPlayerPage({
   }
   const visibleCards = displayPage(
     activeGroup
-      ? statusFiltered.filter((card) => card.group?.key === activeGroup)
+      ? inGroup.filter((card) => matchesStatus(card, status))
       : statusFiltered,
     requestedCursor,
   );
@@ -319,7 +322,7 @@ export async function PickemPlayerPage({
                 {user && (
                   <nav className={styles.filters} aria-label={tr("Status")}>
                     {filterLinks.map((filter) => {
-                      const count = inRound.filter((card) =>
+                      const count = inGroup.filter((card) =>
                         matchesStatus(card, filter.value),
                       ).length;
                       return (

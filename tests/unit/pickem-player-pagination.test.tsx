@@ -116,7 +116,7 @@ it("preserves an in-range offset between page boundaries", async () => {
   expect(html).toContain('cursor=24">Previous</a>');
 });
 
-it("renders group-toned filter pills and filters cards by group", async () => {
+it("filters cards by group and counts the available statuses within that group", async () => {
   const round = { id: "gs", name: "Group Stage" };
   const groups = [
     { key: "group-a", name: "A", tone: 0 },
@@ -145,7 +145,7 @@ it("renders group-toned filter pills and filters cards by group", async () => {
         roundId: round.id,
         label: "B · 2",
         group: groups[1],
-        status: "open",
+        status: "pending",
         closesAt: "2026-12-01T00:00:00Z",
         timeZone: "UTC",
         home: { name: "Beta" },
@@ -166,10 +166,18 @@ it("renders group-toned filter pills and filters cards by group", async () => {
   expect(allHtml).toContain('data-group-tone="1"');
   expect(allHtml).toContain(">A · 1<");
   expect(allHtml).toContain(">B · 2<");
+  expect(allHtml).toMatch(/<span>Open for picks<\/span><span[^>]*>1<\/span>/);
 
   const groupBHtml = await render("matches", { group: "group-b" });
   expect(groupBHtml).not.toContain(">A · 1<");
   expect(groupBHtml).toContain(">B · 2<");
+  expect(groupBHtml).toMatch(
+    /<span>Open for picks<\/span><span[^>]*>0<\/span>/,
+  );
+
+  const openInB = await render("matches", { group: "group-b", status: "open" });
+  expect(openInB).toContain("No matches match these filters.");
+  expect(openInB).toMatch(/<span>Picks closed<\/span><span[^>]*>1<\/span>/);
 
   const mineHtml = await render("mine", {});
   expect(mineHtml).toContain('<tr data-group-tone="1">');

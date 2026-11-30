@@ -86,7 +86,7 @@ test("compares teammates' availability by time and carries overnight slots into 
     }),
   ).toBeVisible();
   await expect(
-    ownRow.getByRole("cell", { name: /Not filled in/ }),
+    ownRow.getByRole("cell", { name: "00:00 · Not filled in" }),
   ).toBeVisible();
 });
 

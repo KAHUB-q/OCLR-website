@@ -1,5 +1,6 @@
 .workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.875rem;
   min-width: 0;
   --timetable-name-width: 10.5rem;
@@ -120,15 +121,20 @@
 }
 
 .weekDays {
-  position: relative;
   display: flex;
   gap: 0.25rem;
-  overflow-x: auto;
-  scrollbar-width: thin;
   min-width: 0;
   max-width: 100%;
 }
-.workspace.workspace .weekDays > button {
+.weekDayScroll {
+  position: relative;
+  display: flex;
+  gap: inherit;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+}
+.workspace.workspace .weekDays button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -146,28 +152,23 @@
   transform: none;
   box-shadow: none;
 }
-.workspace.workspace .weekDays > button:first-child {
-  position: sticky;
-  inset-inline-start: 0;
-  z-index: 1;
-}
-.weekDays > button > span {
+.weekDayScroll > button > span {
   font-size: var(--text-label);
   line-height: 1.3;
 }
-.weekDays > button > strong {
+.weekDayScroll > button > strong {
   font-size: var(--text-label);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
 }
-.workspace.workspace .weekDays > button[aria-pressed="true"] {
+.workspace.workspace .weekDays button[aria-pressed="true"] {
   border-color: var(--site-accent);
   background: var(--site-tint);
   color: var(--site-accent);
   font-weight: 650;
 }
-.workspace.workspace .weekDays > button:hover {
+.workspace.workspace .weekDays button:hover {
   background: var(--site-raised);
   border-color: var(--site-control-border);
   transform: none;
@@ -439,6 +440,7 @@
 /* Day cards stack cleanly without outer boxed scroll trap */
 .viewport {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.875rem;
   min-width: 0;
   outline: none;
@@ -460,6 +462,7 @@
 
 .dayScroll {
   overflow-x: auto;
+  scroll-padding-inline-start: var(--timetable-name-width);
   scrollbar-width: thin;
   isolation: isolate;
 }
@@ -592,14 +595,18 @@
 }
 
 /* Player rows */
+.workspace .table tbody tr {
+  --timetable-row-divider: var(--site-border);
+}
+.workspace .table tbody tr:last-child {
+  --timetable-row-divider: transparent;
+}
 .workspace .table tbody th {
   height: var(--timetable-row-height);
   padding: 0.25rem 0.5rem;
-  border-bottom: 1px solid var(--site-border);
-}
-.workspace .table tbody tr:last-child th,
-.workspace .table tbody tr:last-child td {
-  border-bottom: 0;
+  box-shadow:
+    inset 0 -1px var(--timetable-row-divider),
+    1px 0 var(--site-border);
 }
 
 .playerChip {
@@ -663,10 +670,12 @@
 .workspace .table tbody td {
   height: var(--timetable-row-height);
   background: var(--timetable-track-bg);
-  border-bottom: 1px solid var(--site-border);
+  box-shadow: inset 0 -1px var(--timetable-row-divider);
 }
 .workspace .table tbody td[data-hour="true"] {
-  border-inline-start: 1px solid var(--timetable-gridline);
+  box-shadow:
+    inset 0 -1px var(--timetable-row-divider),
+    inset 1px 0 var(--timetable-gridline);
 }
 .workspace .table tbody td[data-col-hover="true"] {
   background: var(--tt-col-hover);
@@ -932,7 +941,7 @@
   .workspace.workspace .iconButton,
   .help summary,
   .workspace.workspace .saveButton,
-  .workspace.workspace .weekDays > button,
+  .workspace.workspace .weekDays button,
   .workspace.workspace .brushChip {
     min-height: 2.75rem;
   }
@@ -941,6 +950,9 @@
     width: 2.75rem;
     min-width: 2.75rem;
     height: 2.75rem;
+  }
+  .hoverReadout {
+    display: none;
   }
 }
 

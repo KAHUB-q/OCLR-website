@@ -220,7 +220,12 @@ export function AvailabilityDayGrid({
                       title={label}
                       aria-label={canEditCell ? undefined : label}
                       onPointerEnter={
-                        onHoverIndex ? () => onHoverIndex(index) : undefined
+                        onHoverIndex
+                          ? (event) => {
+                              if (event.pointerType === "mouse")
+                                onHoverIndex(index);
+                            }
+                          : undefined
                       }
                     >
                       {canEditCell ? (

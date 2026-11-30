@@ -210,7 +210,9 @@ for (const theme of ["light", "dark"]) {
     });
     expect(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
       ),
     ).toBe(true);
     await page.screenshot({
@@ -646,7 +648,9 @@ for (const theme of ["light", "dark"]) {
     await page.goto(`/schedule-selection?captain&theme=${theme}`);
     expect(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
       ),
     ).toBe(true);
     const shortcuts = page.getByRole("group", { name: "Week", exact: true });

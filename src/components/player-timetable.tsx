@@ -16,11 +16,7 @@ import {
   seasonIntervalLimit,
   type SeasonAvailabilityInterval,
 } from "@/lib/player-workspace-model";
-import {
-  displayTimeZone,
-  localDateTime,
-  zonedInstants,
-} from "@/lib/edition-time";
+import { displayTimeZone, localDateTime } from "@/lib/edition-time";
 import {
   cellState,
   daySlots,
@@ -85,7 +81,7 @@ export function PlayerTimetable({
   const [validation, setValidation] = useState("");
   const drag = useRef<Drag | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const weekDaysRef = useRef<HTMLDivElement>(null);
+  const weekDayScrollRef = useRef<HTMLDivElement>(null);
   const { save, busy, message, failed, unconfirmed } = useWorkspaceSave(
     availabilityWrite,
     slug,
@@ -109,16 +105,20 @@ export function PlayerTimetable({
   );
   useEffect(() => {
     const root = viewportRef.current;
-    const strip = weekDaysRef.current;
+    const strip = weekDayScrollRef.current;
     if (!root || !strip) return;
     const align = () => {
       const selected = strip.querySelector<HTMLButtonElement>(
         'button[aria-pressed="true"]',
       );
-      if (selected)
-        strip.scrollLeft = weekView
-          ? 0
-          : selected.offsetLeft - strip.clientWidth + selected.clientWidth;
+      if (weekView) strip.scrollLeft = 0;
+      else if (selected) {
+        const left = selected.offsetLeft;
+        const right = left + selected.offsetWidth;
+        if (left < strip.scrollLeft) strip.scrollLeft = left;
+        else if (right > strip.scrollLeft + strip.clientWidth)
+          strip.scrollLeft = right - strip.clientWidth;
+      }
       const dayNodes = weekView
         ? [...root.querySelectorAll<HTMLElement>("[data-day]")]
         : [
@@ -151,19 +151,15 @@ export function PlayerTimetable({
           const width = column.getBoundingClientRect().width;
           const nameWidth =
             day.querySelector("thead th")?.getBoundingClientRect().width ?? 0;
-          const desired =
-            scroller.scrollLeft +
+          const leadingSpace = Math.min(
+            2 * width,
+            Math.max(0, scroller.clientWidth - nameWidth - width),
+          );
+          scroller.scrollLeft +=
             column.getBoundingClientRect().left -
             scroller.getBoundingClientRect().left -
             nameWidth -
-            width * 2;
-          scroller.scrollLeft = Math.max(
-            0,
-            Math.floor(
-              Math.min(scroller.scrollWidth - scroller.clientWidth, desired) /
-                Math.max(1, width),
-            ) * width,
-          );
+            leadingSpace;
         }
       }
     };
@@ -191,11 +187,9 @@ export function PlayerTimetable({
     mixed: tr("Partly filled or mixed states"),
   };
   const goToDate = (date: string) => {
-    const instant = zonedInstants(
-      `${selectableTimetableDate(date)}T12:00`,
-      timeZone,
-    )[0];
-    if (instant) setAnchor(instant);
+    setAnchor(
+      timetableScrollInstant(anchor, selectableTimetableDate(date), timeZone),
+    );
   };
   const commit = (next: SeasonAvailabilityInterval[], base = intervals) => {
     if (JSON.stringify(next) === JSON.stringify(base)) return;
@@ -326,12 +320,7 @@ export function PlayerTimetable({
               {tr("Today")}
             </button>
           </div>
-          <div
-            ref={weekDaysRef}
-            className={styles.weekDays}
-            role="group"
-            aria-label={tr("Week")}
-          >
+          <div className={styles.weekDays} role="group" aria-label={tr("Week")}>
             <button
               type="button"
               className="secondary"
@@ -340,23 +329,25 @@ export function PlayerTimetable({
             >
               {tr("Overview")}
             </button>
-            {dates.map(({ date }) => (
-              <button
-                key={date}
-                type="button"
-                className="secondary"
-                aria-label={dateLabel(date)}
-                title={dateLabel(date)}
-                aria-pressed={!weekView && selectedDate === date}
-                onClick={() => {
-                  setWeekView(false);
-                  goToDate(date);
-                }}
-              >
-                <span>{weekdayShort(date)}</span>
-                <strong>{monthDay(date)}</strong>
-              </button>
-            ))}
+            <div className={styles.weekDayScroll} ref={weekDayScrollRef}>
+              {dates.map(({ date }) => (
+                <button
+                  key={date}
+                  type="button"
+                  className="secondary"
+                  aria-label={dateLabel(date)}
+                  title={dateLabel(date)}
+                  aria-pressed={!weekView && selectedDate === date}
+                  onClick={() => {
+                    setWeekView(false);
+                    goToDate(date);
+                  }}
+                >
+                  <span>{weekdayShort(date)}</span>
+                  <strong>{monthDay(date)}</strong>
+                </button>
+              ))}
+            </div>
           </div>
           <div className={styles.tools}>
             <fieldset className={styles.zone}>

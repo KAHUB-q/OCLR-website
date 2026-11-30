@@ -4,7 +4,7 @@ import { InfoNote } from "@/components/info-note";
 
 import { useAppTranslations } from "@/i18n/shared";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { dateTimeDraft, localDateTime } from "@/lib/edition-time";
 
 export function ZonedDateInput({
@@ -15,6 +15,7 @@ export function ZonedDateInput({
   onValidityChange,
   optional = false,
   hideEmptyError = false,
+  trailingAction,
 }: {
   label: string;
   value: string | null;
@@ -23,6 +24,7 @@ export function ZonedDateInput({
   onValidityChange: (valid: boolean) => void;
   optional?: boolean;
   hideEmptyError?: boolean;
+  trailingAction?: ReactNode;
 }) {
   const tr = useAppTranslations();
 
@@ -153,6 +155,7 @@ export function ZonedDateInput({
             </button>
           )}
         </div>
+        {trailingAction}
       </div>
       {result.candidates.length > 1 && (
         <label className="field zoned-offset">

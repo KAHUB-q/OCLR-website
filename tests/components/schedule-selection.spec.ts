@@ -103,9 +103,32 @@ test("the collapsed calendar can set a proposal without changing timetable entri
   await expect(date).toHaveValue("2026-11-01");
   await expect(time).toHaveValue(chosenTime);
   await page.getByRole("button", { name: "Add proposed time" }).click();
-  await page
-    .getByLabel("Proposed time 2: date", { exact: true })
-    .fill("2026-11-01");
+  const secondDate = page.getByLabel("Proposed time 2: date", { exact: true });
+  await expect(secondDate).toHaveValue("");
+  const [populated, blank] = await page
+    .locator(".schedule-time-drafts .zoned-date-fields")
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        Array.from(
+          row.querySelectorAll("input, .zoned-date-zone, button"),
+          (field) => {
+            const { x, y, width, height } = field.getBoundingClientRect();
+            return { x, width, centerY: y + height / 2 };
+          },
+        ),
+      ),
+    );
+  expect(populated).toHaveLength(4);
+  expect(blank).toHaveLength(4);
+  populated.forEach(({ x, width }, index) => {
+    expect(blank[index].x).toBeCloseTo(x);
+    expect(blank[index].width).toBeCloseTo(width);
+  });
+  if (!isMobile) {
+    for (const row of [populated, blank])
+      row.forEach(({ centerY }) => expect(centerY).toBeCloseTo(row[0].centerY));
+  }
+  await secondDate.fill("2026-11-01");
   const alternative = page.getByLabel("Proposed time 2: time (HH:mm)", {
     exact: true,
   });

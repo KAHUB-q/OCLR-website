@@ -285,34 +285,35 @@ function FixtureEditor({
           <h3 id={proposalHeading}>{tr("Propose a new start")}</h3>
           <div className="schedule-time-drafts">
             {drafts.map(({ id, value }, index) => (
-              <div className="schedule-time-draft" key={id}>
-                <ZonedDateInput
-                  hideEmptyError
-                  label={
-                    index === 0
-                      ? tr("Proposed start")
-                      : tr("Proposed time {value0}", { value0: index + 1 })
-                  }
-                  value={value}
-                  timeZone={f.timeZone}
-                  onChange={(next) => editDraft(id, { value: next })}
-                  onValidityChange={(valid) => editDraft(id, { valid })}
-                />
-                {drafts.length > 1 && (
-                  <button
-                    type="button"
-                    className="secondary"
-                    aria-label={tr("Remove proposed time {value0}", {
-                      value0: index + 1,
-                    })}
-                    onClick={() =>
-                      setDrafts((rows) => rows.filter((row) => row.id !== id))
-                    }
-                  >
-                    {tr("Remove")}
-                  </button>
-                )}
-              </div>
+              <ZonedDateInput
+                key={id}
+                hideEmptyError
+                label={
+                  index === 0
+                    ? tr("Proposed start")
+                    : tr("Proposed time {value0}", { value0: index + 1 })
+                }
+                value={value}
+                timeZone={f.timeZone}
+                onChange={(next) => editDraft(id, { value: next })}
+                onValidityChange={(valid) => editDraft(id, { valid })}
+                trailingAction={
+                  drafts.length > 1 && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-label={tr("Remove proposed time {value0}", {
+                        value0: index + 1,
+                      })}
+                      onClick={() =>
+                        setDrafts((rows) => rows.filter((row) => row.id !== id))
+                      }
+                    >
+                      {tr("Remove")}
+                    </button>
+                  )
+                }
+              />
             ))}
           </div>
           {!distinct && (

@@ -10,6 +10,14 @@ import { ConfirmMutation } from "./confirm-mutation";
 import { jsonMutationRequest } from "./json-mutation-request";
 import { PendingButtonLabel } from "./pending-button-label";
 
+type ScheduleState = {
+  roundId: string;
+  pending?: boolean;
+  preview?: GroupSchedulePreview;
+  error?: string;
+  saved?: boolean;
+};
+
 export function GroupScheduler({
   slug,
   stageId,
@@ -29,14 +37,17 @@ export function GroupScheduler({
 }) {
   const tr = useAppTranslations();
   const formId = useId();
-  const [roundId, setRoundId] = useState(rounds[0]?.id ?? "");
+  const [schedule, setSchedule] = useState<ScheduleState>({
+    roundId: rounds[0]?.id ?? "",
+  });
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [times, setTimes] = useState<string[]>([...defaultGroupScheduleTimes]);
-  const [preview, setPreview] = useState<GroupSchedulePreview | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const { roundId, pending = false, preview, error, saved } = schedule;
+  const selectedRoundId = rounds.some((round) => round.id === roundId)
+    ? roundId
+    : (rounds[0]?.id ?? "");
+  if (selectedRoundId !== roundId) setSchedule({ roundId: selectedRoundId });
   const url = `/api/admin/tournaments/${slug}/matches`;
   const timeSlots = times.filter(Boolean);
   const duplicateTimes = new Set(timeSlots).size !== timeSlots.length;
@@ -52,7 +63,7 @@ export function GroupScheduler({
   const canPreview =
     !disabled &&
     !pending &&
-    rounds.some((round) => round.id === roundId) &&
+    roundId &&
     startDate &&
     endDate &&
     !invertedDates &&
@@ -63,10 +74,9 @@ export function GroupScheduler({
   async function previewSchedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canPreview) return;
-    setPending(true);
-    setPreview(null);
-    setError("");
-    setSaved(false);
+    const request = { roundId, pending: true };
+    setSchedule(request);
+    let result: ScheduleState;
     try {
       const response = await jsonMutationRequest(url, {
         ...fields,
@@ -74,16 +84,18 @@ export function GroupScheduler({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      setPreview(data);
+      result = { roundId, preview: data };
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "The action could not be completed.",
-      );
-    } finally {
-      setPending(false);
+      result = {
+        roundId,
+        error:
+          failure instanceof Error
+            ? failure.message
+            : "The action could not be completed.",
+      };
     }
+    // A refresh may have selected a different round while this request was in flight.
+    setSchedule((current) => (current === request ? result : current));
   }
 
   return (
@@ -105,11 +117,9 @@ export function GroupScheduler({
           id={formId}
           className="form-stack"
           onSubmit={previewSchedule}
-          onChange={() => {
-            setPreview(null);
-            setError("");
-            setSaved(false);
-          }}
+          onChange={() =>
+            setSchedule((current) => ({ roundId: current.roundId }))
+          }
         >
           <fieldset
             className="form-stack staff-readonly-fields"
@@ -119,7 +129,9 @@ export function GroupScheduler({
               <span>{tr("Competition round")}</span>
               <select
                 value={roundId}
-                onChange={(event) => setRoundId(event.target.value)}
+                onChange={(event) =>
+                  setSchedule({ roundId: event.target.value })
+                }
               >
                 {!rounds.length && (
                   <option value="">{tr("No rounds configured")}</option>
@@ -215,8 +227,9 @@ export function GroupScheduler({
               loadingFeedback="button"
               disabled={!canPreview}
               onSuccess={() => {
-                setPreview(null);
-                setSaved(true);
+                setSchedule((current) =>
+                  current === schedule ? { roundId, saved: true } : current,
+                );
               }}
             />
           )}

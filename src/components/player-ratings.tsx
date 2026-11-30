@@ -6,33 +6,46 @@ import { PlayerClassBadge } from "./player-class-badge";
 import Link from "./pending-link";
 import { useAppTranslations } from "@/i18n/shared";
 import type { RatingSnapshot } from "@/lib/rating-snapshot";
+import styles from "./round-ratings.module.css";
 export function PlayerRatings({
   report,
   slug,
   historical = false,
   compact = false,
+  inRound = false,
 }: {
   report: RatingSnapshot;
   slug: string;
   historical?: boolean;
   compact?: boolean;
+  inRound?: boolean;
 }) {
   const tr = useAppTranslations();
+  const methodology = (
+    <p className="muted small">
+      {tr(
+        "MRA combines 70% ERA and 30% DRA. Higher is better. No star weighting is applied.",
+      )}
+    </p>
+  );
+  const interpretation = (
+    <p className="muted small">
+      {tr(
+        "Player evaluations describe this comparison group only; they do not change draft Tiers or award eligibility.",
+      )}
+    </p>
+  );
   return (
     <section
-      className={compact ? "stack" : "section-space stack"}
+      className={
+        inRound ? styles.report : compact ? "stack" : "section-space stack"
+      }
       aria-label={tr("YumuRating")}
     >
-      {!compact && (
+      {!compact && !inRound && (
         <>
           <h2>{tr("YumuRating")}</h2>
-          <InfoNote>
-            <p className="muted small">
-              {tr(
-                "MRA combines 70% ERA and 30% DRA. Higher is better. No star weighting is applied.",
-              )}
-            </p>
-          </InfoNote>
+          <InfoNote>{methodology}</InfoNote>
         </>
       )}
       <p className="muted small">
@@ -42,15 +55,7 @@ export function PlayerRatings({
           value1: report.playerCount,
         })}
       </p>
-      {!compact && (
-        <InfoNote>
-          <p className="muted small">
-            {tr(
-              "Player evaluations describe this comparison group only; they do not change draft Tiers or award eligibility.",
-            )}
-          </p>
-        </InfoNote>
-      )}
+      {!compact && !inRound && <InfoNote>{interpretation}</InfoNote>}
       {report.issues.length ? (
         <p role="status" className="notice">
           {tr("Rating unavailable; approved score data needs review.")}
@@ -133,6 +138,13 @@ export function PlayerRatings({
             </details>
           )}
         </>
+      )}
+      {inRound && (
+        <details className={styles.notes}>
+          <summary>{tr("Notes")}</summary>
+          {methodology}
+          {interpretation}
+        </details>
       )}
     </section>
   );

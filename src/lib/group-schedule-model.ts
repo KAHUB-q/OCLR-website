@@ -54,24 +54,35 @@ function canPlay(day: ScheduleDay, match: Pairing) {
   );
 }
 
-function assignWeekend(days: ScheduleDay[], pending: Pairing[]) {
-  function fitAll(index: number): boolean {
-    if (index === pending.length) return true;
-    const match = pending[index];
+type Placement = { match: Pairing; days: ScheduleDay[] };
+const maxPlacementChecks = 1_000_000;
+
+function fitAll(placements: Placement[]) {
+  let checks = 0;
+  function place(index: number): boolean {
+    if (index === placements.length) return true;
+    const { match, days } = placements[index];
     for (const day of days) {
+      if (++checks > maxPlacementChecks) return false;
       if (day.matches.length === day.slots.length || !canPlay(day, match))
         continue;
       day.matches.push(match);
-      if (fitAll(index + 1)) return true;
+      if (place(index + 1)) return true;
       day.matches.pop();
     }
     return false;
   }
+  return place(0);
+}
 
+function assignWeekend(days: ScheduleDay[], pending: Pairing[]) {
   // Two days with up to three starts each: try alternate days only when
   // the entire remainder could fit this weekend (at most six pairings).
   const capacity = days.reduce((sum, day) => sum + day.slots.length, 0);
-  if (pending.length <= Math.min(capacity, 6) && fitAll(0)) {
+  if (
+    pending.length <= Math.min(capacity, 6) &&
+    fitAll(pending.map((match) => ({ match, days })))
+  ) {
     pending.length = 0;
     return;
   }
@@ -82,6 +93,26 @@ function assignWeekend(days: ScheduleDay[], pending: Pairing[]) {
       day.matches.push(pending.splice(next, 1)[0]);
     }
   }
+}
+
+function retryAcrossWeekends(days: ScheduleDay[], pending: Pairing[]) {
+  const pairings = [...pending, ...days.flatMap((day) => day.matches)];
+  const capacity = days.reduce((sum, day) => sum + day.slots.length, 0);
+  if (
+    pairings.length > capacity ||
+    pairings.length * days.length > maxPlacementChecks
+  )
+    return false;
+
+  for (const day of days) day.matches = [];
+  // A constrained pairing gets first choice of its playable dates. Only
+  // the tentative assignments are cleared; existing bookings stay in busyTeams.
+  const placements = pairings.map((match) => ({
+    match,
+    days: days.filter((day) => canPlay(day, match)),
+  }));
+  placements.sort((a, b) => a.days.length - b.days.length);
+  return fitAll(placements);
 }
 
 export function planGroupSchedule({
@@ -153,7 +184,7 @@ export function planGroupSchedule({
       "Choose a round with enough fixture positions for the group schedule.",
     );
 
-  const planned: (Pairing & { scheduledAt: string; position: number })[] = [];
+  const availableDays: ScheduleDay[] = [];
   const start = Date.parse(`${startDate}T00:00:00Z`);
   const end = Date.parse(`${endDate}T00:00:00Z`);
   const orderedTimes = [...times].sort();
@@ -180,20 +211,18 @@ export function planGroupSchedule({
       });
     }
     assignWeekend(days, pending);
-    for (const day of days) {
-      day.matches.forEach((match, index) =>
-        planned.push({
-          ...match,
-          scheduledAt: day.slots[index],
-          position: ++position,
-        }),
-      );
-    }
+    availableDays.push(...days.filter((day) => day.slots.length));
   }
-  if (pending.length)
+  if (pending.length && !retryAcrossWeekends(availableDays, pending))
     throw new HttpError(
       400,
       "Could not fit all matches with one match per team per day. Extend the date range or adjust match times.",
     );
-  return planned;
+  return availableDays.flatMap((day) =>
+    day.matches.map((match, index) => ({
+      ...match,
+      scheduledAt: day.slots[index],
+      position: ++position,
+    })),
+  );
 }

@@ -110,7 +110,6 @@ export function ScheduleAvailabilityTable({
     if (hoveredIndex === null) return null;
     const slot = slots[hoveredIndex];
     if (!slot) return null;
-    const endTime = slots[hoveredIndex + 1]?.time ?? "24:00";
     let avail = 0;
     let unsure = 0;
     let unavail = 0;
@@ -121,7 +120,7 @@ export function ScheduleAvailabilityTable({
       else if (state === "unavailable") unavail += 1;
     }
     return {
-      timeRange: `${slot.time}–${endTime} ${slot.offset}`,
+      timeRange: slot.timeRange,
       avail,
       unsure,
       unavail,

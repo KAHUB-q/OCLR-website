@@ -42,9 +42,24 @@ function makeDaySlots(date: string, timeZone: string) {
     hourCycle: "h23",
     timeZoneName: "shortOffset",
   });
+  function wallClock(instant: number) {
+    const parts = formatter.formatToParts(instant);
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((p) => p.type === type)!.value;
+    return {
+      date: `${part("year")}-${part("month")}-${part("day")}`,
+      time: `${part("hour")}:${part("minute")}`,
+      offset: normalizeUtcOffset(part("timeZoneName")),
+    };
+  }
   const noon = Date.parse(`${date}T12:00:00Z`);
-  const slots: { start: string; end: string; time: string; offset: string }[] =
-    [];
+  const slots: {
+    start: string;
+    end: string;
+    time: string;
+    offset: string;
+    timeRange: string;
+  }[] = [];
   // Enumerate real instants, retaining both repeated hours and skipping missing
   // hours. Quarter-hour offsets (e.g. Kathmandu) retain :00/:30 wall times.
   for (
@@ -52,18 +67,23 @@ function makeDaySlots(date: string, timeZone: string) {
     instant < noon + 30 * 3600000;
     instant += 15 * 60000
   ) {
-    const parts = formatter.formatToParts(instant);
-    const part = (type: string) => parts.find((p) => p.type === type)!.value;
-    if (
-      `${part("year")}-${part("month")}-${part("day")}` !== date ||
-      !["00", "30"].includes(part("minute"))
-    )
+    const start = wallClock(instant);
+    if (start.date !== date || !["00", "30"].includes(start.time.slice(3)))
       continue;
+    const endInstant = instant + slotMilliseconds;
+    const end = wallClock(endInstant);
+    const endTime =
+      end.date !== date && end.time === "00:00" ? "24:00" : end.time;
+    const startLabel =
+      start.offset === end.offset
+        ? start.time
+        : `${start.time} ${start.offset}`;
     slots.push({
       start: new Date(instant).toISOString(),
-      end: new Date(instant + slotMilliseconds).toISOString(),
-      time: `${part("hour")}:${part("minute")}`,
-      offset: normalizeUtcOffset(part("timeZoneName")),
+      end: new Date(endInstant).toISOString(),
+      time: start.time,
+      offset: start.offset,
+      timeRange: `${startLabel}–${endTime} ${end.offset}`,
     });
   }
   return slots;

@@ -6,6 +6,11 @@ const weekendDays = [6, 7];
 
 type Group = { name: string; teamIds: readonly string[] };
 type Pairing = { group: string; homeTeamId: string; awayTeamId: string };
+type ScheduleDay = {
+  slots: string[];
+  busyTeams: ReadonlySet<string>;
+  matches: Pairing[];
+};
 type ExistingMatch = {
   roundId: string;
   position: number;
@@ -39,6 +44,44 @@ function roundRobin(group: Group) {
 const dayMs = 86_400_000;
 function monday(date: number) {
   return date - ((new Date(date).getUTCDay() + 6) % 7) * dayMs;
+}
+
+function canPlay(day: ScheduleDay, match: Pairing) {
+  return [match.homeTeamId, match.awayTeamId].every(
+    (team) =>
+      !day.busyTeams.has(team) &&
+      !day.matches.some((m) => m.homeTeamId === team || m.awayTeamId === team),
+  );
+}
+
+function assignWeekend(days: ScheduleDay[], pending: Pairing[]) {
+  function fitAll(index: number): boolean {
+    if (index === pending.length) return true;
+    const match = pending[index];
+    for (const day of days) {
+      if (day.matches.length === day.slots.length || !canPlay(day, match))
+        continue;
+      day.matches.push(match);
+      if (fitAll(index + 1)) return true;
+      day.matches.pop();
+    }
+    return false;
+  }
+
+  // Two days with up to three starts each: try alternate days only when
+  // the entire remainder could fit this weekend (at most six pairings).
+  const capacity = days.reduce((sum, day) => sum + day.slots.length, 0);
+  if (pending.length <= Math.min(capacity, 6) && fitAll(0)) {
+    pending.length = 0;
+    return;
+  }
+  for (const day of days) {
+    while (day.matches.length < day.slots.length) {
+      const next = pending.findIndex((match) => canPlay(day, match));
+      if (next < 0) break;
+      day.matches.push(pending.splice(next, 1)[0]);
+    }
+  }
 }
 
 export function planGroupSchedule({
@@ -119,25 +162,32 @@ export function planGroupSchedule({
     week <= end && pending.length;
     week += 7 * dayMs
   ) {
+    const days: ScheduleDay[] = [];
     for (const weekday of weekendDays) {
       const day = week + (weekday - 1) * dayMs;
       if (day < start || day > end) continue;
       const date = new Date(day).toISOString().slice(0, 10);
-      const busyTeams = busyTeamsByDate.get(date) ?? new Set<string>();
+      const slots: string[] = [];
       for (const time of orderedTimes) {
-        const next = pending.findIndex(
-          ({ homeTeamId, awayTeamId }) =>
-            !busyTeams.has(homeTeamId) && !busyTeams.has(awayTeamId),
-        );
-        if (next < 0) break;
         const [scheduledAt] = zonedInstants(`${date}T${time}`, timeZone);
-        if (!scheduledAt || reservedSlots.has(Date.parse(scheduledAt) / 60_000))
-          continue;
-        const [match] = pending.splice(next, 1);
-        busyTeams.add(match.homeTeamId);
-        busyTeams.add(match.awayTeamId);
-        planned.push({ ...match, scheduledAt, position: ++position });
+        if (scheduledAt && !reservedSlots.has(Date.parse(scheduledAt) / 60_000))
+          slots.push(scheduledAt);
       }
+      days.push({
+        slots,
+        busyTeams: busyTeamsByDate.get(date) ?? new Set(),
+        matches: [],
+      });
+    }
+    assignWeekend(days, pending);
+    for (const day of days) {
+      day.matches.forEach((match, index) =>
+        planned.push({
+          ...match,
+          scheduledAt: day.slots[index],
+          position: ++position,
+        }),
+      );
     }
   }
   if (pending.length)

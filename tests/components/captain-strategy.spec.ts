@@ -99,14 +99,9 @@ test("saves the whole plan across mod filters and keeps opponents' edits separat
     .filter({ hasText: matchNoteName });
   await expect(matchNote).toBeHidden();
   await expect(mapNote).toBeHidden();
-  await radioGroup("NM1").getByText("Ban", { exact: true }).click();
-  await mapSummary.press("Enter");
-  await mapNote.fill("Opening ban");
-  await mapSummary.click();
-  await expect(mapNote).toBeHidden();
-  await expect(
-    page.getByText("Opening ban", { exact: true }).filter({ visible: true }),
-  ).toBeVisible();
+  const nmAction = radioGroup("NM1");
+  const ban = nmAction.getByText("Ban", { exact: true });
+  await nmAction.getByText("Pick", { exact: true }).click();
   const lineupToggle = page.getByRole("button", {
     name: "NM1 · Starting lineup",
     exact: true,
@@ -126,6 +121,26 @@ test("saves the whole plan across mod filters and keeps opponents' edits separat
   await expect(tierOne).toBeDisabled();
   await expect(tierOne).not.toBeChecked();
   await expect(tierTwo).toBeChecked();
+  await ban.click();
+  await expect(lineupToggle).toBeDisabled();
+  await expect(lineupToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(ex).toBeHidden();
+  await expect(tierTwo).toBeHidden();
+  const nmRow = page.getByRole("listitem").filter({ has: nmAction });
+  await expect(nmRow).not.toContainText("Yuki", { useInnerText: true });
+  await expect(lineupToggle).toHaveText("Starting lineup");
+  await mapSummary.press("Enter");
+  await mapNote.fill("Opening ban");
+  await mapSummary.click();
+  await expect(mapNote).toBeHidden();
+  await expect(
+    page.getByText("Opening ban", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  await nmAction.getByText("Unmarked", { exact: true }).click();
+  await lineupToggle.click();
+  await expect(ex).toBeChecked();
+  await expect(tierTwo).toBeChecked();
+  await ban.click();
   await page.getByRole("tab", { name: "HR", exact: true }).click();
   await radioGroup("HR1").getByText("Pick", { exact: true }).click();
   const selector = page.getByRole("combobox", { name: "Match", exact: true });

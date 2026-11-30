@@ -34,6 +34,8 @@ export function CaptainStrategyMap({
   const tr = useAppTranslations();
   const id = useId();
   const [panel, setPanel] = useState<"lineup" | "note" | null>(null);
+  const banned = plan.action === "ban";
+  const lineupOpen = !banned && panel === "lineup";
   const slot = slotLabel(entry.category, entry.position);
   const { bg, color } = slotModInfo(slot);
   const url = beatmapLinks(entry.beatmapId, null).web;
@@ -85,7 +87,10 @@ export function CaptainStrategyMap({
                 name={`${id}-action`}
                 checked={plan.action === action}
                 disabled={busy || readOnly}
-                onChange={() => onChange({ ...plan, action })}
+                onChange={() => {
+                  if (action === "ban" && panel === "lineup") setPanel(null);
+                  onChange({ ...plan, action });
+                }}
               />
               <span>{actionLabels[action]}</span>
             </label>
@@ -95,14 +100,15 @@ export function CaptainStrategyMap({
           <button
             type="button"
             aria-label={lineupLabel}
-            aria-expanded={panel === "lineup"}
+            disabled={banned}
+            aria-expanded={lineupOpen}
             aria-controls={`${id}-lineup`}
             onClick={() => setPanel(panel === "lineup" ? null : "lineup")}
           >
             <SheetIcon kind="lineup" />
             {tr("Starting lineup")}
-            {players.length > 0 && <b>{players.length}</b>}
-            {plan.ex && <em>EX</em>}
+            {!banned && players.length > 0 && <b>{players.length}</b>}
+            {!banned && plan.ex && <em>EX</em>}
           </button>
           <button
             type="button"
@@ -117,7 +123,7 @@ export function CaptainStrategyMap({
           </button>
         </div>
       </div>
-      {players.length > 0 && panel !== "lineup" && (
+      {!banned && players.length > 0 && !lineupOpen && (
         <p className={styles.rowSummary}>
           <SheetIcon kind="lineup" />
           {players.map((member) => member.username).join(" · ")}
@@ -129,18 +135,14 @@ export function CaptainStrategyMap({
           <span className={styles.excerpt}>{plan.note}</span>
         </p>
       )}
-      <div
-        className={styles.editor}
-        id={`${id}-lineup`}
-        hidden={panel !== "lineup"}
-      >
+      <div className={styles.editor} id={`${id}-lineup`} hidden={!lineupOpen}>
         <div className={styles.lineupHeading}>
           <strong>{tr("Starting lineup")}</strong>
           <label className={styles.exToggle}>
             <input
               type="checkbox"
               checked={plan.ex}
-              disabled={busy || readOnly}
+              disabled={busy || readOnly || banned}
               onChange={(e) => changeEx(e.target.checked)}
             />{" "}
             EX
@@ -158,7 +160,7 @@ export function CaptainStrategyMap({
                   type="checkbox"
                   aria-label={member.username}
                   checked={selected}
-                  disabled={busy || readOnly || excluded}
+                  disabled={busy || readOnly || banned || excluded}
                   onChange={(e) =>
                     onChange({
                       ...plan,

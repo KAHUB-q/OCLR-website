@@ -26,7 +26,9 @@ mark each slot **Ban** or **Pick**, write notes beside individual maps, and
 save an overall plan. Open a map’s **Starting lineup** to select team members
 and set EX. Turning on EX clears the captain and Tier 1 from that map’s lineup
 and keeps the other selected players. Close the editor to see the chosen names
-beside the map. The **Save strategy** button saves lineups, EX and notes together.
+beside the map. Marking a map **Ban** closes and disables its lineup.
+Switching back to **Pick** or **Unmarked** restores access to the same players
+and EX setting. The **Save strategy** button saves lineups, EX and notes together.
 Each team has its own private plan for each fixture,
 opponent and pool. Changing the Mod filter keeps edits for the other maps.
 

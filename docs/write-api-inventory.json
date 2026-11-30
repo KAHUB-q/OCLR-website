@@ -604,6 +604,20 @@
     }
   },
   {
+    "route": "/api/admin/tournaments/{edition}/pickem/fixtures",
+    "source": "src/app/api/admin/tournaments/[edition]/pickem/fixtures/route.ts",
+    "methods": {
+      "POST": {
+        "status": "documented",
+        "operationId": "bulkOpenPickemWindows",
+        "access": "browser",
+        "consumers": [
+          "src/components/pickem-admin.tsx"
+        ]
+      }
+    }
+  },
+  {
     "route": "/api/admin/tournaments/{edition}/pickem/settings",
     "source": "src/app/api/admin/tournaments/[edition]/pickem/settings/route.ts",
     "methods": {

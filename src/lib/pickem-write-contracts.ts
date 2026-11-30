@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   pickemAdminBody,
+  pickemBulkOpenBody,
+  pickemBulkOpenMaxBytes,
   pickemOutcomes,
   pickemPickBody,
   pickemScore,
@@ -89,4 +91,18 @@ export const commandPickemWindowWrite = {
     scoreEnabled: z.boolean(),
     voidReason: z.string().nullable(),
   }),
+} as const satisfies WriteApiOperation;
+
+export const bulkOpenPickemWindowsWrite = {
+  ...admin,
+  id: "bulkOpenPickemWindows",
+  path: "/api/admin/tournaments/{edition}/pickem/fixtures",
+  method: "POST",
+  maxBodyBytes: pickemBulkOpenMaxBytes,
+  request: pickemBulkOpenBody,
+  summary: "Open predictions for the selected matches",
+  description:
+    "Requires configure_tournament in this edition. Each published match uses its scheduled start as the prediction deadline. The whole selection is rejected if any match is ineligible or has changed.",
+  successDescription: "Number of prediction windows opened in the transaction.",
+  response: z.strictObject({ opened: z.number().int().positive() }),
 } as const satisfies WriteApiOperation;

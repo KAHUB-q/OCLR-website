@@ -143,6 +143,7 @@ import {
 } from "../src/lib/write-api-contract";
 
 import {
+  bulkOpenPickemWindowsWrite,
   changePickemSettingsWrite,
   commandPickemWindowWrite,
   savePickemWrite,
@@ -233,6 +234,7 @@ const operations: readonly WriteApiOperation[] = [
   placeChessPixelWrite,
   moderateChessWrite,
   changePickemSettingsWrite,
+  bulkOpenPickemWindowsWrite,
   commandPickemWindowWrite,
   savePickemWrite,
 ];

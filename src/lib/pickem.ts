@@ -40,6 +40,7 @@ import {
   pickemRules,
   pickemScoringVersion,
   type pickemAdminBody,
+  type pickemBulkOpenBody,
   type pickemPickBody,
 } from "./pickem-model";
 import type {
@@ -877,6 +878,102 @@ export async function pickemAdminRead(slug: string, actor: User) {
   });
 }
 
+function openingWindow(
+  slug: string,
+  fixture: typeof fixtures.$inferSelect,
+  projected: PublicFixture | undefined,
+  rules: Awaited<ReturnType<typeof roundRules>>,
+  closesAt: Date | null,
+  scoreEnabled: boolean,
+): typeof pickemWindows.$inferInsert {
+  if (
+    !projected?.confirmed ||
+    projected.stage === "exhibition" ||
+    !rules ||
+    !fixture.homeTeamId ||
+    !fixture.awayTeamId ||
+    fixture.status !== "scheduled" ||
+    projected.result ||
+    !fixture.scheduledAt ||
+    !closesAt ||
+    closesAt <= new Date() ||
+    closesAt > fixture.scheduledAt
+  ) {
+    throw new PickemError(
+      400,
+      "pickem_cannot_open",
+      "Choose an eligible match and a deadline before it starts.",
+    );
+  }
+  return {
+    editionSlug: slug,
+    fixtureId: fixture.id,
+    roundId: fixture.roundId,
+    homeTeamId: fixture.homeTeamId,
+    awayTeamId: fixture.awayTeamId,
+    rules: pickemRules(rules),
+    ruleVersion: rules.version,
+    scoringVersion: pickemScoringVersion,
+    scoreEnabled,
+    closesAt,
+  };
+}
+
+export async function bulkOpenPickemFixtures(
+  slug: string,
+  actor: User,
+  input: z.infer<typeof pickemBulkOpenBody>,
+) {
+  assertUserWriteChannel();
+  return db().transaction(async (tx) => {
+    // Serialize against single-window commands, fixture edits and settings.
+    await lockEdition(tx, slug, "update");
+    await assertCapability(actor, "configure_tournament", slug, tx);
+    await requireEdition(slug, tx, false);
+    const ids = input.fixtures.map((item) => item.fixtureId.toLowerCase());
+    const [existing] = await tx
+      .select({ id: pickemWindows.id })
+      .from(pickemWindows)
+      .where(
+        and(
+          eq(pickemWindows.editionSlug, slug),
+          inArray(pickemWindows.fixtureId, ids),
+          isNull(pickemWindows.voidReason),
+        ),
+      )
+      .limit(1);
+    if (existing) throw stale();
+    const publicMatches = new Map(
+      (await publicCompetition(slug, tx))?.fixtures.map((item) => [
+        item.id,
+        item,
+      ]),
+    );
+    const rules = new Map<string, Awaited<ReturnType<typeof roundRules>>>();
+    const values = [];
+    for (const { fixtureId, fixtureVersion } of input.fixtures) {
+      const fixture = await matchRow(tx, slug, fixtureId);
+      if (fixture.version !== fixtureVersion) throw stale();
+      if (!rules.has(fixture.roundId))
+        rules.set(fixture.roundId, await roundRules(tx, slug, fixture.roundId));
+      values.push(
+        openingWindow(
+          slug,
+          fixture,
+          publicMatches.get(fixture.id),
+          rules.get(fixture.roundId) ?? null,
+          fixture.scheduledAt,
+          input.scoreEnabled,
+        ),
+      );
+    }
+    const opened = await tx.insert(pickemWindows).values(values).returning();
+    for (const window of opened)
+      await audit(tx, actor, slug, "open", null, window);
+    return { opened: opened.length };
+  });
+}
+
 export async function commandPickemFixture(
   slug: string,
   actor: User,
@@ -911,39 +1008,18 @@ export async function commandPickemFixture(
         (item) => item.id === fixtureId,
       );
       const rules = await roundRules(tx, slug, fixture.roundId);
-      const requested = new Date(command.closesAt);
-      if (
-        !projected?.confirmed ||
-        projected.stage === "exhibition" ||
-        !rules ||
-        !fixture.homeTeamId ||
-        !fixture.awayTeamId ||
-        fixture.status !== "scheduled" ||
-        projected.result ||
-        !fixture.scheduledAt ||
-        requested <= new Date() ||
-        requested > fixture.scheduledAt
-      ) {
-        throw new PickemError(
-          400,
-          "pickem_cannot_open",
-          "Choose an eligible match and a deadline before it starts.",
-        );
-      }
       const [after] = await tx
         .insert(pickemWindows)
-        .values({
-          editionSlug: slug,
-          fixtureId,
-          roundId: fixture.roundId,
-          homeTeamId: fixture.homeTeamId,
-          awayTeamId: fixture.awayTeamId,
-          rules: pickemRules(rules),
-          ruleVersion: rules.version,
-          scoringVersion: pickemScoringVersion,
-          scoreEnabled: command.scoreEnabled,
-          closesAt: requested,
-        })
+        .values(
+          openingWindow(
+            slug,
+            fixture,
+            projected,
+            rules,
+            new Date(command.closesAt),
+            command.scoreEnabled,
+          ),
+        )
         .returning();
       await audit(tx, actor, slug, command.action, null, after);
       return after;

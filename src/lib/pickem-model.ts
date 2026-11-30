@@ -109,6 +109,20 @@ export const pickemAdminBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("close"), ...windowVersion }).strict(),
   z.object({ action: z.literal("void"), ...windowVersion }).strict(),
 ]);
+export const pickemBulkOpenLimit = 100;
+export const pickemBulkOpenMaxBytes = 16_384;
+export const pickemBulkOpenBody = z.strictObject({
+  fixtures: z
+    .array(z.strictObject({ fixtureId: uuid, fixtureVersion: version }))
+    .min(1)
+    .max(pickemBulkOpenLimit)
+    .refine(
+      (items) =>
+        new Set(items.map((item) => item.fixtureId.toLowerCase())).size ===
+        items.length,
+    ),
+  scoreEnabled: z.boolean(),
+});
 
 export function pickemReturnPath(value: string | null) {
   if (

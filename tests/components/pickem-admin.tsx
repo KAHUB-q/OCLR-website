@@ -8,7 +8,12 @@ import { PickemAdmin } from "../../src/components/pickem-admin";
 import en from "../../messages/en";
 import "../../src/app/globals.css";
 
-const active = new URLSearchParams(location.search).has("active");
+const query = new URLSearchParams(location.search);
+const active = query.has("active");
+const rules = {
+  series: { type: "first_to", wins: 5 },
+  tiedMapPolicy: "require_replay",
+} as const;
 
 createRoot(document.getElementById("root")!).render(
   <AppRouterContext value={{ refresh() {} } as AppRouterInstance}>
@@ -32,10 +37,7 @@ createRoot(document.getElementById("root")!).render(
               away: "Away",
               reason: null,
               lastVoid: null,
-              rules: {
-                series: { type: "first_to", wins: 5 },
-                tiedMapPolicy: "require_replay",
-              },
+              rules,
               window: active
                 ? {
                     id: "window",
@@ -48,6 +50,23 @@ createRoot(document.getElementById("root")!).render(
                   }
                 : null,
             },
+            ...(query.has("bulk")
+              ? [2, 3, 4].map((number) => ({
+                  id: `fixture-${number}`,
+                  label: `M${number}`,
+                  roundId: number === 3 ? "semi" : "round",
+                  round: number === 3 ? "Semi-final" : "Final",
+                  fixtureVersion: number + 3,
+                  timeZone: "Asia/Taipei",
+                  scheduledAt: "2040-01-06T20:00:00+08:00",
+                  home: "Home",
+                  away: "Away",
+                  reason: number === 4 ? ("started" as const) : null,
+                  lastVoid: null,
+                  rules,
+                  window: null,
+                }))
+              : []),
           ],
         }}
       />

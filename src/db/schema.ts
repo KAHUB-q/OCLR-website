@@ -2435,6 +2435,11 @@ export const captainStrategyMaps = pgTable(
     category: mappoolCategory("category").notNull(),
     action: text("action").$type<"ban" | "pick" | "neutral">().notNull(),
     note: text("note").notNull(),
+    ex: boolean("ex").notNull().default(false),
+    playerIds: bigint("player_ids", { mode: "number" })
+      .array()
+      .notNull()
+      .default(sql`'{}'::bigint[]`),
   },
   (t) => [
     primaryKey({ columns: [t.planId, t.entryId] }),

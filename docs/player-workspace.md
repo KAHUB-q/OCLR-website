@@ -23,7 +23,11 @@ Appointed captains can open **Ban/Pick workbench** from **My team** or the
 captain sidebar. Select a published matchup to load its linked, published
 mappool, or choose another published pool in the same edition. Captains can
 mark each slot **Ban** or **Pick**, write notes beside individual maps, and
-save an overall plan. Each team has its own private plan for each fixture,
+save an overall plan. Open a map’s **Starting lineup** to select team members
+and set EX. Turning on EX clears the captain and Tier 1 from that map’s lineup
+and keeps the other selected players. Close the editor to see the chosen names
+beside the map. The **Save strategy** button saves lineups, EX and notes together.
+Each team has its own private plan for each fixture,
 opponent and pool. Changing the Mod filter keeps edits for the other maps.
 
 ## Practice sheet

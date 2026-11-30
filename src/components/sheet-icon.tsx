@@ -16,7 +16,9 @@ export function SheetIcon({
     | "copy"
     | "upload"
     | "download"
-    | "shield";
+    | "shield"
+    | "note"
+    | "lineup";
 }) {
   return (
     <svg
@@ -31,7 +33,14 @@ export function SheetIcon({
       aria-hidden="true"
       focusable="false"
     >
-      {kind === "shield" ? (
+      {kind === "note" ? (
+        <path d="M13.5 5.5 18 10m-13 5L15.6 4.4a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4ZM13 20h7" />
+      ) : kind === "lineup" ? (
+        <>
+          <circle cx="9" cy="8" r="3" />
+          <path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5.3a3 3 0 0 1 0 5.4M18 14a5 5 0 0 1 3 4.6V20" />
+        </>
+      ) : kind === "shield" ? (
         <path d="M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6Z M12 8v4m0 3h.01" />
       ) : kind === "upload" || kind === "download" ? (
         <>

@@ -14246,7 +14246,7 @@
       "post": {
         "operationId": "saveCaptainStrategy",
         "summary": "Save the captain's private Ban/Pick plan for one fixture and pool",
-        "description": "Requires a direct browser session and the participating team's current captain in a published edition. Each map must belong to the selected published pool. Supply the observed opponent, pool version and plan version (0 for a new plan). Submit the complete notes and map choices. Repeat the same request key and payload to confirm an uncertain save.",
+        "description": "Requires a direct browser session and the participating team's current captain in a published edition. Each map must belong to the selected published pool. Supply the observed opponent, pool version and plan version (0 for a new plan). Send includesLineups=true and provide ex and playerIds on every included map to replace the full plan. Each selected osu! user ID must identify a different member of the current team. EX excludes captains and Tier 1 players. Older clients can still save choices and notes for plans without lineups. Repeat the same request key and payload to confirm an uncertain save.",
         "security": [
           {
             "browserSession": []
@@ -14312,6 +14312,10 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "includesLineups": {
+                    "type": "boolean",
+                    "const": true
+                  },
                   "notes": {
                     "type": "string",
                     "maxLength": 2000
@@ -14337,6 +14341,17 @@
                         "note": {
                           "type": "string",
                           "maxLength": 500
+                        },
+                        "ex": {
+                          "type": "boolean"
+                        },
+                        "playerIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
                         }
                       },
                       "required": [
@@ -14391,7 +14406,7 @@
             }
           },
           "400": {
-            "description": "Invalid strategy input or duplicate map entry.",
+            "description": "Invalid strategy, map selection, or lineup.",
             "content": {
               "application/json": {
                 "schema": {

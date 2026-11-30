@@ -58,10 +58,10 @@ export const captainStrategyWrite = {
   request: captainStrategyCommandSchema,
   summary: "Save the captain's private Ban/Pick plan for one fixture and pool",
   description:
-    "Requires a direct browser session and the participating team's current captain in a published edition. Each map must belong to the selected published pool. Supply the observed opponent, pool version and plan version (0 for a new plan). Submit the complete notes and map choices. Repeat the same request key and payload to confirm an uncertain save.",
+    "Requires a direct browser session and the participating team's current captain in a published edition. Each map must belong to the selected published pool. Supply the observed opponent, pool version and plan version (0 for a new plan). Send includesLineups=true and provide ex and playerIds on every included map to replace the full plan. Each selected osu! user ID must identify a different member of the current team. EX excludes captains and Tier 1 players. Older clients can still save choices and notes for plans without lineups. Repeat the same request key and payload to confirm an uncertain save.",
   errors: {
     ...errors,
-    400: "Invalid strategy input or duplicate map entry.",
+    400: "Invalid strategy, map selection, or lineup.",
     404: "The edition, fixture, opponent, or published pool is unavailable.",
     413: "The request is too large.",
     415: "A JSON request is required.",

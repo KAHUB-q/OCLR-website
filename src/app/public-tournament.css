@@ -1597,12 +1597,15 @@ html[data-appearance]
 .map-review-score {
   color: var(--site-accent);
 }
-.map-review-stars label:is(:hover, [data-selected="true"]) > span {
-  background: var(--site-surface);
+@media (hover: hover) {
+  .map-review-stars:enabled label:hover > span {
+    background: var(--site-surface);
+    color: var(--site-accent);
+  }
 }
 .map-review-stars label:has(input:focus-visible) > span {
   outline: 2px solid var(--site-accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 @media (max-width: 30rem) {
   .map-review-dialog > header :is(h2, .muted) {

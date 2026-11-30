@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import {
@@ -58,6 +59,31 @@ const router = {
   prefetch() {},
   bfcacheId: "synthetic",
 } as AppRouterInstance;
+const initialRounds = [
+  { id: "00000000-0000-4000-8000-000000000020", name: "Group matches" },
+];
+function GroupsFixture() {
+  const [rounds, setRounds] = useState(
+    params.has("empty-rounds") ? [] : initialRounds,
+  );
+  useEffect(() => {
+    function refresh(event: Event) {
+      setRounds((event as CustomEvent<typeof initialRounds>).detail);
+    }
+    window.addEventListener("synthetic-rounds", refresh);
+    return () => window.removeEventListener("synthetic-rounds", refresh);
+  }, []);
+  return (
+    <StageGroups
+      slug="synthetic"
+      stage={stage}
+      data={{ teams }}
+      scheduling={
+        params.has("schedule") ? { rounds, timeZone: "Asia/Taipei" } : undefined
+      }
+    />
+  );
+}
 createRoot(document.getElementById("root")!).render(
   <AppRouterContext.Provider value={router}>
     <NextIntlClientProvider
@@ -70,24 +96,7 @@ createRoot(document.getElementById("root")!).render(
           <main className="container">
             <h1>Group assignment</h1>
             <section className={styles.groups}>
-              <StageGroups
-                slug="synthetic"
-                stage={stage}
-                data={{ teams }}
-                scheduling={
-                  params.has("schedule")
-                    ? {
-                        rounds: [
-                          {
-                            id: "00000000-0000-4000-8000-000000000020",
-                            name: "Group matches",
-                          },
-                        ],
-                        timeZone: "Asia/Taipei",
-                      }
-                    : undefined
-                }
-              />
+              <GroupsFixture />
             </section>
           </main>
         </div>

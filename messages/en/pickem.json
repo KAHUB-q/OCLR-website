@@ -47,6 +47,7 @@
   "m716adad9c05b": "Total predictions",
   "m7351ca702a1e": "Pick deadline",
   "m73beea09fa25": "This match has already started.",
+  "m74a2655ebc2a": "{count, plural, one {# person has predicted} other {# people have predicted}}",
   "m798baf06ec6a": "Picks closed",
   "m7b3f674b625e": "Pagination",
   "m7ba530875b77": "Publish the teams and match first.",

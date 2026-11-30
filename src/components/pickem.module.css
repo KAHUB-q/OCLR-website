@@ -507,7 +507,23 @@
 }
 
 /* Schedule & deadline timestamps */
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.85rem;
+}
+
+.predictionCount {
+  color: var(--site-muted);
+  font-size: var(--text-label);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
 .times {
+  flex: 1 1 14rem;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

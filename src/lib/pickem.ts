@@ -13,7 +13,17 @@ import {
   tournamentStages,
   users,
 } from "@/db/schema";
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+} from "drizzle-orm";
 import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { User } from "./auth/sessions";
@@ -208,7 +218,7 @@ function project(
   userId?: number,
   previous?: Map<string, PickemTeam>,
   group?: PickemGroup | null,
-): PickemFixture | null {
+): Omit<PickemFixture, "predictionCount"> | null {
   const samePair = aligned(window, fixture);
   const home =
     samePair || !previous
@@ -357,6 +367,24 @@ export async function pickemRead(
         picksByWindow.set(pick.windowId, bucket);
       }
     }
+    const guestCounts = new Map<string, number>();
+    if (!actor && windows.length) {
+      // Before reveal, a guest only needs a total. Keep names and outcomes out
+      // of this query and use the same read snapshot as the card projection.
+      const counts = await db()
+        .select({ windowId: pickemPicks.windowId, total: count() })
+        .from(pickemPicks)
+        .innerJoin(pickemWindows, eq(pickemWindows.id, pickemPicks.windowId))
+        .where(
+          and(
+            eq(pickemWindows.editionSlug, slug),
+            isNull(pickemWindows.voidReason),
+          ),
+        )
+        .groupBy(pickemPicks.windowId);
+      for (const { windowId, total } of counts)
+        guestCounts.set(windowId, total);
+    }
 
     const previousTeams =
       actor &&
@@ -423,7 +451,13 @@ export async function pickemRead(
       if (!card || (!actor && card.status !== "open" && !card.distribution))
         continue;
       if (card.status === "void" && !card.mine) continue;
-      cards.push(card);
+      cards.push({
+        ...card,
+        predictionCount:
+          card.status === "void"
+            ? null
+            : (guestCounts.get(window.id) ?? picks.length),
+      });
       if (!rounds.has(card.roundId))
         rounds.set(card.roundId, {
           id: card.roundId,

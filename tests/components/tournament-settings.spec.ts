@@ -30,6 +30,14 @@ test("confirming input method text leaves the time zone choice open", async ({
   await search.press("Enter");
   await expect(trigger).toBeFocused();
   await expect(trigger).toContainText("Asia/Tokyo");
+
+  await trigger.click();
+  await search.fill("Etc/GMT-5");
+  await expect(
+    page.getByRole("option", { name: "UTC+5", exact: true }),
+  ).toBeVisible();
+  await search.press("Enter");
+  await expect(trigger).toContainText("UTC+5");
 });
 
 test("conflict refresh retains the name draft and adopts the saved coaching setting", async ({

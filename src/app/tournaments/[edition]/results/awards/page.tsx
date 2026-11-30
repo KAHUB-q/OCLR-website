@@ -1,3 +1,4 @@
+import { displayTimeZone } from "@/lib/edition-time";
 import { Avatar } from "@/components/avatar";
 import { AwardPolicy } from "@/components/award-policy";
 import { AwardTable } from "@/components/award-table";
@@ -63,7 +64,7 @@ async function Issue271Page({
                 dateStyle: "medium",
                 timeStyle: "short",
               }).format(new Date(release.endsAt))}{" "}
-              · {release.timeZone}
+              · {displayTimeZone(release.timeZone)}
             </p>
             {release.stale ? (
               <p role="status">{tr("Source changed; review required.")}</p>

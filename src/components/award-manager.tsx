@@ -1,5 +1,6 @@
 "use client";
 
+import { displayTimeZone } from "@/lib/edition-time";
 import { InfoNote } from "@/components/info-note";
 
 import { LoadingRegion } from "./loading-region";
@@ -111,7 +112,9 @@ export function AwardManager({ initial }: { initial: Data }) {
               </select>
             </label>
           </ReadOnlyFields>
-          <p className="muted small">{data.edition.timeZone}</p>
+          <p className="muted small">
+            {displayTimeZone(data.edition.timeZone)}
+          </p>
           {weeks.map((week, index) => (
             <ReadOnlyFields key={week.number}>
               <fieldset>

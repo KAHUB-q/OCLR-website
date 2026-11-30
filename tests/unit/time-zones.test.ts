@@ -37,6 +37,12 @@ describe("searchable IANA choices", () => {
     expect(searchTimeZones(zones, "Invalid/Zone")).toEqual([]);
     expect(searchTimeZones(zones, "+05:00")).toEqual([]);
   });
+  it("labels saved GMT aliases in UTC and finds them by label or identifier", () => {
+    const zones = ["GMT", "Etc/GMT+5", "Etc/GMT-8"];
+    expect(zones.map(timeZoneLabel)).toEqual(["UTC", "UTC-5", "UTC+8"]);
+    expect(searchTimeZones(zones, "UTC-5")).toEqual(["Etc/GMT+5"]);
+    expect(searchTimeZones(zones, "Etc/GMT-8")).toEqual(["Etc/GMT-8"]);
+  });
   it("uses the full bundled snapshot if enumeration is unavailable", () => {
     const spy = vi.spyOn(Intl, "supportedValuesOf").mockImplementation(() => {
       throw new Error("unavailable");

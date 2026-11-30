@@ -1,3 +1,4 @@
+import { createUtcOffsetFormatter } from "./edition-time";
 import { appearances } from "./preferences";
 import { eligibilityLimitsSchema } from "./eligibility-model";
 import { z } from "zod";
@@ -316,19 +317,6 @@ export function enrollmentState(
     return "upcoming";
   return "open";
 }
-export function createUtcOffsetFormatter(timeZone: string) {
-  const formatter = new Intl.DateTimeFormat("en", {
-    timeZone,
-    timeZoneName: "shortOffset",
-  });
-  return (value: string | Date) =>
-    formatter
-      .formatToParts(new Date(value))
-      .find((part) => part.type === "timeZoneName")!
-      .value.replace(/^GMT/, "UTC")
-      .replace(/^UTC[+-]0(?::00)?$/, "UTC");
-}
-
 export function formatDate(
   value: string | Date | null,
   timeZone: string,

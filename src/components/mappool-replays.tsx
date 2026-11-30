@@ -568,8 +568,8 @@ export function MappoolReplays({
                           hour: "2-digit",
                           minute: "2-digit",
                           timeZone: "UTC",
-                          timeZoneName: "short",
                         })}
+                        {" (UTC)"}
                       </time>
                       {" · "}
                       {tr("{value0} KiB", {

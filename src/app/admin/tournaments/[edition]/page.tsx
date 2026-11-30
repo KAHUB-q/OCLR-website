@@ -1,3 +1,4 @@
+import { displayTimeZone } from "@/lib/edition-time";
 import { getAppTranslations } from "@/i18n/server";
 import { registrationStateLabel } from "@/i18n/registration-state";
 import { authorizedPage } from "@/lib/auth/page";
@@ -160,7 +161,7 @@ async function Issue271Page({
               )}
               <p className="registration-timezone">
                 {tr("Time zone: ")}
-                {row.timeZone}
+                {displayTimeZone(row.timeZone)}
               </p>
             </div>
             {data && (

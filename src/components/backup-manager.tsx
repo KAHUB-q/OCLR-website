@@ -204,8 +204,9 @@ export function BackupManager() {
                         hour: "2-digit",
                         minute: "2-digit",
                         second: "2-digit",
-                        timeZoneName: "short",
+                        timeZone: "UTC",
                       })}
+                      {" (UTC)"}
                     </time>
                     <code className={styles.id}>{job.id}</code>
                   </div>

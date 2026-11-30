@@ -83,8 +83,13 @@ function ScoreFields({
   onChange: (score: ScoreSelection) => void;
 }) {
   const tr = useAppTranslations();
-  const home = score?.homeWins ?? null;
   const rules = card.scoreRules!;
+  const winningScore =
+    rules.series.type === "first_to" ? rules.series.wins : null;
+  const fixedHome = outcome === "home" ? winningScore : null;
+  const fixedAway = outcome === "away" ? winningScore : null;
+  const home = fixedHome ?? score?.homeWins ?? null;
+  const away = fixedAway ?? score?.awayWins ?? null;
   const max =
     rules.series.type === "first_to" ? rules.series.wins : rules.series.count;
   const range = Array.from({ length: max + 1 }, (_, n) => n);
@@ -92,7 +97,12 @@ function ScoreFields({
     range.filter((awayWins) =>
       legalPickemScore(rules, outcome, { homeWins, awayWins }),
     );
-  const available = range.filter((homeWins) => awayFor(homeWins).length > 0);
+  const availableHome =
+    fixedHome === null
+      ? range.filter((homeWins) => awayFor(homeWins).length > 0)
+      : [fixedHome];
+  const availableAway =
+    fixedAway !== null ? [fixedAway] : home === null ? [] : awayFor(home);
 
   return (
     <div className={styles.scoreBox}>
@@ -102,10 +112,10 @@ function ScoreFields({
           <span className={styles.scoreTeam}>{card.home.name}</span>
           <select
             value={home ?? ""}
+            disabled={fixedHome !== null}
             onChange={(event) => {
               const chosen =
                 event.target.value === "" ? null : Number(event.target.value);
-              const away = score?.awayWins;
               onChange(
                 chosen === null
                   ? null
@@ -119,8 +129,8 @@ function ScoreFields({
               );
             }}
           >
-            <option value="">{tr("Map wins")}</option>
-            {available.map((wins) => (
+            {fixedHome === null && <option value="">{tr("Map wins")}</option>}
+            {availableHome.map((wins) => (
               <option key={wins} value={wins}>
                 {wins}
               </option>
@@ -130,8 +140,8 @@ function ScoreFields({
         <label>
           <span className={styles.scoreTeam}>{card.away.name}</span>
           <select
-            value={score?.awayWins ?? ""}
-            disabled={home === null}
+            value={away ?? ""}
+            disabled={fixedAway !== null || home === null}
             onChange={(event) => {
               if (home === null) return;
               const value = event.target.value;
@@ -141,8 +151,8 @@ function ScoreFields({
               });
             }}
           >
-            <option value="">{tr("Map wins")}</option>
-            {(home === null ? [] : awayFor(home)).map((wins) => (
+            {fixedAway === null && <option value="">{tr("Map wins")}</option>}
+            {availableAway.map((wins) => (
               <option key={wins} value={wins}>
                 {wins}
               </option>

@@ -855,21 +855,31 @@ export function MatchReviewPanel({
               ? tr("Exhibition sides")
               : tr("Official teams and scoring rules")}
           </h2>
-          {context.teams.map((t) => (
-            <div key={t.id}>
-              <h3>{t.name}</h3>
-              <p>
-                {t.members
-                  .map((m) => `${m.username} (${m.osuId})`)
-                  .join(" · ") ||
-                  (context.fixture.openExhibition
-                    ? tr(
-                        "Open participation; sides follow each game’s recorded red and blue colors.",
-                      )
-                    : tr("No published roster"))}
-              </p>
-            </div>
-          ))}
+          <div className={styles.officialTeams}>
+            {context.teams.map((team) => (
+              <div key={team.id} className={styles.officialTeam}>
+                <h3>{team.name}</h3>
+                {team.members.length ? (
+                  <ul className={styles.officialRoster}>
+                    {team.members.map((member) => (
+                      <li key={member.osuId}>
+                        <span>{member.username}</span>
+                        <span className={styles.rosterId}>#{member.osuId}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted small">
+                    {context.fixture.openExhibition
+                      ? tr(
+                          "Open participation; sides follow each game’s recorded red and blue colors.",
+                        )
+                      : tr("No published roster")}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
           {context.round.stage === "exhibition" ? (
             <p className="muted">
               {tr(
@@ -877,7 +887,7 @@ export function MatchReviewPanel({
               )}
             </p>
           ) : (
-            <details>
+            <details className={styles.officialRules}>
               <summary>{tr("Configured round scoring rules")}</summary>
               {context.round.scoringRules ? (
                 <pre className="rules-json">

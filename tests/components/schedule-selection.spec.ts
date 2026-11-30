@@ -85,6 +85,10 @@ test("the collapsed calendar can set a proposal without changing timetable entri
   const disclosure = page.locator(".schedule-calendar-disclosure > summary");
   const date = page.getByLabel("Proposed start: date", { exact: true });
   const time = page.getByLabel("Proposed start: time (HH:mm)", { exact: true });
+  const zoneLabels = page.locator(".schedule-proposal-form .zoned-date-zone");
+  await expect(page.locator(".schedule-official-start")).toContainText(
+    "Asia/Taipei (UTC+8)",
+  );
   await expect(date).toBeVisible();
   await expect(page.locator(".schedule-calendar-root")).toHaveCount(0);
   await disclosure.press("Enter");
@@ -105,6 +109,10 @@ test("the collapsed calendar can set a proposal without changing timetable entri
   await page.getByRole("button", { name: "Add proposed time" }).click();
   const secondDate = page.getByLabel("Proposed time 2: date", { exact: true });
   await expect(secondDate).toHaveValue("");
+  await expect(zoneLabels).toHaveText([
+    "Asia/Taipei (UTC+8)",
+    "Asia/Taipei (UTC+8)",
+  ]);
   const [populated, blank] = await page
     .locator(".schedule-time-drafts .zoned-date-fields")
     .evaluateAll((rows) =>
@@ -151,4 +159,22 @@ test("the collapsed calendar can set a proposal without changing timetable entri
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("an entered proposal uses its own offset across a clock change", async ({
+  page,
+}) => {
+  await page.goto("/schedule-selection?fixture&captain&dst");
+  const label = page.locator(".schedule-proposal-form .zoned-date-zone");
+  await expect(page.locator(".schedule-official-start")).toContainText(
+    "America/New_York (UTC-5)",
+  );
+  await expect(label).toHaveText("America/New_York (UTC-5)");
+  await page
+    .getByLabel("Proposed start: date", { exact: true })
+    .fill("2026-07-01");
+  await page
+    .getByLabel("Proposed start: time (HH:mm)", { exact: true })
+    .fill("20:00");
+  await expect(label).toHaveText("America/New_York (UTC-4)");
 });

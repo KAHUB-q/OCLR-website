@@ -114,7 +114,7 @@ const schedule: ScheduleWorkspace = {
       roundId: "00000000-0000-4000-8000-000000000003",
       roundName: "Synthetic round",
       version: 1,
-      timeZone: "Asia/Taipei",
+      timeZone: params.has("dst") ? "America/New_York" : "Asia/Taipei",
       scheduledAt: intervals[0].start,
       eligible: true,
       home: "Synthetic home",

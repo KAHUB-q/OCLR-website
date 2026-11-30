@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useAppTranslations } from "@/i18n/shared";
+import { createUtcOffsetFormatter } from "@/lib/editions";
 import type { ScheduleWorkspace } from "@/lib/schedule-reads";
 import type { ScheduleStatus } from "@/lib/schedule-model";
 import { activeSchedule, maxScheduleProposalTimes } from "@/lib/schedule-model";
@@ -81,6 +82,13 @@ function FixtureEditor({
       dateStyle: "medium",
       timeStyle: "short",
     }).format(new Date(value));
+  const formatOffset = createUtcOffsetFormatter(f.timeZone);
+  const timeZoneLabel = (instant: string | null) => {
+    const reference = instant ?? f.scheduledAt;
+    return reference && f.timeZone !== "UTC"
+      ? `${f.timeZone} (${formatOffset(reference)})`
+      : f.timeZone;
+  };
   const canCaptain = data.captain && f.participant;
   const canPropose =
     f.eligible && canCaptain && (!request || request.status === "waiting");
@@ -178,7 +186,7 @@ function FixtureEditor({
           ) : (
             tr("Match time TBA")
           )}
-          <span className="muted small">{f.timeZone}</span>
+          <span className="muted small">{timeZoneLabel(f.scheduledAt)}</span>
         </div>
       </div>
       {!!f.sameStart.length && (
@@ -295,6 +303,7 @@ function FixtureEditor({
                 }
                 value={value}
                 timeZone={f.timeZone}
+                formatTimeZoneLabel={timeZoneLabel}
                 onChange={(next) => editDraft(id, { value: next })}
                 onValidityChange={(valid) => editDraft(id, { valid })}
                 trailingAction={

@@ -15,6 +15,7 @@ export function ZonedDateInput({
   onValidityChange,
   optional = false,
   hideEmptyError = false,
+  formatTimeZoneLabel,
   trailingAction,
 }: {
   label: string;
@@ -24,6 +25,7 @@ export function ZonedDateInput({
   onValidityChange: (valid: boolean) => void;
   optional?: boolean;
   hideEmptyError?: boolean;
+  formatTimeZoneLabel?: (instant: string | null) => string;
   trailingAction?: ReactNode;
 }) {
   const tr = useAppTranslations();
@@ -83,7 +85,7 @@ export function ZonedDateInput({
           Math.floor(Date.parse(value) / 60000),
     ) ?? draft.offset;
   const offset =
-    result.value && timeZone !== "UTC"
+    !formatTimeZoneLabel && result.value && timeZone !== "UTC"
       ? new Intl.DateTimeFormat(tr.locale, {
           timeZone,
           timeZoneName: "longOffset",
@@ -140,8 +142,8 @@ export function ZonedDateInput({
             />
           </label>
           <span id={`${id}-help`} className="zoned-date-zone muted small">
-            {timeZone}
-            {offset ? ` (${offset})` : ""}
+            {formatTimeZoneLabel?.(result.value ?? null) ??
+              (offset ? `${timeZone} (${offset})` : timeZone)}
           </span>
           {optional && (
             <button

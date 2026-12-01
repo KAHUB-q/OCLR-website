@@ -85,6 +85,57 @@ function scheduleNoticeCopy(
   }
 }
 
+function captainMentions(recipientUids: string[]) {
+  return {
+    ...(recipientUids.length > 0 && {
+      content: recipientUids.map((uid) => `<@${uid}>`).join(" "),
+    }),
+    allowed_mentions: {
+      parse: [],
+      ...(recipientUids.length > 0 && { users: recipientUids }),
+    },
+  };
+}
+
+export function discordMatchReminder(input: {
+  locale: Locale;
+  origin: string;
+  slug: string;
+  fixtureId: string;
+  roundName: string;
+  label: string;
+  home: string;
+  away: string;
+  scheduledAt: Date;
+  recipientUids: string[];
+}) {
+  const tr = discordTranslator(input.locale);
+  const start = Math.floor(input.scheduledAt.getTime() / 1000);
+  return {
+    ...captainMentions(input.recipientUids),
+    embeds: [
+      {
+        title: tr("Match starting soon"),
+        url: new URL(
+          `/tournaments/${encodeURIComponent(input.slug)}/matches/${encodeURIComponent(input.fixtureId)}`,
+          input.origin,
+        ).href,
+        color: proposalColor,
+        description: [
+          `${plain(input.roundName, 60)} · ${plain(input.label, 45)}`,
+          `**${plain(input.home, 70)} vs ${plain(input.away, 70)}**`,
+        ].join("\n"),
+        fields: [
+          {
+            name: tr("Official start"),
+            value: `<t:${start}:F> · <t:${start}:R>`,
+          },
+        ],
+      },
+    ],
+  };
+}
+
 export function discordScheduleMessage(input: {
   origin: string;
   slug: string;
@@ -120,13 +171,7 @@ export function discordScheduleMessage(input: {
   const timestamp = (iso: string) =>
     `<t:${Math.floor(Date.parse(iso) / 1000)}:F>`;
   return {
-    ...(recipientUids.length > 0 && {
-      content: recipientUids.map((uid) => `<@${uid}>`).join(" "),
-    }),
-    allowed_mentions: {
-      parse: [],
-      ...(recipientUids.length > 0 && { users: recipientUids }),
-    },
+    ...captainMentions(recipientUids),
     embeds: [
       {
         title: copy.title,

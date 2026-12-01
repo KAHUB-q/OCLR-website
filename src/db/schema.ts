@@ -1342,6 +1342,9 @@ export const fixtures = pgTable(
       "fixture_away_source_pair",
       sql`(${t.awaySourceId} IS NULL AND ${t.awaySourceOutcome} IS NULL) OR (${t.awaySourceId} IS NOT NULL AND ${t.awaySourceOutcome} IS NOT NULL AND ${t.awaySourceOutcome} IN ('winner', 'loser'))`,
     ),
+    index("fixtures_reminder_time_idx")
+      .on(t.scheduledAt)
+      .where(sql`${t.publishedAt} IS NOT NULL AND ${t.status} = 'scheduled'`),
     index("fixtures_public_schedule_idx").on(
       t.editionSlug,
       t.publishedAt,
@@ -3480,6 +3483,30 @@ export const discordResultSettings = pgTable(
       AND (NOT ${t.enabled} OR ${t.sealedUrl} IS NOT NULL)
     `,
     ),
+  ],
+);
+
+export const discordMatchReminders = pgTable(
+  "discord_match_reminders",
+  {
+    fixtureId: uuid("fixture_id")
+      .notNull()
+      .references(() => fixtures.id, { onDelete: "cascade" }),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+    status: text("status", { enum: discordDeliveryStatuses }).notNull(),
+    failure: text("failure", { enum: discordDeliveryFailures }),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.fixtureId, t.scheduledAt] }),
+    index("discord_match_reminders_active_idx")
+      .on(t.status, t.scheduledAt)
+      .where(sql`${t.status} IN ('pending', 'sending')`),
   ],
 );
 

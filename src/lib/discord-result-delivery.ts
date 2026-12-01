@@ -11,6 +11,7 @@ import {
   type WebhookFetch,
   type WebhookOutcome,
 } from "./discord-webhook-delivery";
+import { drainMatchReminders } from "./discord-match-reminders";
 import { drainDiscordProposals } from "./discord-schedule-delivery";
 import { getPublicEdition } from "./content";
 import { remoteMode } from "./data-source";
@@ -241,6 +242,7 @@ export function startDiscordResultDelivery() {
       const outcomes = await Promise.allSettled([
         drainDiscordResults(),
         drainDiscordProposals(),
+        drainMatchReminders(),
       ]);
       if (outcomes.some((result) => result.status === "rejected"))
         console.error(

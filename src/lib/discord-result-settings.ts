@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import {
+  discordMatchReminders,
   discordResultDeliveries,
   discordResultSettings,
   discordScheduleDeliveries,
@@ -30,6 +31,7 @@ import {
 import { HttpError } from "./http-error";
 import { inReadChannel } from "./read-channel";
 
+type DeliveryKind = DiscordResultSettings["recent"][number]["kind"];
 type Transaction = Parameters<
   Parameters<ReturnType<typeof db>["transaction"]>[0]
 >[0];
@@ -62,7 +64,7 @@ async function settingsSummary(
     .select({
       fixtureId: discordResultDeliveries.fixtureId,
       fixtureLabel: fixtures.label,
-      kind: sql<"result" | "proposal">`'result'`.as("kind"),
+      kind: sql<DeliveryKind>`'result'`.as("kind"),
       status: discordResultDeliveries.status,
       failure: discordResultDeliveries.failure,
       updatedAt: discordResultDeliveries.updatedAt,
@@ -75,7 +77,7 @@ async function settingsSummary(
         .select({
           fixtureId: scheduleRequests.fixtureSnapshotId,
           fixtureLabel: scheduleRequests.label,
-          kind: sql<"result" | "proposal">`'proposal'`.as("kind"),
+          kind: sql<DeliveryKind>`'proposal'`.as("kind"),
           status: discordScheduleDeliveries.status,
           failure: discordScheduleDeliveries.failure,
           updatedAt: discordScheduleDeliveries.updatedAt,
@@ -86,6 +88,20 @@ async function settingsSummary(
           eq(scheduleRequests.id, discordScheduleDeliveries.requestId),
         )
         .where(eq(scheduleRequests.editionSlug, slug)),
+    )
+    .unionAll(
+      reader
+        .select({
+          fixtureId: discordMatchReminders.fixtureId,
+          fixtureLabel: fixtures.label,
+          kind: sql<DeliveryKind>`'reminder'`.as("kind"),
+          status: discordMatchReminders.status,
+          failure: discordMatchReminders.failure,
+          updatedAt: discordMatchReminders.updatedAt,
+        })
+        .from(discordMatchReminders)
+        .innerJoin(fixtures, eq(fixtures.id, discordMatchReminders.fixtureId))
+        .where(eq(fixtures.editionSlug, slug)),
     )
     .as("notifications");
   const recent = await reader

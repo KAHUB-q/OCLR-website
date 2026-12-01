@@ -16,13 +16,32 @@ function discordTranslator(locale: Locale) {
   );
 }
 
-export function discordResultTestMessage(locale: Locale, edition: string) {
-  const tr = discordTranslator(locale);
+function liruWebhookAppearance(origin: string) {
+  const icon = new URL("/mascot/liru/chat-icon.webp", origin).href;
   return {
+    sender: { username: "Liru", avatar_url: icon },
+    embed: { color: 0x7951ae, thumbnail: { url: icon } },
+  };
+}
+
+export function discordResultTestMessage(
+  locale: Locale,
+  edition: string,
+  origin: string,
+  kind: "result" | "proposal" = "result",
+) {
+  const tr = discordTranslator(locale);
+  const appearance = kind === "proposal" ? liruWebhookAppearance(origin) : null;
+  return {
+    ...appearance?.sender,
     allowed_mentions: { parse: [] },
     embeds: [
       {
-        title: tr("Test match result notification"),
+        ...appearance?.embed,
+        title:
+          kind === "proposal"
+            ? tr("Test reschedule notification")
+            : tr("Test match result notification"),
         description: tr(
           "This test confirms the Discord destination for {edition}.",
           { edition: plain(edition, 80) },
@@ -67,10 +86,9 @@ export function discordScheduleMessage(input: {
   const tr = discordTranslator(locale);
   const timestamp = (iso: string) =>
     `<t:${Math.floor(Date.parse(iso) / 1000)}:F>`;
-  const avatar = new URL("/mascot/liru/chat-icon.webp", origin).href;
+  const appearance = liruWebhookAppearance(origin);
   return {
-    username: "Liru",
-    avatar_url: avatar,
+    ...appearance.sender,
     allowed_mentions: { parse: [] },
     embeds: [
       {
@@ -79,8 +97,7 @@ export function discordScheduleMessage(input: {
           `/tournaments/${encodeURIComponent(slug)}/schedule/requests`,
           origin,
         ).href,
-        color: 0x7951ae,
-        thumbnail: { url: avatar },
+        ...appearance.embed,
         author: { name: plain(editionName, 80) },
         description: [
           [plain(roundName, 60), plain(fixtureLabel, 45)].join(" · "),

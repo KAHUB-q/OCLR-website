@@ -974,6 +974,13 @@
       "when": 1796111924882,
       "tag": "0138_discord_schedule_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796112394732,
+      "tag": "0139_discord_captain_channel",
+      "breakpoints": true
     }
   ]
 }

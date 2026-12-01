@@ -3,9 +3,11 @@
 In **Tournament settings → Discord notifications**, an administrator with
 configuration permission for that edition can paste an Incoming Webhook URL from
 a Discord text channel, choose the message language, and enable notifications.
-Each edition has its own destination. An empty URL field preserves the saved
-destination. Select **Remove the saved webhook** and save to clear it and turn
-notifications off. Replacing a destination cancels its pending deliveries.
+Each edition can configure two destinations, one for published results and one
+for reschedule proposals. Leave a URL field blank to keep its saved webhook.
+Select **Remove the saved webhook** in a channel’s settings to clear it and
+turn off that channel’s notifications. Replacing a destination cancels its
+pending deliveries.
 
 Once a reviewed match result is published, the website queues a Discord message
 containing the public season, round, match, teams, score and link. The site
@@ -15,9 +17,16 @@ the message. A newly enabled destination starts receiving future publications.
 
 ## Reschedule proposals
 
-Enable **Notify the channel when a captain proposes new match times** and save.
-This option starts off for each edition and uses its saved channel and language.
-It works independently of result notifications and requires no slash command registration.
+Create a webhook in the edition’s **captains’ Discord channel**. In **Tournament
+settings → Discord notifications**, paste it into **Captains’ channel webhook URL**,
+enable **Notify the channel when a captain proposes new match times**, and save.
+Use **Test captains’ channel** to verify the destination. Both destinations use
+the edition’s selected language. A captains’ channel can be configured on its
+own and requires no slash command registration.
+
+Migration `0139_discord_captain_channel` disables previous shared-channel
+proposal settings and cancels pending proposal messages. An administrator must
+explicitly save the captains’ webhook before enabling notifications again.
 
 A captain’s new proposal or counterproposal queues a Liru card with the public
 matchup, proposing team, official start and candidate times in the reader’s
@@ -44,7 +53,7 @@ published result.
 
 ## Check delivery
 
-Save the webhook and language, then select **Send test notification**. The test
+Save the webhook and language, then select **Test result channel**. The test
 works while automatic notifications are disabled. It sends a labeled message
 to the saved Discord channel without publishing a result or creating a result
 delivery. The edition audit records the test attempt without the webhook URL.

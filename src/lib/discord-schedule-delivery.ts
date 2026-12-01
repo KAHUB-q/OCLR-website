@@ -102,10 +102,10 @@ async function sendProposal(
   // Recheck both the current proposal and its edition destination immediately before the POST.
   const [active] = await db()
     .select({
-      destination: settings.destinationId,
+      destination: settings.proposalDestinationId,
       enabled: settings.proposalsEnabled,
       locale: settings.locale,
-      sealed: settings.sealedUrl,
+      sealed: settings.proposalSealedUrl,
       version: scheduleRequests.version,
       status: scheduleRequests.status,
     })
@@ -128,7 +128,7 @@ async function sendProposal(
     readDiscordWebhook(
       active.sealed,
       runtime.key,
-      `${slug}/${job.destinationId}`,
+      `${slug}/proposals/${job.destinationId}`,
     );
   if (!url) return { status: "attention", failure: "credential" };
   const team =

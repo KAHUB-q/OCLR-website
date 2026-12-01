@@ -103,6 +103,7 @@ function KnockoutForm({
   const id = useId();
   const [sourceId, setSource] = useState(sourceStages[0].id);
   const [pairing, setPairing] = useState(0);
+  const [drawnPairing, setDrawnPairing] = useState("");
   const [targetId, setTarget] = useState(rounds[0].stageId);
   const [overrides, setOverrides] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -129,6 +130,11 @@ function KnockoutForm({
           ],
         ]
       : [[[0, 1]]];
+  const pairingLabels = groupPairs.map((choice) =>
+    choice
+      .map(([a, b]) => `${groups[a].name} ${tr("vs")} ${groups[b].name}`)
+      .join(" · "),
+  );
   const availableRounds = rounds
     .filter((r) => r.stageId === targetId)
     .toSorted((a, b) => a.position - b.position);
@@ -149,6 +155,7 @@ function KnockoutForm({
     setPreview(undefined);
     setError("");
     setSaved(false);
+    setDrawnPairing("");
   }
   async function requestPreview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -207,27 +214,46 @@ function KnockoutForm({
               </select>
             </label>
           )}
-          <label className="field">
-            <span>{tr("Group pairings")}</span>
-            <select
-              value={pairing}
-              onChange={(e) => {
-                setPairing(Number(e.target.value));
-                invalidate();
-              }}
-            >
-              {groupPairs.map((choice, index) => (
-                <option key={index} value={index}>
-                  {choice
-                    .map(
-                      ([a, b]) =>
-                        `${groups[a].name} ${tr("vs")} ${groups[b].name}`,
-                    )
-                    .join(" · ")}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className={groupPairs.length > 1 ? styles.pairing : undefined}>
+            <label className="field">
+              <span>{tr("Group pairings")}</span>
+              <select
+                value={pairing}
+                onChange={(e) => {
+                  setPairing(Number(e.target.value));
+                  invalidate();
+                }}
+              >
+                {pairingLabels.map((label, index) => (
+                  <option key={index} value={index}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {groupPairs.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    const index = Math.floor(Math.random() * groupPairs.length);
+                    setPairing(index);
+                    invalidate();
+                    setDrawnPairing(pairingLabels[index]);
+                  }}
+                >
+                  {tr("Randomize group pairings")}
+                </button>
+                <output className="sr-only">
+                  {drawnPairing &&
+                    tr("Drawn group pairings {pairings}", {
+                      pairings: drawnPairing,
+                    })}
+                </output>
+              </>
+            )}
+          </div>
           {availableRounds.length !== rounds.length && (
             <label className="field">
               <span>{tr("Knockout Stage")}</span>

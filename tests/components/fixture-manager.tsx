@@ -14,6 +14,8 @@ import "../../src/app/workspace.css";
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const params = new URLSearchParams(window.location.search);
+const groupCount = Number(params.get("groups"));
 const rounds = (["knockout", "group", "exhibition"] as const).map(
   (stage, i) => ({
     stage,
@@ -58,7 +60,29 @@ const source = {
 };
 const data: FixtureWorkspace = {
   eligibleReferees: [],
-  stages: [],
+  stages: [2, 4].includes(groupCount)
+    ? [
+        {
+          id: id(11),
+          editionSlug: "synthetic",
+          kind: "group",
+          version: 1,
+          groupsPublishedAt: new Date("2026-01-01"),
+          groupConfiguration: {
+            version: id(20),
+            groups: Array.from({ length: groupCount }, (_, index) => ({
+              key: String.fromCharCode(65 + index),
+              name: String.fromCharCode(65 + index),
+              teamIds: [
+                id(200 + index * 3),
+                id(201 + index * 3),
+                id(202 + index * 3),
+              ],
+            })),
+          },
+        },
+      ]
+    : [],
   canManage: true,
   canViewAll: true,
   timeZone: "UTC",
@@ -90,7 +114,7 @@ const router = {
 } as AppRouterInstance;
 createRoot(document.getElementById("root")!).render(
   <AppRouterContext.Provider value={router}>
-    <SearchParamsContext.Provider value={new URLSearchParams()}>
+    <SearchParamsContext.Provider value={params}>
       <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
         <main className="container themed-site private-site">
           <FixtureManager slug="synthetic" data={data} />

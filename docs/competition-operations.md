@@ -40,7 +40,9 @@ After saving the groups, open **Automatic group schedule** and choose the compet
 
 In **Fixtures & results → Bracket**, open **Automatic knockout allocation**.
 Choose how to pair the published groups and map each wave to an existing
-knockout round. Each pair starts with first place versus first place in the
+knockout round. With four groups, **Randomize group pairings** draws one of
+the three possible pairings and fills the selector for the next preview.
+Each pair starts with first place versus first place in the
 winners bracket and second place versus the other group's third place in the
 losers bracket. Later fixtures refer to the corresponding match winner or loser
 and feed a single grand final. Preview and confirm to create unpublished

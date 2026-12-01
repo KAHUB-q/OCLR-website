@@ -31,6 +31,17 @@
 .preview {
   list-style: none;
 }
+.pairing {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.pairing > label {
+  flex: 0 1 18rem;
+  min-width: 0;
+}
 .preview li {
   display: grid;
   gap: 0.25rem;

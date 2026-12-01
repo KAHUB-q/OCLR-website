@@ -1,7 +1,7 @@
 "use client";
 import "../app/tournaments/[edition]/event-pages.css";
 import { selectFragment, useUrlFragment } from "./url-fragment";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAppTranslations } from "@/i18n/shared";
 import type { BracketDisplay, BracketDisplayMatch } from "@/lib/bracket-model";
 import { progressionColumns } from "@/lib/bracket-routing";
@@ -10,9 +10,14 @@ import { buildGroupLookup } from "@/lib/group-tone";
 import type { PublicGroup } from "@/lib/public-competition";
 import { BracketColumns } from "./bracket-columns";
 import { GroupStandings } from "./public-matches";
-import { ArchivePoolStage } from "./archive-pool-stage";
+import {
+  ArchivePoolStage,
+  useArchivePoolStageFrames,
+} from "./archive-pool-stage";
 import competitionStyles from "./archive-competition.module.css";
 import stageCards from "./player-participated-tournaments.module.css";
+const EMPTY_ARTWORK: Record<string, string[]> = {};
+
 export function EventSchedule({
   matches,
   groups = [],
@@ -25,6 +30,7 @@ export function EventSchedule({
   initialStatus = "all",
   competition,
   liveBracket = false,
+  stageArtwork = EMPTY_ARTWORK,
 }: {
   matches: EventMatch[];
   groups?: PublicGroup[];
@@ -37,10 +43,21 @@ export function EventSchedule({
   initialStatus?: "all" | "recorded" | "unconfirmed";
   competition?: ReactNode;
   liveBracket?: boolean;
+  stageArtwork?: Record<string, string[]>;
 }) {
   const tr = useAppTranslations();
   const stages = new Set(matches.map((match) => match.stage));
-  const hasExhibition = stages.has("exhibition");
+  const hasExhibition =
+    stages.has("exhibition") || Boolean(stageArtwork.exhibition?.length);
+  const artwork = useMemo(
+    () =>
+      Object.entries(stageArtwork).map(([id, sources]) => ({
+        id,
+        artwork: sources,
+      })),
+    [stageArtwork],
+  );
+  const frames = useArchivePoolStageFrames(artwork);
   const phaseOptions = phases ?? [
     {
       id: "group",
@@ -54,7 +71,7 @@ export function EventSchedule({
   ];
   function openingPhase() {
     if (phases) return phases[0]?.id ?? "";
-    if (hasExhibition && stages.size === 1) return "exhibition";
+    if (stages.has("exhibition") && stages.size === 1) return "exhibition";
     if (groups.length) return "group";
     return phaseOptions.find(({ id }) => stages.has(id))?.id ?? "group";
   }
@@ -281,6 +298,7 @@ export function EventSchedule({
                 <ArchivePoolStage
                   key={option.id}
                   name={option.label}
+                  frame={frames.get(option.id)}
                   current={phase === option.id}
                   onSelect={() =>
                     selectFragment(`#${encodeURIComponent(option.id)}`)

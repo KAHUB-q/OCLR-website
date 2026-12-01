@@ -3,6 +3,7 @@ import supplements from "@/data/archive-map-supplements.json";
 import fileSupplements from "@/data/archive-file-supplements.json";
 import downloads from "@/data/archive-map-downloads.json";
 import backgrounds from "@/data/archive-background-supplements.json";
+import artworkSetIds from "@/data/archive-artwork-set-ids.json";
 import type { HistoricalArchive } from "./historical-archive";
 import type { DifficultySnapshot } from "./mappool-model";
 
@@ -117,6 +118,9 @@ export function archivePoolMetadata(
   missingBeatmapIds: number[];
 } {
   const setIds: Record<number, number> = {};
+  const savedArtwork = (
+    artworkSetIds as Record<string, Record<number, number>>
+  )[editionSlug];
   const enabled = ["s1", "s2", "s3", "s4", "s5", "s6"].includes(editionSlug);
   const confirmed =
     editionSlug === "s5"
@@ -231,6 +235,13 @@ export function archivePoolMetadata(
             : undefined;
         if (originalMetadata)
           setIds[originalMetadata.beatmapId] = originalMetadata.setId;
+        // Artwork-only IDs from the official beatmapset payload or the published
+        // archive's official lookup. Keep historical attributes and map IDs intact.
+        for (const id of [result.beatmapId, result.originalId]) {
+          if (!id || setIds[id]) continue;
+          const setId = savedArtwork?.[id];
+          if (setId) setIds[id] = setId;
+        }
         return result;
       }),
     },

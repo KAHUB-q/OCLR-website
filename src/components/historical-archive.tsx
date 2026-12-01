@@ -492,6 +492,8 @@ async function HistoricalArchiveContent({
     return (
       <ArchiveCompetition
         stageArtwork={archiveCompetitionArtwork(
+          a,
+          bracket,
           displays.map((stage) => stage.pool),
           artworkSetIds,
         )}

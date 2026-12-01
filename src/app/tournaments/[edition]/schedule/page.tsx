@@ -1,9 +1,12 @@
 import { EventSchedule } from "@/components/event-schedule";
 import { historicalPage } from "@/components/historical-archive";
 import { getAppTranslations } from "@/i18n/server";
+import { beatmapListCoverUrl } from "@/lib/beatmap-artwork";
 import { getPublicEdition } from "@/lib/content";
 import { formatDate } from "@/lib/editions";
 import { eventPreview, type EventMatch } from "@/lib/event-preview";
+import { publicMappools } from "@/lib/mappool-reads";
+import { cachedImageUrl } from "@/lib/osu-image-urls";
 import {
   publicCompetition,
   type PublicFixture,
@@ -64,10 +67,25 @@ async function Issue271Page({
         timeZone="UTC+8"
       />
     );
-  const [competition, tr] = await Promise.all([
+  const [competition, tr, pools] = await Promise.all([
     publicCompetition(slug),
     getAppTranslations(),
+    publicMappools(slug),
   ]);
+  const stageArtwork = { group: [], knockout: [], exhibition: [] } as Record<
+    "group" | "knockout" | "exhibition",
+    string[]
+  >;
+  for (const pool of pools) {
+    for (const { metadata } of pool.entries) {
+      const cover = beatmapListCoverUrl(metadata.setId);
+      if (cover) stageArtwork[pool.stage].push(cachedImageUrl(cover));
+    }
+  }
+  for (const stage of Object.keys(
+    stageArtwork,
+  ) as (keyof typeof stageArtwork)[])
+    stageArtwork[stage] = [...new Set(stageArtwork[stage])];
   const fixtures = competition?.fixtures ?? [];
   const matches: EventMatch[] = fixtures.map((f) => ({
     id: f.id,
@@ -104,6 +122,7 @@ async function Issue271Page({
       matches={matches}
       groups={competition?.groups}
       defaultPhase={openingStage(fixtures)}
+      stageArtwork={stageArtwork}
       liveBracket
     />
   );

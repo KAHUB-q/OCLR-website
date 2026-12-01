@@ -23,6 +23,9 @@ vi.mock("../../src/components/historical-archive", () => ({
 vi.mock("../../src/lib/public-competition", () => ({
   publicCompetition: vi.fn(),
 }));
+vi.mock("../../src/lib/mappool-reads", () => ({
+  publicMappools: async () => [],
+}));
 const teams = [
   { id: "red", name: "Red" },
   { id: "blue", name: "Blue" },

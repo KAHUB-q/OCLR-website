@@ -1277,10 +1277,12 @@ describe.skipIf(!base)(
             expect(
               (
                 await pool.query(
-                  "SELECT assignment_revision, stream_revision FROM fixtures",
+                  "SELECT assignment_revision, stream_revision, group_seeds FROM fixtures",
                 )
               ).rows,
-            ).toEqual([{ assignment_revision: 0, stream_revision: 0 }]);
+            ).toEqual([
+              { assignment_revision: 0, stream_revision: 0, group_seeds: null },
+            ]);
             expect(
               (await pool.query("SELECT about_published FROM staff_roles"))
                 .rows,
@@ -1332,7 +1334,7 @@ describe.skipIf(!base)(
               expect(
                 (
                   await pool.query(
-                    `SELECT ${table === "registrations" ? "to_jsonb(t) - 'configuration_version' - 'eligibility_acknowledged' - 'source' - 'eligibility_verification' - 'attempt'" : table === "fixtures" ? "to_jsonb(t) - 'assignment_revision' - 'stream_revision' - 'exhibition_sides'" : table === "staff_roles" ? "to_jsonb(t) - 'about_published'" : table === "teams" ? "to_jsonb(t) - 'avatar_key'" : table === "mappools" ? "to_jsonb(t) - 'selection_locked_at' - 'showcase_at' - 'mappack_url'" : table === "mappool_entries" ? "to_jsonb(t) - 'source' - 'download_mirror'" : "to_jsonb(t)"} AS row FROM ${table} t ORDER BY to_jsonb(t)::text`,
+                    `SELECT ${table === "registrations" ? "to_jsonb(t) - 'configuration_version' - 'eligibility_acknowledged' - 'source' - 'eligibility_verification' - 'attempt'" : table === "fixtures" ? "to_jsonb(t) - 'assignment_revision' - 'stream_revision' - 'exhibition_sides' - 'group_seeds'" : table === "staff_roles" ? "to_jsonb(t) - 'about_published'" : table === "teams" ? "to_jsonb(t) - 'avatar_key'" : table === "mappools" ? "to_jsonb(t) - 'selection_locked_at' - 'showcase_at' - 'mappack_url'" : table === "mappool_entries" ? "to_jsonb(t) - 'source' - 'download_mirror'" : "to_jsonb(t)"} AS row FROM ${table} t ORDER BY to_jsonb(t)::text`,
                   )
                 ).rows,
               ).toEqual(before.get(table));
@@ -2483,7 +2485,7 @@ describe.skipIf(!base)("Multiple commentary task upgrade (#667)", () => {
         ).rows;
         await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
         expect((await pool.query("SELECT * FROM fixtures")).rows).toEqual([
-          { ...fixture, exhibition_sides: null },
+          { ...fixture, exhibition_sides: null, group_seeds: null },
         ]);
         expect(
           (await pool.query("SELECT * FROM fixture_streams")).rows,

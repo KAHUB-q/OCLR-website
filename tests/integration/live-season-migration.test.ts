@@ -17,7 +17,6 @@ import { describe, expect, it } from "vitest";
 import {
   draftSessions,
   editionState,
-  fixtures,
   memberships,
   playerSeasonAvailability,
   refereeEvents,
@@ -119,16 +118,12 @@ describe.skipIf(!base)("live-season relational upgrade (#980)", () => {
           position: 1,
         })
         .returning();
-      const [fixture] = await db
-        .insert(fixtures)
-        .values({
-          editionSlug: slug,
-          roundId: round.id,
-          label: "Synthetic fixture",
-          timeZone: "Asia/Taipei",
-          position: 1,
-        })
-        .returning();
+      const {
+        rows: [fixture],
+      } = await pool.query<{ id: string }>(
+        "INSERT INTO fixtures (edition_slug, round_id, label, time_zone, position) VALUES ($1, $2, 'Synthetic fixture', 'Asia/Taipei', 1) RETURNING id",
+        [slug, round.id],
+      );
       const intervals = [
         {
           start: "2026-12-03T20:15:30.1234567+08:00",

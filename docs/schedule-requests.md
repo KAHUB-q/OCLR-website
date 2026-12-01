@@ -36,6 +36,10 @@ streamer assignments are not changed. Existing streaming reconfirmation detects
 the changed official time; staff see a reminder to check coverage. Same-start
 conflicts use known teams/operators, without inventing a match duration.
 
+Open Pick’em windows set to close at kickoff follow the new start in either
+direction. A separately chosen deadline can move earlier to stay within the
+schedule. Closing a window ends submissions even if the match moves later.
+
 A fixture needs a future, known official start and confirmed published opponents.
 TBA first scheduling stays in the existing Admin editor. A draft setup lock leaves
 requests available. Completed or historical editions, cancelled/in-progress

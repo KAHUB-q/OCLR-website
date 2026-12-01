@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import {
@@ -170,6 +170,7 @@ function Harness() {
     </div>
   );
 }
+const harness = <Harness />;
 createRoot(document.getElementById("root")!).render(
   <AppRouterContext.Provider value={router}>
     <PathnameContext.Provider value="/tournaments/synthetic/player/practice">
@@ -181,7 +182,7 @@ createRoot(document.getElementById("root")!).render(
           }
           timeZone="UTC"
         >
-          <Harness />
+          {params.has("strict") ? <StrictMode>{harness}</StrictMode> : harness}
         </NextIntlClientProvider>
       </SearchParamsContext.Provider>
     </PathnameContext.Provider>

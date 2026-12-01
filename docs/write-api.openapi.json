@@ -21813,6 +21813,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "captainDiscordUid": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[1-9]\\d{16,19}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -22061,6 +22072,19 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "captainDiscordUid": {
+                    "description": "Private Discord user ID of the appointed captain. Empty clears the binding. Omitted preserves it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[1-9]\\d{16,19}$"
+                      },
+                      {
+                        "type": "string",
+                        "const": ""
+                      }
+                    ]
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -22092,6 +22116,19 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "captainDiscordUid": {
+                    "description": "Private Discord user ID of the appointed captain. Empty clears the binding. Omitted preserves it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[1-9]\\d{16,19}$"
+                      },
+                      {
+                        "type": "string",
+                        "const": ""
+                      }
+                    ]
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,

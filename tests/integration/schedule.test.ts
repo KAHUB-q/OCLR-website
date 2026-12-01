@@ -45,6 +45,8 @@ import { playerTimetableCommand } from "../../src/lib/player-workspace";
 import { fixtureCommand } from "../../src/lib/fixtures";
 import { refereeCommand } from "../../src/lib/referee";
 import { refereeWorkspace } from "../../src/lib/referee-workspace";
+import { PATCH as editTeam } from "../../src/app/api/admin/tournaments/[edition]/teams/[teamId]/route";
+import { captainDiscordBindingsForAdmin } from "../../src/lib/captain-discord";
 import { publicFixture } from "../../src/lib/public-competition";
 import { seedEditions } from "../fixtures/editions";
 import { edition } from "../fixtures/edition";
@@ -175,6 +177,61 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
     );
     return r;
   }
+  async function editCaptainUid(
+    teamId: string,
+    name: string,
+    version: number,
+    uid?: string,
+  ) {
+    const body = new FormData();
+    body.set("name", name);
+    body.set("expectedVersion", String(version));
+    if (uid !== undefined) body.set("captainDiscordUid", uid);
+    return editTeam(
+      new Request(
+        origin + "/api/admin/tournaments/" + slug + "/teams/" + teamId,
+        {
+          method: "PATCH",
+          headers: { origin },
+          body,
+        },
+      ),
+      { params: Promise.resolve({ edition: slug, teamId }) },
+    );
+  }
+
+  it("changes private captain IDs through the team editor and preserves omitted values", async () => {
+    const uid = "18446744073709551614";
+    expect(
+      (await editCaptainUid(ta, a.username, 0, "18446744073709551616")).status,
+    ).toBe(400);
+    expect((await editCaptainUid(ta, a.username, 0, "@everyone")).status).toBe(
+      400,
+    );
+    const saved = await editCaptainUid(ta, a.username, 0, uid);
+    expect(saved.status).toBe(200);
+    expect(await saved.text()).not.toContain(uid);
+    expect((await editCaptainUid(tb, b.username, 1, uid)).status).toBe(409);
+    expect((await editCaptainUid(ta, a.username, 0, "")).status).toBe(409);
+    expect((await editCaptainUid(ta, a.username, 1)).status).toBe(200);
+    expect(await captainDiscordBindingsForAdmin(admin, slug)).toEqual({
+      [a.osuId]: uid,
+    });
+    expect(await captainDiscordBindingsForAdmin(b, slug)).toBeNull();
+    expect(
+      await withReadChannel(() => captainDiscordBindingsForAdmin(admin, slug)),
+    ).toBeNull();
+    const replacement = "123456789012345678";
+    expect((await editCaptainUid(ta, a.username, 2, replacement)).status).toBe(
+      200,
+    );
+    expect(await captainDiscordBindingsForAdmin(admin, slug)).toEqual({
+      [a.osuId]: replacement,
+    });
+    expect((await editCaptainUid(ta, a.username, 3, "")).status).toBe(200);
+    expect(await captainDiscordBindingsForAdmin(admin, slug)).toEqual({});
+  });
+
   it("posts each actionable proposal version once to the opted-in edition channel", async () => {
     vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
     const settings = {
@@ -231,6 +288,9 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
     });
     await scheduleCommand(b, slug, counter);
     await scheduleCommand(b, slug, counter);
+    // Resolve the recipient at delivery, even for an already committed proposal.
+    const uid = "1234567890123456789";
+    expect((await editCaptainUid(ta, a.username, 0, uid)).status).toBe(200);
     await saveDiscordResultSettings(admin, slug, {
       ...settings,
       webhookUrl: "",
@@ -253,8 +313,11 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       expect(message).not.toHaveProperty("avatar_url");
       expect(message.embeds[0]).not.toHaveProperty("thumbnail");
     }
+    expect(testPayload).not.toHaveProperty("content");
+    expect(testPayload.allowed_mentions).toEqual({ parse: [] });
     expect(payload).toMatchObject({
-      allowed_mentions: { parse: [] },
+      content: `<@${uid}>`,
+      allowed_mentions: { parse: [], users: [uid] },
       embeds: [
         {
           title: "Match reschedule proposed",
@@ -286,13 +349,17 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       proposedAt: proposed,
     });
     await scheduleCommand(a, slug, amend);
+    await drainDiscordProposals(send);
+    const unlinked = JSON.parse(String(send.mock.calls[1][1]?.body));
+    expect(unlinked).not.toHaveProperty("content");
+    expect(unlinked.allowed_mentions).toEqual({ parse: [] });
     await scheduleCommand(
       a,
       slug,
       command("withdraw", { requestId: initial.id, expectedVersion: 3 }),
     );
     await drainDiscordProposals(send);
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
     await propose();
     await saveDiscordResultSettings(admin, slug, {
       ...settings,
@@ -302,7 +369,7 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       proposalsEnabled: false,
     });
     await drainDiscordProposals(send);
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
     expect(await discordResultSettingsForAdmin(admin, slug)).toMatchObject({
       recent: expect.arrayContaining([
         expect.objectContaining({ kind: "proposal", status: "sent" }),

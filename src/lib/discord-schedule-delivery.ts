@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import {
+  captainDiscordBindings,
   discordResultSettings as settings,
   discordScheduleDeliveries as deliveries,
   scheduleRequests,
@@ -99,9 +100,14 @@ async function sendProposal(
   )
     return { status: "cancelled", failure: null };
 
+  const proposedByHome = proposal.proposerId === proposal.basis.homeCaptainId;
+  const respondingCaptain = proposedByHome
+    ? proposal.basis.awayCaptainId
+    : proposal.basis.homeCaptainId;
   // Recheck both the current proposal and its edition destination immediately before the POST.
   const [active] = await db()
     .select({
+      recipientUid: captainDiscordBindings.discordUserId,
       destination: settings.proposalDestinationId,
       enabled: settings.proposalsEnabled,
       locale: settings.locale,
@@ -112,6 +118,13 @@ async function sendProposal(
     .from(deliveries)
     .innerJoin(scheduleRequests, eq(scheduleRequests.id, deliveries.requestId))
     .innerJoin(settings, eq(settings.editionSlug, scheduleRequests.editionSlug))
+    .leftJoin(
+      captainDiscordBindings,
+      and(
+        eq(captainDiscordBindings.editionSlug, scheduleRequests.editionSlug),
+        eq(captainDiscordBindings.captainId, respondingCaptain),
+      ),
+    )
     .where(
       and(
         jobKey(job),
@@ -131,10 +144,7 @@ async function sendProposal(
       `${slug}/proposals/${job.destinationId}`,
     );
   if (!url) return { status: "attention", failure: "credential" };
-  const team =
-    proposal.proposerId === proposal.basis.homeCaptainId
-      ? fixture.home.team
-      : fixture.away.team;
+  const team = proposedByHome ? fixture.home.team : fixture.away.team;
   return deliverDiscordWebhook(
     url,
     discordScheduleMessage({
@@ -147,6 +157,7 @@ async function sendProposal(
       home: fixture.home.team.name,
       away: fixture.away.team.name,
       proposingTeam: team.name,
+      recipientUid: active.recipientUid,
       official: fixture.scheduledAt,
       times,
     }),

@@ -1,3 +1,4 @@
+import { captainDiscordBindingsForAdmin } from "@/lib/captain-discord";
 import { TeamDirectory } from "@/components/team-directory";
 import { TeamManagementWorkspace } from "@/components/team-management-workspace";
 import styles from "@/components/team-workspace.module.css";
@@ -24,6 +25,10 @@ async function Issue271Page({
     const { edition } = await params;
     const setup = await captainSetup(actor, edition);
     const data = await staffTeams(actor, edition);
+    const discordBindings = await captainDiscordBindingsForAdmin(
+      actor,
+      edition,
+    );
     const competition = await staffFixtures(actor, edition);
     const teamAvatars = new Map(
       data.teams.map((team) => [team.id, team.avatarKey]),
@@ -91,7 +96,12 @@ async function Issue271Page({
         )}
         <TeamManagementWorkspace
           directory={
-            <TeamDirectory data={data} edition={edition} groups={groups} />
+            <TeamDirectory
+              data={data}
+              edition={edition}
+              groups={groups}
+              discordBindings={discordBindings}
+            />
           }
         >
           {stages.map((stage) => (

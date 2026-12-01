@@ -17,10 +17,12 @@ export function TeamEditor({
   slug,
   version,
   team,
+  captainDiscordUid,
 }: {
   slug: string;
   version: number;
   locked?: boolean;
+  captainDiscordUid?: string;
   team: Awaited<ReturnType<typeof staffTeams>>["teams"][number];
 }) {
   const tr = useAppTranslations(),
@@ -131,6 +133,26 @@ export function TeamEditor({
                 defaultValue={team.name}
               />
             </label>
+            {captainDiscordUid !== undefined && (
+              <label className="field">
+                <span>{tr("Captain Discord user ID")}</span>
+                <input
+                  name="captainDiscordUid"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[1-9][0-9]{16,19}"
+                  maxLength={20}
+                  autoComplete="off"
+                  disabled={pending}
+                  defaultValue={captainDiscordUid}
+                />
+                <small className="muted">
+                  {tr(
+                    "Used to mention this captain when the opposing team proposes a new time. Clear the field to unlink.",
+                  )}
+                </small>
+              </label>
+            )}
             <div className="team-image-preview">
               {preview ? (
                 <Image

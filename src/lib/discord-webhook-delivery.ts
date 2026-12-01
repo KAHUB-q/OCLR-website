@@ -56,7 +56,8 @@ async function retryDelay(response: WebhookResponse) {
 export async function deliverDiscordWebhook(
   url: string,
   payload: {
-    allowed_mentions: { parse: string[] };
+    content?: string;
+    allowed_mentions: { parse: string[]; users?: string[] };
     embeds: { title: string; url?: string; description?: string }[];
   },
   messageId: string | null,

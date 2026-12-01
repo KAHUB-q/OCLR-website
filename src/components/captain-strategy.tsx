@@ -60,13 +60,17 @@ export function CaptainStrategy({
     ban: tr("Ban"),
   };
 
-  async function load(fixtureId: string | null, poolId?: string | null) {
+  async function load(selection?: {
+    fixtureId: string | null;
+    poolId?: string | null;
+  }) {
     if (fetching.current || write.busy) return;
     if (dirty && !window.confirm(tr("Discard your unsaved changes?"))) return;
     fetching.current = true;
     setLoading(true);
     setLoadError("");
     setShowReceipt(false);
+    const { fixtureId, poolId } = selection ?? data;
     const params = new URLSearchParams();
     if (fixtureId) params.set("fixtureId", fixtureId);
     if (poolId) params.set("poolId", poolId);
@@ -75,7 +79,18 @@ export function CaptainStrategy({
         "{edition}",
         encodeURIComponent(slug),
       );
-      const result = await fetch(`${path}?${params}`, { cache: "no-store" });
+      const read = () => fetch(`${path}?${params}`, { cache: "no-store" });
+      let result = await read();
+      if (!selection) {
+        // On reload, keep the match if only its selected pool disappeared.
+        for (const key of ["poolId", "fixtureId"]) {
+          if (result.status !== 404) break;
+          if (params.has(key)) {
+            params.delete(key);
+            result = await read();
+          }
+        }
+      }
       if (!result.ok) throw new Error();
       const next: CaptainStrategyWorkspace = await result.json();
       setNotes(next.plan.notes);
@@ -154,7 +169,7 @@ export function CaptainStrategy({
           <select
             value={data.fixtureId ?? ""}
             disabled={busy || !data.fixtures.length}
-            onChange={(event) => void load(event.target.value)}
+            onChange={(event) => void load({ fixtureId: event.target.value })}
           >
             {!fixture && <option value="">—</option>}
             {data.fixtures.map((item) => (
@@ -171,7 +186,12 @@ export function CaptainStrategy({
           <select
             value={data.poolId ?? ""}
             disabled={busy || !fixture || !data.pools.length}
-            onChange={(event) => void load(data.fixtureId, event.target.value)}
+            onChange={(event) =>
+              void load({
+                fixtureId: data.fixtureId,
+                poolId: event.target.value,
+              })
+            }
           >
             {!data.poolId && <option value="">—</option>}
             {data.pools.map((pool) => (
@@ -188,7 +208,7 @@ export function CaptainStrategy({
           aria-busy={loading}
           title={tr("Reload")}
           aria-label={tr("Reload")}
-          onClick={() => void load(data.fixtureId, data.poolId)}
+          onClick={() => void load()}
         >
           <SheetIcon kind="reload" />
         </button>

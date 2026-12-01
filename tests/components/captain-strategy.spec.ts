@@ -210,3 +210,161 @@ test("saves the whole plan across mod filters and keeps opponents' edits separat
   ).toBe(true);
   expect(reads).toEqual(["fixtureId=match-B"]);
 });
+
+for (const removed of ["selected pool", "selected fixture"] as const) {
+  test(`reloads the current strategy after the ${removed} becomes unavailable`, async ({
+    page,
+  }) => {
+    const oldPoolId = "00000000-0000-4000-8000-000000000041";
+    const newPoolId = "00000000-0000-4000-8000-000000000042";
+    const [oldMatch, nextMatch] = strategy.fixtures.map((fixture, index) => ({
+      ...fixture,
+      id: `00000000-0000-4000-8000-00000000001${index}`,
+      mappoolId: newPoolId,
+    }));
+    const oldPool = {
+      ...strategy.pools[0],
+      id: oldPoolId,
+      name: "Manual pool",
+    };
+    const newPool = {
+      ...strategy.pools[0],
+      id: newPoolId,
+      name: "Linked pool",
+    };
+    const initial = {
+      ...strategy,
+      fixtures: [nextMatch, oldMatch],
+      fixtureId: oldMatch.id,
+      pools: [oldPool, newPool],
+      poolId: oldPool.id,
+    };
+    await page.addInitScript(
+      (initialStrategy) => Object.assign(window, { initialStrategy }),
+      initial,
+    );
+    let fixtures = initial.fixtures;
+    let pools = initial.pools;
+    let notes = "Original plan";
+    const requests: string[] = [];
+    await page.route(
+      "**/api/tournaments/synthetic/team/strategy**",
+      async (route) => {
+        expect(route.request().method()).toBe("GET");
+        const query = new URL(route.request().url()).searchParams;
+        requests.push(query.toString());
+        const fixture = query.has("fixtureId")
+          ? fixtures.find((f) => f.id === query.get("fixtureId"))
+          : fixtures[0];
+        if (query.has("fixtureId") && !fixture)
+          return route.fulfill({
+            status: 404,
+            json: { error: "Fixture not found." },
+          });
+        const selectedPool = query.has("poolId")
+          ? pools.find((p) => p.id === query.get("poolId"))
+          : fixture && pools.find((p) => p.id === fixture.mappoolId);
+        if (query.has("poolId") && !selectedPool)
+          return route.fulfill({
+            status: 404,
+            json: { error: "Published mappool not found." },
+          });
+        return route.fulfill({
+          json: {
+            ...initial,
+            fixtures,
+            pools,
+            fixtureId: fixture?.id ?? null,
+            poolId: selectedPool?.id ?? null,
+            plan: { ...strategy.plan, notes },
+          },
+        });
+      },
+    );
+    await page.goto("/captain-strategy");
+    const reload = page.getByRole("button", { name: "Reload" });
+    const match = page.getByRole("combobox", { name: "Match", exact: true });
+    const pool = page.getByRole("combobox", { name: "Published mappool" });
+    await reload.click();
+    const summary = page.locator("summary");
+    await expect(summary).toContainText("Original plan");
+    await expect(match).toHaveValue(oldMatch.id);
+    await expect(pool).toHaveValue(oldPool.id);
+    expect(requests).toHaveLength(1);
+
+    if (removed === "selected pool") pools = [newPool];
+    else fixtures = [nextMatch];
+    notes = "Updated plan";
+    await reload.click();
+    await expect(reload).toHaveAttribute("aria-busy", "false");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(match).toHaveValue(
+      removed === "selected pool" ? oldMatch.id : nextMatch.id,
+    );
+    await expect(pool).toHaveValue(newPool.id);
+    await expect(summary).toContainText("Updated plan");
+
+    if (removed === "selected pool") pools = [];
+    else fixtures = [];
+    notes = "";
+    await reload.click();
+    await expect(
+      page.getByText(
+        removed === "selected pool"
+          ? "No published mappools yet"
+          : "Your team's matches will appear here once an opponent is confirmed.",
+      ),
+    ).toBeVisible();
+    await expect(match).toHaveValue(
+      removed === "selected pool" ? oldMatch.id : "",
+    );
+    await expect(pool).toHaveValue("");
+    await expect(summary).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+}
+
+test("keeps the draft and selection when reloading fails temporarily", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (initialStrategy) => Object.assign(window, { initialStrategy }),
+    strategy,
+  );
+  const requests: string[] = [];
+  await page.route("**/api/tournaments/synthetic/team/strategy**", (route) => {
+    const req = route.request();
+    requests.push(req.method() + new URL(req.url()).search);
+    return route.fulfill({
+      status: 503,
+      json: { error: "Service unavailable." },
+    });
+  });
+  await page.goto("/captain-strategy");
+  await page.locator("summary").click();
+  const note = page.getByRole("textbox", {
+    name: "Match strategy notes",
+    exact: true,
+  });
+  await note.fill("Unsaved draft");
+  const reload = page.getByRole("button", { name: "Reload" });
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await reload.click();
+  expect(requests).toEqual([]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await reload.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not load this strategy.",
+  );
+  await expect(note).toHaveValue("Unsaved draft");
+  await expect(
+    page.getByRole("combobox", { name: "Match", exact: true }),
+  ).toHaveValue(strategy.fixtureId!);
+  await expect(
+    page.getByRole("combobox", { name: "Published mappool" }),
+  ).toHaveValue(strategy.poolId!);
+  await expect(
+    page.getByRole("button", { name: "Save strategy" }),
+  ).toBeEnabled();
+  expect(requests).toEqual(["GET?fixtureId=match-A&poolId=pool"]);
+});

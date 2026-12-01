@@ -57,6 +57,14 @@ to advancing teams from knockout match results. The current public schedule
 uses the same winners, losers and grand-final layout as historical seasons for
 complete linked brackets.
 
+Schedule stage buttons use covers from published pools for that stage. Historical
+buttons prefer recorded match-to-pool links and use recognized pool names when
+the match links are absent. S5's first two pools belong to its preliminary
+stage, as recorded in the [S5 match audit](s5-statistics-audit.md). Captain and
+coach qualifiers keep their own mappool buttons. Archive artwork uses saved
+beatmapset IDs or archived cover files so the schedule can load without an osu!
+metadata request.
+
 ## Authoritative draft engine
 
 Both the active captain and authorized staff use **the same** `pickPlayer` command and `/api/tournaments/[edition]/draft/picks` endpoint. A request contains only session ID, expected revision, turn index, candidate ID and idempotency key. Actor, action mode and receiving captain/team are derived on the server. One transaction locks edition/session, validates the frozen pool and current turn/capacity, inserts the uniquely constrained pick and membership, advances the turn/revision and records the actual actor/mode in the private audit. Captain status never grants staff control.

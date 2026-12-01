@@ -36,6 +36,7 @@ type Transaction = Parameters<
 const initial = {
   revision: 0,
   destinationId: null,
+  proposalDestinationId: null,
   enabled: false,
   proposalsEnabled: false,
   locale: defaultLocale,
@@ -43,6 +44,7 @@ const initial = {
 const metadata = {
   revision: discordResultSettings.revision,
   destinationId: discordResultSettings.destinationId,
+  proposalDestinationId: discordResultSettings.proposalDestinationId,
   enabled: discordResultSettings.enabled,
   proposalsEnabled: discordResultSettings.proposalsEnabled,
   locale: discordResultSettings.locale,
@@ -104,12 +106,19 @@ async function settingsSummary(
     .select({ count: count() })
     .from(deliveries)
     .where(eq(deliveries.status, "attention"));
-  const { revision, destinationId, enabled, proposalsEnabled, locale } =
-    saved ?? initial;
+  const {
+    revision,
+    destinationId,
+    proposalDestinationId,
+    enabled,
+    proposalsEnabled,
+    locale,
+  } = saved ?? initial;
   return {
     available: Boolean(discordResultRuntime()),
     revision,
     configured: Boolean(destinationId),
+    proposalConfigured: Boolean(proposalDestinationId),
     enabled,
     proposalsEnabled,
     locale,
@@ -141,12 +150,26 @@ export async function saveDiscordResultSettings(
       400,
       "Enter valid Discord result notification settings.",
     );
-  const { webhookUrl, remove, enabled, locale, expectedRevision } = parsed.data;
+  const {
+    webhookUrl,
+    proposalWebhookUrl,
+    remove,
+    removeProposal,
+    enabled,
+    locale,
+    expectedRevision,
+  } = parsed.data;
   const url = webhookUrl ? discordWebhookUrl(webhookUrl) : null;
-  if (webhookUrl && !url)
+  const proposalUrl = proposalWebhookUrl
+    ? discordWebhookUrl(proposalWebhookUrl)
+    : null;
+  if ((webhookUrl && !url) || (proposalWebhookUrl && !proposalUrl))
     throw new HttpError(400, "Enter a Discord HTTPS webhook URL.");
   const runtime = discordResultRuntime();
-  if ((url || enabled || parsed.data.proposalsEnabled) && !runtime)
+  if (
+    (url || proposalUrl || enabled || parsed.data.proposalsEnabled) &&
+    !runtime
+  )
     throw new HttpError(
       503,
       "Discord result notification storage is unavailable.",
@@ -176,15 +199,27 @@ export async function saveDiscordResultSettings(
       : remove
         ? null
         : before.destinationId;
+    const proposalDestinationId = proposalUrl
+      ? randomUUID()
+      : removeProposal
+        ? null
+        : before.proposalDestinationId;
     const proposalsEnabled =
-      !remove && (parsed.data.proposalsEnabled ?? before.proposalsEnabled);
-    if ((enabled || proposalsEnabled) && !destinationId)
+      !removeProposal &&
+      (parsed.data.proposalsEnabled ?? before.proposalsEnabled);
+    if (proposalsEnabled && !proposalDestinationId)
+      throw new HttpError(
+        400,
+        "Save a captains’ channel webhook before enabling reschedule notifications.",
+      );
+    if (enabled && !destinationId)
       throw new HttpError(
         400,
         "Save a Discord webhook URL before enabling notifications.",
       );
     if (
       destinationId === before.destinationId &&
+      proposalDestinationId === before.proposalDestinationId &&
       enabled === before.enabled &&
       proposalsEnabled === before.proposalsEnabled &&
       locale === before.locale
@@ -194,6 +229,7 @@ export async function saveDiscordResultSettings(
     const meta = {
       destinationId,
       revision: before.revision + 1,
+      proposalDestinationId,
       proposalsEnabled,
       enabled,
       locale,
@@ -210,15 +246,32 @@ export async function saveDiscordResultSettings(
         : remove
           ? { sealedUrl: null }
           : {};
+    const proposalCredential =
+      proposalUrl && runtime
+        ? {
+            proposalSealedUrl: sealDiscordWebhook(
+              proposalUrl,
+              runtime.key,
+              `${slug}/proposals/${proposalDestinationId}`,
+            ),
+          }
+        : removeProposal
+          ? { proposalSealedUrl: null }
+          : {};
     if (saved) {
       await tx
         .update(discordResultSettings)
-        .set({ ...meta, ...credential })
+        .set({ ...meta, ...credential, ...proposalCredential })
         .where(eq(discordResultSettings.editionSlug, slug));
     } else {
       await tx
         .insert(discordResultSettings)
-        .values({ editionSlug: slug, ...meta, ...credential });
+        .values({
+          editionSlug: slug,
+          ...meta,
+          ...credential,
+          ...proposalCredential,
+        });
     }
 
     if (
@@ -242,8 +295,9 @@ export async function saveDiscordResultSettings(
     }
 
     if (
-      before.destinationId &&
-      (!proposalsEnabled || destinationId !== before.destinationId)
+      before.proposalDestinationId &&
+      (!proposalsEnabled ||
+        proposalDestinationId !== before.proposalDestinationId)
     ) {
       await tx
         .update(discordScheduleDeliveries)
@@ -254,7 +308,10 @@ export async function saveDiscordResultSettings(
         })
         .where(
           and(
-            eq(discordScheduleDeliveries.destinationId, before.destinationId),
+            eq(
+              discordScheduleDeliveries.destinationId,
+              before.proposalDestinationId,
+            ),
             inArray(discordScheduleDeliveries.status, ["pending", "sending"]),
           ),
         );
@@ -268,16 +325,20 @@ export async function saveDiscordResultSettings(
         before: {
           configured: Boolean(before.destinationId),
           enabled: before.enabled,
+          proposalConfigured: Boolean(before.proposalDestinationId),
           proposalsEnabled: before.proposalsEnabled,
           locale: before.locale,
         },
         after: {
           configured: Boolean(destinationId),
+          proposalConfigured: Boolean(proposalDestinationId),
           enabled,
           proposalsEnabled,
           locale,
         },
         destinationChanged: before.destinationId !== destinationId,
+        proposalDestinationChanged:
+          before.proposalDestinationId !== proposalDestinationId,
       },
     });
     return settingsSummary(slug, tx);

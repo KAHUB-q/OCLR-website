@@ -37,6 +37,7 @@ import {
   discordResultSettingsForAdmin,
   saveDiscordResultSettings,
 } from "../../src/lib/discord-result-settings";
+import { sendDiscordResultTest } from "../../src/lib/discord-result-test";
 import { drainDiscordProposals } from "../../src/lib/discord-schedule-delivery";
 import { scheduleCommand } from "../../src/lib/schedule";
 import { scheduleWorkspace } from "../../src/lib/schedule-reads";
@@ -181,17 +182,45 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       locale: "en",
       expectedRevision: 0,
       webhookUrl:
-        "https://discord.com/api/webhooks/123456789012345678/proposal-fixture",
+        "https://discord.com/api/webhooks/123456789012345699/result-fixture",
     };
     await saveDiscordResultSettings(admin, slug, settings);
     const initial = await propose();
     expect(await db().select().from(discordScheduleDeliveries)).toHaveLength(0);
-    await saveDiscordResultSettings(admin, slug, {
+    const enableProposals = {
       ...settings,
       webhookUrl: "",
       proposalsEnabled: true,
       expectedRevision: 1,
+    };
+    await expect(
+      saveDiscordResultSettings(admin, slug, enableProposals),
+    ).rejects.toMatchObject({ status: 400 });
+    await saveDiscordResultSettings(admin, slug, {
+      ...enableProposals,
+      proposalWebhookUrl:
+        "https://discord.com/api/webhooks/123456789012345678/proposal-fixture",
     });
+    const testChannel = vi.fn<typeof fetch>(async () =>
+      Response.json({ id: "123456789012345679" }),
+    );
+    await sendDiscordResultTest(
+      admin,
+      slug,
+      { expectedRevision: 2, kind: "proposal" },
+      testChannel,
+    );
+    await sendDiscordResultTest(
+      admin,
+      slug,
+      { expectedRevision: 2 },
+      testChannel,
+    );
+    expect(testChannel.mock.calls.map(([url]) => url)).toEqual([
+      "https://discord.com/api/v10/webhooks/123456789012345678/proposal-fixture?wait=true",
+      "https://discord.com/api/v10/webhooks/123456789012345699/result-fixture?wait=true",
+    ]);
+    // Removing the result destination leaves the captain destination and its pending work intact.
     const send = vi.fn<typeof fetch>(async () =>
       Response.json({ id: "123456789012345679" }),
     );
@@ -202,6 +231,12 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
     });
     await scheduleCommand(b, slug, counter);
     await scheduleCommand(b, slug, counter);
+    await saveDiscordResultSettings(admin, slug, {
+      ...settings,
+      webhookUrl: "",
+      remove: true,
+      expectedRevision: 2,
+    });
     await Promise.all([
       drainDiscordProposals(send),
       drainDiscordProposals(send),
@@ -257,7 +292,8 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
     await saveDiscordResultSettings(admin, slug, {
       ...settings,
       webhookUrl: "",
-      expectedRevision: 2,
+      expectedRevision: 3,
+      removeProposal: true,
       proposalsEnabled: false,
     });
     await drainDiscordProposals(send);

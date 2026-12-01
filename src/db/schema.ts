@@ -3438,14 +3438,16 @@ export const discordResultSettings = pgTable(
     revision: integer("revision").notNull(),
     destinationId: uuid("destination_id"),
     sealedUrl: text("sealed_url"),
+    proposalDestinationId: uuid("proposal_destination_id"),
+    proposalSealedUrl: text("proposal_sealed_url"),
     proposalsEnabled: boolean("proposals_enabled").notNull().default(false),
     enabled: boolean("enabled").notNull(),
     locale: text("locale").$type<import("@/i18n/config").Locale>().notNull(),
   },
   (t) => [
     check(
-      "discord_proposals_require_destination",
-      sql`NOT ${t.proposalsEnabled} OR ${t.destinationId} IS NOT NULL`,
+      "discord_proposals_credentials",
+      sql`(${t.proposalDestinationId} IS NULL) = (${t.proposalSealedUrl} IS NULL) AND (NOT ${t.proposalsEnabled} OR ${t.proposalDestinationId} IS NOT NULL)`,
     ),
     check("discord_result_settings_revision", sql`${t.revision} > 0`),
     check(

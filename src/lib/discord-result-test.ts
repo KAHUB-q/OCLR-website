@@ -19,7 +19,6 @@ import {
 } from "./discord-result-secret";
 import { HttpError } from "./http-error";
 
-const testEvent = "discord_result_test_requested";
 const cooldownMs = 10_000;
 
 export async function sendDiscordResultTest(
@@ -43,6 +42,10 @@ export async function sendDiscordResultTest(
       "Discord result notification storage is unavailable.",
     );
 
+  const proposal = parsed.data.kind === "proposal";
+  const testEvent = proposal
+    ? "discord_proposal_test_requested"
+    : "discord_result_test_requested";
   const target = await db().transaction(async (tx) => {
     const [edition] = await tx
       .select({ slug: editionState.slug })
@@ -54,8 +57,12 @@ export async function sendDiscordResultTest(
     const [saved] = await tx
       .select({
         revision: discordResultSettings.revision,
-        destinationId: discordResultSettings.destinationId,
-        sealedUrl: discordResultSettings.sealedUrl,
+        destinationId: proposal
+          ? discordResultSettings.proposalDestinationId
+          : discordResultSettings.destinationId,
+        sealedUrl: proposal
+          ? discordResultSettings.proposalSealedUrl
+          : discordResultSettings.sealedUrl,
         locale: discordResultSettings.locale,
       })
       .from(discordResultSettings)
@@ -73,7 +80,9 @@ export async function sendDiscordResultTest(
     const url = readDiscordWebhook(
       saved.sealedUrl,
       runtime.key,
-      `${slug}/${saved.destinationId}`,
+      proposal
+        ? `${slug}/proposals/${saved.destinationId}`
+        : `${slug}/${saved.destinationId}`,
     );
     if (!url) throw new HttpError(503, "discord_failure_credential");
 
@@ -107,7 +116,7 @@ export async function sendDiscordResultTest(
 
   const outcome = await deliverDiscordWebhook(
     target.url,
-    discordResultTestMessage(target.locale, slug),
+    discordResultTestMessage(target.locale, slug, runtime.origin, parsed.data.kind),
     null,
     request,
   );

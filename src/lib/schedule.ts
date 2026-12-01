@@ -273,7 +273,7 @@ export async function scheduleCommand(
               .returning();
         requestId = after.id;
         const [destination] = await tx
-          .select({ id: discordResultSettings.destinationId })
+          .select({ id: discordResultSettings.proposalDestinationId })
           .from(discordResultSettings)
           .where(
             and(

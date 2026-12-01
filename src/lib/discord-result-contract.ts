@@ -34,6 +34,7 @@ const settings = z.strictObject({
   available: z.boolean(),
   revision,
   configured: z.boolean(),
+  proposalConfigured: z.boolean(),
   enabled: z.boolean(),
   proposalsEnabled: z.boolean(),
   locale: z.enum(locales),
@@ -66,15 +67,18 @@ export const updateDiscordResultSettingsWrite = {
       locale: z.enum(locales),
       webhookUrl: z.string().trim().max(512).optional(),
       remove: z.boolean().optional(),
+      proposalWebhookUrl: z.string().trim().max(512).optional(),
+      removeProposal: z.boolean().optional(),
     })
     .refine(
       (input) =>
-        !input.remove ||
-        (!input.webhookUrl && !input.enabled && !input.proposalsEnabled),
+        (!input.remove || (!input.webhookUrl && !input.enabled)) &&
+        (!input.removeProposal ||
+          (!input.proposalWebhookUrl && !input.proposalsEnabled)),
     ),
   summary: "Update an edition's Discord notification settings",
   description:
-    "Requires an edition settings grant and the current settings revision. Results and reschedule proposals can be enabled independently. Omitting proposalsEnabled preserves the saved choice. A blank URL retains the destination. A populated URL replaces it. An explicit remove clears it and disables notifications. URLs are accepted only over the site’s same-origin browser session and stored encrypted.",
+    "Requires an edition settings grant and the current settings revision. Results and reschedule proposals use separate encrypted webhook URLs and independent enable and remove controls. Omitting proposalsEnabled preserves the saved choice. A blank URL retains the destination. A populated URL replaces it. An explicit remove clears it and disables notifications. URLs are accepted only over the site’s same-origin browser session and stored encrypted.",
   successStatus: 200,
   successDescription: "Settings metadata and recent delivery status.",
   successHeaders: { "Cache-Control": z.literal("no-store") },
@@ -99,10 +103,13 @@ export const testDiscordResultWebhookWrite = {
   method: "POST",
   access: "browser",
   maxBodyBytes: 128,
-  request: z.strictObject({ expectedRevision: revision }),
+  request: z.strictObject({
+    expectedRevision: revision,
+    kind: z.enum(["result", "proposal"]).optional(),
+  }),
   summary: "Send an edition's Discord result notification test",
   description:
-    "Requires the current settings revision and edition settings permission. Sends one test message to the saved webhook, even if automatic notifications are disabled.",
+    "Requires the current settings revision and edition settings permission. Sends one test message to the selected destination (results by default), even if automatic notifications are disabled.",
   successStatus: 200,
   successDescription: "Discord confirmed receiving the test message.",
   successHeaders: { "Cache-Control": z.literal("no-store") },

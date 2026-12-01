@@ -10,6 +10,105 @@ import {
   type DiscordResultSettings,
 } from "@/lib/discord-result-contract";
 
+type ChannelKind = "result" | "proposal";
+type ChannelInput = { url: string; enabled: boolean; remove: boolean };
+
+function ChannelFields({
+  kind,
+  value,
+  onChange,
+  configured,
+  available,
+  canTest,
+  testing,
+  onTest,
+}: {
+  kind: ChannelKind;
+  value: ChannelInput;
+  onChange: (next: ChannelInput) => void;
+  configured: boolean;
+  available: boolean;
+  canTest: boolean;
+  testing: boolean;
+  onTest: () => void;
+}) {
+  const tr = useAppTranslations();
+  const help = useId();
+  const proposal = kind === "proposal";
+  return (
+    <fieldset className="settings-card form-stack">
+      <legend>
+        {proposal ? tr("Captains’ channel") : tr("Match result channel")}
+      </legend>
+      <label className="field">
+        <span>
+          {proposal
+            ? tr("Captains’ channel webhook URL")
+            : tr("Match result webhook URL")}
+        </span>
+        <input
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={512}
+          disabled={!available || value.remove}
+          value={value.url}
+          onChange={(event) => onChange({ ...value, url: event.target.value })}
+          aria-describedby={help}
+        />
+      </label>
+      <small className="muted" id={help}>
+        {configured
+          ? tr("A webhook is configured. Leave the field blank to keep it.")
+          : tr("Paste the webhook URL from the Discord channel settings.")}
+      </small>
+      <label className="actions">
+        <input
+          type="checkbox"
+          checked={value.enabled}
+          disabled={value.remove || (!available && !value.enabled)}
+          onChange={(event) =>
+            onChange({ ...value, enabled: event.target.checked })
+          }
+        />
+        {proposal
+          ? tr("Notify the channel when a captain proposes new match times")
+          : tr("Enable Discord result notifications")}
+      </label>
+      {configured && (
+        <label className="actions">
+          <input
+            type="checkbox"
+            checked={value.remove}
+            onChange={(event) =>
+              onChange(
+                event.target.checked
+                  ? { url: "", enabled: false, remove: true }
+                  : { ...value, remove: false },
+              )
+            }
+          />
+          {tr("Remove the saved webhook")}
+        </label>
+      )}
+      <div className="actions">
+        <button
+          type="button"
+          className="secondary"
+          disabled={!canTest || !configured}
+          onClick={onTest}
+        >
+          {testing
+            ? tr("Sending test notification…")
+            : proposal
+              ? tr("Test captains’ channel")
+              : tr("Test result channel")}
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
 export function DiscordResultSettingsForm({
   initial,
   edition,
@@ -18,31 +117,40 @@ export function DiscordResultSettingsForm({
   edition: string;
 }) {
   const tr = useAppTranslations();
-  const help = useId();
   const [saved, setSaved] = useState(initial);
-  const [url, setUrl] = useState("");
-  const [enabled, setEnabled] = useState(initial.enabled);
-  const [proposalsEnabled, setProposalsEnabled] = useState(
-    initial.proposalsEnabled,
-  );
+  const [result, setResult] = useState<ChannelInput>({
+    url: "",
+    enabled: initial.enabled,
+    remove: false,
+  });
+  const [proposal, setProposal] = useState<ChannelInput>({
+    url: "",
+    enabled: initial.proposalsEnabled,
+    remove: false,
+  });
   const [locale, setLocale] = useState(initial.locale);
-  const [remove, setRemove] = useState(false);
-  const [busy, setBusy] = useState<"save" | "test" | null>(null);
+  const [busy, setBusy] = useState<"save" | ChannelKind | null>(null);
   const [stale, setStale] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
-  const changed =
-    Boolean(url.trim()) ||
-    remove ||
-    saved.enabled !== enabled ||
-    saved.proposalsEnabled !== proposalsEnabled ||
-    saved.locale !== locale;
+  const changed = Boolean(
+    result.url.trim() ||
+    proposal.url.trim() ||
+    result.remove ||
+    proposal.remove ||
+    saved.enabled !== result.enabled ||
+    saved.proposalsEnabled !== proposal.enabled ||
+    saved.locale !== locale,
+  );
+  const valid = (field: ChannelInput, configured: boolean) =>
+    !field.enabled ||
+    (saved.available && (configured || Boolean(field.url.trim())));
   const canSave =
     changed &&
     !stale &&
-    ((!enabled && !proposalsEnabled) ||
-      (saved.available && (saved.configured || Boolean(url.trim()))));
-  const canTest = saved.available && saved.configured && !changed && !stale;
+    valid(result, saved.configured) &&
+    valid(proposal, saved.proposalConfigured);
+  const canTest = saved.available && !changed && !stale;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,11 +169,13 @@ export function DiscordResultSettingsForm({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             expectedRevision: saved.revision,
-            enabled,
-            proposalsEnabled,
+            enabled: result.enabled,
+            proposalsEnabled: proposal.enabled,
             locale,
-            webhookUrl: url,
-            remove,
+            webhookUrl: result.url,
+            remove: result.remove,
+            proposalWebhookUrl: proposal.url,
+            removeProposal: proposal.remove,
           }),
         },
       );
@@ -77,11 +187,9 @@ export function DiscordResultSettingsForm({
       }
       const next = updateDiscordResultSettingsWrite.response.parse(body);
       setSaved(next);
-      setEnabled(next.enabled);
-      setProposalsEnabled(next.proposalsEnabled);
+      setResult({ url: "", remove: false, enabled: next.enabled });
+      setProposal({ url: "", remove: false, enabled: next.proposalsEnabled });
       setLocale(next.locale);
-      setUrl("");
-      setRemove(false);
       setFeedback(tr("Discord notification settings saved."));
     } catch {
       setError(tr("This request could not be completed. Please try again."));
@@ -90,9 +198,9 @@ export function DiscordResultSettingsForm({
     }
   }
 
-  async function sendTest() {
+  async function sendTest(kind: ChannelKind) {
     if (busy || !canTest) return;
-    setBusy("test");
+    setBusy(kind);
     setFeedback("");
     setError("");
     try {
@@ -104,7 +212,7 @@ export function DiscordResultSettingsForm({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ expectedRevision: saved.revision }),
+          body: JSON.stringify({ expectedRevision: saved.revision, kind }),
         },
       );
       const body = await response.json();
@@ -135,11 +243,6 @@ export function DiscordResultSettingsForm({
         disabled={busy !== null || stale}
       >
         <legend>{tr("Discord notifications")}</legend>
-        <p className="muted small">
-          {tr(
-            "Choose which notifications to send to the Discord channel for this tournament.",
-          )}
-        </p>
         {!saved.available && (
           <p className="notice">
             {tr(
@@ -147,24 +250,6 @@ export function DiscordResultSettingsForm({
             )}
           </p>
         )}
-        <label className="field">
-          <span>{tr("Discord webhook URL")}</span>
-          <input
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={512}
-            disabled={!saved.available || remove}
-            value={url}
-            onChange={(event) => setUrl(event.target.value)}
-            aria-describedby={help}
-          />
-        </label>
-        <small id={help} className="muted">
-          {saved.configured
-            ? tr("A webhook is configured. Leave the field blank to keep it.")
-            : tr("Paste the webhook URL from the Discord channel settings.")}
-        </small>
         <label className="field">
           <span>{tr("Discord message language")}</span>
           <select
@@ -176,62 +261,41 @@ export function DiscordResultSettingsForm({
             <option value="en">{tr("English")}</option>
           </select>
         </label>
-        <label className="actions">
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={remove || (!saved.available && !enabled)}
-            onChange={(event) => setEnabled(event.target.checked)}
-          />
-          {tr("Enable Discord result notifications")}
-        </label>
-        <label className="actions">
-          <input
-            type="checkbox"
-            checked={proposalsEnabled}
-            disabled={remove || (!saved.available && !proposalsEnabled)}
-            onChange={(event) => setProposalsEnabled(event.target.checked)}
-          />
-          {tr("Notify the channel when a captain proposes new match times")}
-        </label>
-        {saved.configured && (
-          <label className="actions">
-            <input
-              type="checkbox"
-              checked={remove}
-              onChange={(event) => {
-                const removing = event.target.checked;
-                setRemove(removing);
-                if (removing) {
-                  setEnabled(false);
-                  setProposalsEnabled(false);
-                  setUrl("");
-                }
-              }}
-            />
-            {tr("Remove the saved webhook")}
-          </label>
-        )}
+        <ChannelFields
+          kind="result"
+          value={result}
+          onChange={setResult}
+          configured={saved.configured}
+          available={saved.available}
+          canTest={canTest}
+          testing={busy === "result"}
+          onTest={() => sendTest("result")}
+        />
+        <ChannelFields
+          kind="proposal"
+          value={proposal}
+          onChange={setProposal}
+          configured={saved.proposalConfigured}
+          available={saved.available}
+          canTest={canTest}
+          testing={busy === "proposal"}
+          onTest={() => sendTest("proposal")}
+        />
         <div className="actions">
           <button type="submit" disabled={!canSave}>
             {busy === "save" ? tr("Saving…") : tr("Save")}
           </button>
-          <button
-            type="button"
-            className="secondary"
-            disabled={!canTest}
-            onClick={sendTest}
-          >
-            {busy === "test"
-              ? tr("Sending test notification…")
-              : tr("Send test notification")}
-          </button>
         </div>
-        {saved.available && changed && (saved.configured || url.trim()) && (
-          <p className="muted small">
-            {tr("Save changes before sending a test notification.")}
-          </p>
-        )}
+        {saved.available &&
+          changed &&
+          (saved.configured ||
+            saved.proposalConfigured ||
+            result.url.trim() ||
+            proposal.url.trim()) && (
+            <p className="muted small">
+              {tr("Save changes before sending a test notification.")}
+            </p>
+          )}
       </fieldset>
       {feedback && (
         <p role="status" className="notice">

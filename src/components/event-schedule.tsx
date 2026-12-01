@@ -10,6 +10,7 @@ import { buildGroupLookup } from "@/lib/group-tone";
 import type { PublicGroup } from "@/lib/public-competition";
 import { BracketColumns } from "./bracket-columns";
 import { GroupStandings } from "./public-matches";
+import { PageHeading } from "./ui";
 import {
   ArchivePoolStage,
   useArchivePoolStageFrames,
@@ -270,10 +271,7 @@ export function EventSchedule({
       className={`event-schedule${liveBracket ? ` ${competitionStyles.competition}` : ""}`}
     >
       {heading && (
-        <div className="event-section-heading">
-          <h1>{tr("Schedule")}</h1>
-          {timeZone && <span>{timeZone}</span>}
-        </div>
+        <PageHeading title={tr("Schedule")}>{timeZone}</PageHeading>
       )}
       {reviewMode && (
         <label>

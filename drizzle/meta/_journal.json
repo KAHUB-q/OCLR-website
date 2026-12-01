@@ -988,6 +988,13 @@
       "when": 1796126020232,
       "tag": "0140_captain_discord_bindings",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796127800214,
+      "tag": "0141_manual_discord_schedule_push",
+      "breakpoints": true
     }
   ]
 }

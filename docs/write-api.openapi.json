@@ -20565,7 +20565,7 @@
       "post": {
         "operationId": "changeScheduleRequest",
         "summary": "Save availability or negotiate a fixture schedule request",
-        "description": "Current players can replace their own availability with up to 40 intervals whose end follows their start. Captains can propose up to five distinct future times. The opposing captain selects one of the proposed times before staff review. Single-time proposals and acceptances remain supported. Only independent staff with manage_fixtures can approve the agreed time. Fixture and request or availability versions are checked. Repeating the same request key and payload for the same edition and actor returns the original success shape without a second write.",
+        "description": "Current players can replace their own availability with up to 40 intervals whose end follows their start. Captains can propose up to five distinct future times. The opposing captain selects one of the proposed times before staff review. Staff with manage_fixtures can also queue a waiting proposal for the edition’s saved captains’ Discord webhook. Single-time proposals and acceptances remain supported. Only independent staff with manage_fixtures can approve the agreed time. Fixture and request or availability versions are checked. Repeating the same request key and payload for the same edition and actor returns the original success shape without a second write.",
         "security": [
           {
             "browserSession": []
@@ -20819,6 +20819,54 @@
                       },
                       "action": {
                         "type": "string",
+                        "const": "notify_discord"
+                      },
+                      "confirmed": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "fixtureId",
+                      "expectedFixtureVersion",
+                      "requestKey",
+                      "requestId",
+                      "expectedVersion",
+                      "action",
+                      "confirmed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fixtureId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "expectedFixtureVersion": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "requestKey": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "requestId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "expectedVersion": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "action": {
+                        "type": "string",
                         "const": "accept"
                       },
                       "confirmed": {
@@ -20990,6 +21038,16 @@
           },
           "415": {
             "description": "Content-Type must be application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserWriteError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A recent Discord delivery or retry delay prevents an immediate resend.",
             "content": {
               "application/json": {
                 "schema": {

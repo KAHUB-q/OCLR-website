@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import type { User } from "./auth/sessions";
 import { assertUserWriteChannel } from "./auth/staff";
+import { discordResultRuntime } from "./discord-result-secret";
 import { HttpError } from "./http-error";
 import {
   assertScheduleBrowserChannel,
@@ -62,6 +63,8 @@ export async function scheduleCommand(
           ![f.homeTeamId, f.awayTeamId].includes(c.own!.membership.teamId)))
     )
       throw new HttpError(404, "Fixture not found.");
+    if (cmd.action === "notify_discord" && !c.admin)
+      throw new HttpError(403, "Schedule management permission is required.");
     const [prior] = await tx
       .select()
       .from(scheduleEvents)
@@ -141,7 +144,10 @@ export async function scheduleCommand(
       ].includes(actor.osuId);
       if (
         !isCaptain &&
-        !(c.admin && ["approve", "reject"].includes(cmd.action))
+        !(
+          c.admin &&
+          ["approve", "reject", "notify_discord"].includes(cmd.action)
+        )
       )
         throw new HttpError(
           403,
@@ -198,7 +204,80 @@ export async function scheduleCommand(
           409,
           "The schedule changed. Reload before continuing.",
         );
-      if (cmd.action === "propose") {
+      if (cmd.action === "notify_discord") {
+        if (before?.status !== "waiting")
+          throw new HttpError(
+            409,
+            "The schedule changed. Reload before continuing.",
+          );
+        if (!discordResultRuntime())
+          throw new HttpError(
+            503,
+            "Discord result notification storage is unavailable.",
+          );
+        const [settings] = await tx
+          .select({
+            destinationId: discordResultSettings.proposalDestinationId,
+          })
+          .from(discordResultSettings)
+          .where(eq(discordResultSettings.editionSlug, slug));
+        if (!settings?.destinationId)
+          throw new HttpError(
+            400,
+            "Save a captains’ channel webhook in tournament settings first.",
+          );
+        const deliveryKey = and(
+          eq(discordScheduleDeliveries.requestId, before.id),
+          eq(discordScheduleDeliveries.version, before.version),
+        );
+        const [job] = await tx
+          .select()
+          .from(discordScheduleDeliveries)
+          .where(deliveryKey)
+          .for("update");
+        const now = new Date();
+        if (!job) {
+          await tx
+            .insert(discordScheduleDeliveries)
+            .values({
+              requestId: before.id,
+              version: before.version,
+              destinationId: settings.destinationId,
+              manual: true,
+            });
+        } else if (job.status === "pending" || job.status === "sending") {
+          // Keep the existing claim, retry count and Discord retry deadline.
+          await tx
+            .update(discordScheduleDeliveries)
+            .set({ manual: true })
+            .where(deliveryKey);
+        } else {
+          if (
+            job.destinationId === settings.destinationId &&
+            ((job.status === "sent" &&
+              now.getTime() - job.updatedAt.getTime() < 60_000) ||
+              (job.failure === "rate_limited" && job.nextAttemptAt > now))
+          )
+            throw new HttpError(
+              429,
+              "Please wait before sending this Discord notification again.",
+            );
+          await tx
+            .update(discordScheduleDeliveries)
+            .set({
+              destinationId: settings.destinationId,
+              manual: true,
+              status: "pending",
+              failure: null,
+              attempts: 0,
+              nextAttemptAt: now,
+              updatedAt: now,
+            })
+            .where(deliveryKey);
+        }
+        requestId = before.id;
+        detail = { fixtureId: f.id, version: before.version };
+      } else if (cmd.action === "propose") {
         if (!isCaptain)
           throw new HttpError(
             403,

@@ -56,6 +56,11 @@ export const scheduleRequestWrite = {
     }),
     z.strictObject({
       ...decision,
+      action: z.literal("notify_discord"),
+      confirmed: z.literal(true),
+    }),
+    z.strictObject({
+      ...decision,
       action: z.literal("accept"),
       confirmed: z.literal(true),
       decisionNote: z.string().trim().max(1000).optional(),
@@ -70,13 +75,14 @@ export const scheduleRequestWrite = {
   ]),
   summary: "Save availability or negotiate a fixture schedule request",
   description:
-    "Current players can replace their own availability with up to 40 intervals whose end follows their start. Captains can propose up to five distinct future times. The opposing captain selects one of the proposed times before staff review. Single-time proposals and acceptances remain supported. Only independent staff with manage_fixtures can approve the agreed time. Fixture and request or availability versions are checked. Repeating the same request key and payload for the same edition and actor returns the original success shape without a second write.",
+    "Current players can replace their own availability with up to 40 intervals whose end follows their start. Captains can propose up to five distinct future times. The opposing captain selects one of the proposed times before staff review. Staff with manage_fixtures can also queue a waiting proposal for the edition’s saved captains’ Discord webhook. Single-time proposals and acceptances remain supported. Only independent staff with manage_fixtures can approve the agreed time. Fixture and request or availability versions are checked. Repeating the same request key and payload for the same edition and actor returns the original success shape without a second write.",
   successStatus: 200,
   successDescription: "The command was saved or replayed.",
   response: z.object({ saved: z.literal(true) }),
   errors: {
     ...commonErrors,
     400: "Invalid command, interval, proposed time, or missing staff rejection note.",
+    429: "A recent Discord delivery or retry delay prevents an immediate resend.",
     403: "Origin, authentication channel, or fixture participation or capability rejected.",
     409: "Stale revision, ineligible fixture, conflicting request state, or reuse of a request key with a different payload.",
   },

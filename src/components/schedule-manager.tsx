@@ -430,6 +430,54 @@ function FixtureEditor({
             </div>
           </div>
           <div className="actions">
+            {review &&
+              data.admin &&
+              f.eligible &&
+              request.status === "waiting" && (
+                <>
+                  <Mutation
+                    key={request.discordDelivery?.updatedAt ?? request.id}
+                    label={tr("Push to Discord")}
+                    title={tr("Push to Discord")}
+                    description={tr(
+                      "Send this proposal to the captains’ Discord channel again?",
+                    )}
+                    requireConfirmation={
+                      request.discordDelivery?.status === "sent" ||
+                      request.discordDelivery?.failure === "uncertain"
+                    }
+                    disabled={
+                      request.discordDelivery?.status === "pending" ||
+                      request.discordDelivery?.status === "sending"
+                    }
+                    url={url}
+                    payload={{
+                      ...base,
+                      action: "notify_discord",
+                      requestId: request.id,
+                      expectedVersion: request.version,
+                      confirmed: true,
+                    }}
+                    onSuccess={reload}
+                  />
+                  {request.discordDelivery && (
+                    <span className="muted small" role="status">
+                      {tr("Discord delivery: {status}", {
+                        status: tr(`discord_delivery_${request.discordDelivery.status}`),
+                      })}
+                      {request.discordDelivery.failure && (
+                        <>
+                          {" "}
+                          ·{" "}
+                          {tr(
+                            `discord_failure_${request.discordDelivery.failure}`,
+                          )}
+                        </>
+                      )}
+                    </span>
+                  )}
+                </>
+              )}
             {canAccept && (
               <>
                 {action("accept", tr("Agree and submit to staff"))}

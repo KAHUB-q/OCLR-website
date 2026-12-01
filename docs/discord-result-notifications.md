@@ -43,6 +43,14 @@ answered or expired proposal is skipped if it is no longer actionable when the
 worker sends. Duplicate submissions share the original delivery. Check **Recent
 Discord deliveries** for its outcome.
 
+Staff with schedule management permission can open **Review schedule requests**,
+select **Awaiting other captain**, and choose **Push to Discord** on a request.
+This works for existing proposals, including when automatic notifications are
+off. Reload the review list to see the delivery status. A queued or in-progress
+delivery is shared with automatic notifications. After a successful delivery,
+wait one minute before sending a reminder. If delivery is uncertain, check the
+captains’ channel before confirming a resend.
+
 ## Configure the site
 
 Set `OCLR_DISCORD_RESULT_KEY` to a stable 64-character hexadecimal value in

@@ -1,8 +1,8 @@
-import { displayTimeZone } from "@/lib/edition-time";
+import { displayTimeZone, formatTimeZoneLabel } from "@/lib/edition-time";
 import { getAppTranslations } from "@/i18n/server";
 import { registrationStateLabel } from "@/i18n/registration-state";
 import { authorizedPage } from "@/lib/auth/page";
-import { canRead, staffAccess } from "@/lib/auth/staff";
+import { canRead, permits, staffAccess } from "@/lib/auth/staff";
 import { requireStaff } from "@/lib/auth/staff-request";
 import { formatDate } from "@/lib/editions";
 import { HttpError } from "@/lib/http";
@@ -11,7 +11,7 @@ import { tournamentForAdmin, tournamentList } from "@/lib/tournament-reads";
 import Link from "next/link";
 import { TournamentDashboardSummary } from "@/components/tournament-dashboard-summary";
 import { staffTeams } from "@/lib/team-reads";
-import { staffDraft } from "@/lib/draft-reads";
+import styles from "@/components/tournament-dashboard-summary.module.css";
 import { staffFixtures } from "@/lib/fixture-reads";
 import { mappoolWorkspace } from "@/lib/mappool-reads";
 import { streamingWorkspace } from "@/lib/streaming-workspace";
@@ -37,14 +37,11 @@ async function Issue271Page({
       canRead(grants, "manage_fixtures", slug) ||
       canRead(grants, "record_results", slug);
     const hasTeams = canRead(grants, "manage_teams", slug);
-    const [data, teams, draft, pools, fixtures, streams] = await Promise.all([
+    const [data, teams, pools, fixtures, streams] = await Promise.all([
       canRead(grants, "configure_tournament", slug)
         ? tournamentForAdmin(actor, slug)
         : null,
       hasTeams ? staffTeams(actor, slug) : null,
-      hasTeams && canRead(grants, "manage_draft", slug)
-        ? staffDraft(actor, slug)
-        : null,
       canRead(grants, "view_replays", slug)
         ? mappoolWorkspace(actor, slug)
         : null,
@@ -53,10 +50,7 @@ async function Issue271Page({
         ? streamingWorkspace(actor, slug)
         : null,
     ]);
-    const turnSequence = draft?.session?.turnSequence;
-    const draftOrder = turnSequence?.length
-      ? turnSequence
-      : (draft?.teams.map(({ team }) => team.id) ?? []);
+    const now = new Date();
     const primary = data
       ? row.links.find((link) => link.label === "Settings")
       : (row.links.find((link) => link.label === "Mappools") ??
@@ -64,10 +58,19 @@ async function Issue271Page({
         row.links.find((link) => link.group === "Competition"));
     return (
       <>
-        <header className="tournament-dashboard-heading">
+        <header
+          className={styles.hero}
+          data-season-art={
+            slug === "s11" || slug === "dev-s11" ? "s11" : undefined
+          }
+        >
           <div>
-            <p className="eyebrow">{tr("TOURNAMENT DASHBOARD")}</p>
-            <h1>{row.name}</h1>
+            <p>{row.name}</p>
+            <h1>{tr("Tournament dashboard")}</h1>
+            <p>
+              {tr("Time zone: ")}
+              {formatTimeZoneLabel(row.timeZone, now.toISOString())}
+            </p>
           </div>
           <div className="actions">
             {primary && (
@@ -92,112 +95,117 @@ async function Issue271Page({
         <TournamentDashboardSummary
           base={`/admin/tournaments/${slug}`}
           teams={teams?.teams ?? null}
-          draftOrder={draftOrder}
+          timeZone={row.timeZone}
+          canReviewResults={permits(grants, "approve_results", slug)}
           pools={pools}
           fixtures={fixtures}
           streams={streams}
           tr={tr}
-          now={Date.now()}
+          now={now.getTime()}
         />
-        <section
-          className="registration-readiness"
-          aria-labelledby="registration-heading"
-        >
-          <div className="registration-readiness-header">
-            <h2 id="registration-heading">{tr("Registration")}</h2>
-            <div className="registration-summary">
+        <section aria-labelledby="registration-heading">
+          <details
+            className={styles.registration}
+            open={row.registrationState !== "closed"}
+          >
+            <summary>
+              <h2 id="registration-heading">{tr("Registration")}</h2>
               <span
                 className={`badge registration-state state-${row.registrationState}`}
               >
                 {registrationStateLabel(row.registrationState, tr)}
               </span>
-              {data && (
-                <Link
-                  className="button secondary"
-                  href={`/admin/tournaments/${slug}/registrations`}
-                >
-                  {tr("View applications (")}
-                  {data.applications})
-                </Link>
-              )}
-            </div>
-          </div>
-          <div
-            className={`registration-overview-body${data ? "" : " is-single"}`}
-          >
-            <div>
-              <h3>{tr("Registration window")}</h3>
-              {row.registration ? (
-                <dl className="registration-window">
-                  <div>
-                    <dt>{tr("Opens")}</dt>
-                    <dd>
-                      {tr(
-                        formatDate(
-                          row.registration.opensAt,
-                          row.timeZone,
-                          tr.locale,
-                        ),
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{tr("Closes")}</dt>
-                    <dd>
-                      {tr(
-                        formatDate(
-                          row.registration.closesAt,
-                          row.timeZone,
-                          tr.locale,
-                        ),
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-              ) : (
-                <p className="muted small">
-                  {tr("Registration dates have not been configured.")}
-                </p>
-              )}
-              <p className="registration-timezone">
-                {tr("Time zone: ")}
-                {displayTimeZone(row.timeZone)}
-              </p>
-            </div>
-            {data && (
+            </summary>
+            <div
+              className={`registration-overview-body${data ? "" : " is-single"}`}
+            >
               <div>
-                <h3>{tr("Registration checks")}</h3>
-                <ul className="readiness-list">
-                  {data.readiness.map((item) => (
-                    <li key={item.label}>
-                      <span>{tr(item.label)}</span>
-                      <span className="readiness-outcome">
-                        {!item.ready && item.label === "Registration dates" && (
-                          <Link
-                            className="button secondary"
-                            href={`/admin/tournaments/${slug}/settings?section=registration`}
-                          >
-                            {tr("Configure")}
-                            <span className="sr-only">
-                              {" "}
-                              {tr(" registration dates")}
-                            </span>
-                          </Link>
+                <h3>{tr("Registration window")}</h3>
+                {row.registration ? (
+                  <dl className="registration-window">
+                    <div>
+                      <dt>{tr("Opens")}</dt>
+                      <dd>
+                        {tr(
+                          formatDate(
+                            row.registration.opensAt,
+                            row.timeZone,
+                            tr.locale,
+                          ),
                         )}
-                        <span
-                          className={
-                            item.ready ? "readiness-ready" : "readiness-pending"
-                          }
-                        >
-                          {item.ready ? tr("Ready") : tr("Pending")}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{tr("Closes")}</dt>
+                      <dd>
+                        {tr(
+                          formatDate(
+                            row.registration.closesAt,
+                            row.timeZone,
+                            tr.locale,
+                          ),
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <p className="muted small">
+                    {tr("Registration dates have not been configured.")}
+                  </p>
+                )}
+                <p className="registration-timezone">
+                  {tr("Time zone: ")}
+                  {displayTimeZone(row.timeZone)}
+                </p>
+                {data && (
+                  <Link
+                    className="text-link"
+                    href={`/admin/tournaments/${slug}/registrations`}
+                  >
+                    {tr("View applications ({count})", {
+                      count: data.applications,
+                    })}
+                  </Link>
+                )}
               </div>
-            )}
-          </div>
+              {data && (
+                <div>
+                  <h3>{tr("Registration checks")}</h3>
+                  <ul className="readiness-list">
+                    {data.readiness.map((item) => (
+                      <li key={item.label}>
+                        <span>{tr(item.label)}</span>
+                        <span className="readiness-outcome">
+                          {!item.ready &&
+                            item.label === "Registration dates" && (
+                              <Link
+                                className="button secondary"
+                                href={`/admin/tournaments/${slug}/settings?section=registration`}
+                              >
+                                {tr("Configure")}
+                                <span className="sr-only">
+                                  {" "}
+                                  {tr(" registration dates")}
+                                </span>
+                              </Link>
+                            )}
+                          <span
+                            className={
+                              item.ready
+                                ? "readiness-ready"
+                                : "readiness-pending"
+                            }
+                          >
+                            {item.ready ? tr("Ready") : tr("Pending")}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </details>
         </section>
       </>
     );

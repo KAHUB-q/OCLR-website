@@ -479,7 +479,7 @@ test("supports native card dragging", async ({ page, isMobile }) => {
 test("keeps team filters and both drafts when moving between workspace tabs", async ({
   page,
 }) => {
-  await page.goto("/stage-groups?saved&schedule#schedule");
+  await page.goto("/stage-groups?saved&schedule&full-directory#schedule");
   const start = page.getByLabel("Schedule start date");
   await start.fill("2026-12-05");
   const groups = page.getByRole("tab", { name: "Group assignments" });
@@ -500,6 +500,13 @@ test("keeps team filters and both drafts when moving between workspace tabs", as
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await expect(page.getByRole("button", { name: "Details" })).toHaveCount(7);
+  const discord = page.getByRole("link", { name: /^Discord · / });
+  await expect(discord).toHaveAccessibleName("Discord · Captain Ginkgo");
+  await expect(discord).toHaveAttribute(
+    "href",
+    "https://discord.com/users/123456789012345678",
+  );
   const search = page.getByRole("searchbox");
   await search.fill("captain echo");
   await page.getByRole("button", { name: "Details" }).click();

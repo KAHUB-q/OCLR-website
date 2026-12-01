@@ -25,7 +25,6 @@
 }
 .toolbar,
 .searchBar,
-.pager,
 .overview,
 .actions,
 .filters,
@@ -35,8 +34,7 @@
   flex-wrap: wrap;
   gap: 0.55rem;
 }
-.toolbar,
-.pager {
+.toolbar {
   justify-content: space-between;
   padding: 0.875rem 1rem;
 }
@@ -90,8 +88,7 @@
   gap: 0.35rem;
 }
 .workspace .filters button,
-.workspace .actions > button,
-.workspace .pager button {
+.workspace .actions > button {
   min-height: 2.25rem;
   padding: 0.35rem 0.65rem;
   font-size: var(--text-small);
@@ -152,7 +149,8 @@
   padding-inline-end: 1rem;
 }
 .identity > div,
-.person > a {
+.captainLinks,
+.captainLinks > a {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -190,6 +188,25 @@
 .members a:hover {
   color: var(--site-accent);
   text-decoration: underline;
+}
+.captainLinks {
+  gap: 0.25rem;
+}
+.captainLinks > a:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.captainLinks .discordLink {
+  flex: none;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--site-accent);
+  border-radius: 0.35rem;
+}
+.discordLink:hover,
+.discordLink:focus-visible {
+  background: var(--site-tint);
 }
 .roster small,
 .person small,
@@ -233,7 +250,6 @@
 .members small {
   display: inline;
 }
-.pager,
 .empty {
   font-size: var(--text-small);
   color: var(--site-muted);

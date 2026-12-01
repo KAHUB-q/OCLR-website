@@ -78,16 +78,19 @@ test("FM tabs keep edits and save each variant independently", async ({
       }),
     ]),
   );
+  const saveStatus = page.locator("#practice-pool-panel").getByRole("status");
   await first.click();
   await expect(score).toHaveValue("900000");
   const progress = page.getByRole("columnheader", { name: /Synthetic Player/ });
   await expect(progress).toContainText("1/1");
   await score.fill("");
-  await expect(form.getByRole("status")).toHaveText("Saved");
+  await expect(saveStatus).toHaveText("Saved");
+  await expect(form.getByRole("status")).toHaveCount(0);
   await expect(progress).toContainText("1/1");
   await tabs.getByRole("tab", { name: "2 · HD+EZ", exact: true }).click();
   await score.fill("");
-  await expect(form.getByRole("status")).toHaveText("Saved");
+  await expect(saveStatus).toHaveText("Saved");
+  await expect(form.getByRole("status")).toHaveCount(0);
   await expect(progress).toContainText("0/1");
   expect(renderWarnings).toEqual([]);
 });
@@ -259,10 +262,12 @@ for (const theme of ["light", "dark"]) {
     await history.locator("summary").click();
     await expect(history).toContainText("900,000");
     await expect(history).toContainText("My saved comment");
+    const saveStatus = page.locator("#practice-pool-panel").getByRole("status");
     await form
       .getByRole("spinbutton", { name: "Practice score", exact: true })
       .fill("910000");
-    await expect(form.getByRole("status")).toHaveText("Saved");
+    await expect(saveStatus).toHaveText("Saved");
+    await expect(form.getByRole("status")).toHaveCount(0);
     await expect(history).toHaveCount(0);
   });
   test(`${theme}: owner edits compact score, feel toggles, and note in one record column`, async ({
@@ -320,11 +325,15 @@ for (const theme of ["light", "dark"]) {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
+      const saveStatus = page
+        .locator("#practice-pool-panel")
+        .getByRole("status");
       await comment.fill("Single-row practice note");
       await feelGroup
         .getByRole("button", { name: "Good", exact: true })
         .click();
-      await expect(form.getByRole("status")).toHaveText("Saved");
+      await expect(saveStatus).toHaveText("Saved");
+      await expect(form.getByRole("status")).toHaveCount(0);
       expect(writes.at(-1)).not.toHaveProperty("rating");
       expect(writes.at(-1)).toMatchObject({
         action: "save_practice",
@@ -483,10 +492,12 @@ test("clears previously saved fields through autosave and omits the editor when 
   await expect(form.getByRole("button", { name: "Retry" })).toHaveCount(0);
   await form.getByRole("spinbutton", { name: "Practice score" }).fill("");
   await feelGroup.getByRole("button", { name: "Okay", exact: true }).click();
+  const saveStatus = page.locator("#practice-pool-panel").getByRole("status");
   await form
     .getByRole("textbox", { name: "Practice comment", exact: true })
     .fill("");
-  await expect(form.getByRole("status")).toHaveText("Saved");
+  await expect(saveStatus).toHaveText("Saved");
+  await expect(form.getByRole("status")).toHaveCount(0);
   expect(requests.at(-1)).toMatchObject({
     action: "save_practice",
     score: null,
@@ -532,13 +543,26 @@ test("autosave keeps newer edits across Mods and confirms the same request after
     name: "Practice comment",
     exact: true,
   });
+  const saveStatus = page.locator("#practice-pool-panel").getByRole("status");
+  await expect(saveStatus).toHaveText("Practice changes save automatically.");
+  const [statusBox, tableBox] = await Promise.all([
+    saveStatus.boundingBox(),
+    page.getByRole("table").boundingBox(),
+  ]);
+  if (!statusBox || !tableBox) {
+    throw new Error(
+      "Expected save status chip and practice table to be visible",
+    );
+  }
+  expect(statusBox.y + statusBox.height).toBeLessThanOrEqual(tableBox.y);
   await score.fill("910000");
   await form
     .getByRole("group", { name: "Feel", exact: true })
     .getByRole("button", { name: "Good", exact: true })
     .click();
   await comment.fill("First note");
-  await expect(form.getByRole("status")).toHaveText("Unsaved changes");
+  await expect(saveStatus).toHaveText("Unsaved changes");
+  await expect(form.getByRole("status")).toHaveCount(0);
   await page.clock.runFor(749);
   expect(writes).toHaveLength(0);
   await page.clock.runFor(1);
@@ -549,7 +573,8 @@ test("autosave keeps newer edits across Mods and confirms the same request after
     feel: "good",
     comment: "First note",
   });
-  await expect(form.getByRole("status")).toHaveText("Saving…");
+  await expect(saveStatus).toHaveText("Saving…");
+  await expect(form.getByRole("status")).toHaveCount(0);
 
   await comment.fill("Second note");
   await page.getByRole("tab", { name: /^HD \d+$/ }).press("Enter");
@@ -558,7 +583,7 @@ test("autosave keeps newer edits across Mods and confirms the same request after
   firstSave.resolve();
   await page.getByRole("tab", { name: /^NM \d+$/ }).press("Enter");
   await expect(comment).toHaveValue("Second note");
-  await expect(form.getByRole("status")).toHaveText("Unsaved changes");
+  await expect(saveStatus).toHaveText("Unsaved changes");
   await page.clock.runFor(750);
   await expect(form.getByRole("alert")).toBeVisible();
   await expect(form.getByRole("button", { name: "Retry" })).toBeVisible();
@@ -574,9 +599,10 @@ test("autosave keeps newer edits across Mods and confirms the same request after
   await expect.poll(() => writes.length).toBe(3);
   expect(writes[2]).toEqual(writes[1]);
   await expect(comment).toHaveValue("Latest note");
-  await expect(form.getByRole("status")).toHaveText("Unsaved changes");
+  await expect(saveStatus).toHaveText("Unsaved changes");
   await page.clock.runFor(750);
-  await expect(form.getByRole("status")).toHaveText("Saved");
+  await expect(saveStatus).toHaveText("Saved");
+  await expect(form.getByRole("status")).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Retry" })).toHaveCount(0);
   expect(writes[3]).toMatchObject({
     expectedVersion: 3,

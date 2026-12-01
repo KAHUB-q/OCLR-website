@@ -601,6 +601,7 @@ function MappoolEditorContent({
   const [poolId, setPoolId] = useState("");
   const [category, setCategory] =
     useState<(typeof mappoolSlotOrder)[number]>("NM");
+  const [orderActionsHost, setOrderActionsHost] = useState<HTMLDivElement | null>(null);
   const [task, setTask] = useState<Task>("maps");
   const [creatingPool, setCreatingPool] = useState(false);
   const [editingEntry, setEditingEntry] = useState<string | null>(null);
@@ -659,12 +660,6 @@ function MappoolEditorContent({
     setEditingEntry(null);
     setFeedback("");
   }
-  const modSummary = mappoolSlotOrder
-    .map((c) => ({
-      mod: c,
-      count: poolEntries.filter((e) => e.category === c).length,
-    }))
-    .filter((item) => item.count > 0);
   return (
     <div className="mappool-workbench">
       <div className="mappool-context">
@@ -833,22 +828,10 @@ function MappoolEditorContent({
                   {poolEntries.length === 1 ? tr("map") : tr("maps")}
                 </span>
               </h2>
-              {(modSummary.length > 0 ||
-                (pool.publishedAt && !pool.lockedAt)) && (
-                <div className="mappool-pool-sub">
-                  {modSummary.length > 0 && (
-                    <span className="mappool-mod-summary">
-                      {modSummary
-                        .map((item) => `${item.mod} ${item.count}`)
-                        .join(" · ")}
-                    </span>
-                  )}
-                  {!pool.lockedAt && pool.publishedAt && (
-                    <span className="muted small">
-                      {tr("Public changes appear on Save.")}
-                    </span>
-                  )}
-                </div>
+              {!pool.lockedAt && pool.publishedAt && (
+                <span className="muted small">
+                  {tr("Public changes appear on Save.")}
+                </span>
               )}
             </div>
             {stage === "exhibition" && editable && !readOnly && (
@@ -974,7 +957,7 @@ function MappoolEditorContent({
             <div className="mappool-tool-nav">
               {hasTaskTabs && (
                 <WorkspaceTabs
-                  appearance="segmented"
+                  appearance="line"
                   id={`${id}-task`}
                   label={tr("Pool tools")}
                   value={activeTask}
@@ -1053,6 +1036,10 @@ function MappoolEditorContent({
                     };
                   })}
                 />
+                {category === "FM" && pool.fmMode && (
+                  <span className="muted small">{fmModeNames[pool.fmMode]}</span>
+                )}
+                <div className="mappool-order-actions" ref={setOrderActionsHost} />
               </div>
               <div
                 role="tabpanel"
@@ -1068,24 +1055,6 @@ function MappoolEditorContent({
                   const category = mod;
                   return (
                     <div key={mod} hidden={!active}>
-                      <h3
-                        className="mappool-category-heading"
-                        data-category={category}
-                      >
-                        <span
-                          className="mappool-category-pill"
-                          data-category={category}
-                        >
-                          {category}
-                        </span>
-                        <span>
-                          {category === "FM" && pool.fmMode
-                            ? pool.fmMode === "free_mod"
-                              ? fmModeNames.free_mod
-                              : fmModeNames.force_mod
-                            : categoryNames[category]}
-                        </span>
-                      </h3>
                       {editable &&
                         !readOnly &&
                         editingEntry === "new" &&
@@ -1134,6 +1103,7 @@ function MappoolEditorContent({
                           category={category}
                           entries={entries}
                           editable={editable && !readOnly}
+                          actionsHost={active ? orderActionsHost : null}
                           onFeedback={setFeedback}
                           renderNote={(entry) => {
                             const saved = suggesters?.saved.find(

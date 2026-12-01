@@ -30,6 +30,29 @@ import {
   type ScheduleRequestReceipt,
 } from "./scheduling-write-contracts";
 
+async function queueScheduleNotice(
+  tx: Pick<ReturnType<typeof db>, "select" | "insert">,
+  request: typeof scheduleRequests.$inferSelect,
+) {
+  const [destination] = await tx
+    .select({ id: discordResultSettings.proposalDestinationId })
+    .from(discordResultSettings)
+    .where(
+      and(
+        eq(discordResultSettings.editionSlug, request.editionSlug),
+        eq(discordResultSettings.proposalsEnabled, true),
+      ),
+    );
+  if (destination?.id) {
+    await tx.insert(discordScheduleDeliveries).values({
+      requestId: request.id,
+      version: request.version,
+      destinationId: destination.id,
+      agreedStart: request.status === "pending" ? request.proposedAt : null,
+    });
+  }
+}
+
 export async function scheduleCommand(
   actor: User,
   slug: string,
@@ -237,14 +260,12 @@ export async function scheduleCommand(
           .for("update");
         const now = new Date();
         if (!job) {
-          await tx
-            .insert(discordScheduleDeliveries)
-            .values({
-              requestId: before.id,
-              version: before.version,
-              destinationId: settings.destinationId,
-              manual: true,
-            });
+          await tx.insert(discordScheduleDeliveries).values({
+            requestId: before.id,
+            version: before.version,
+            destinationId: settings.destinationId,
+            manual: true,
+          });
         } else if (job.status === "pending" || job.status === "sending") {
           // Keep the existing claim, retry count and Discord retry deadline.
           await tx
@@ -351,22 +372,7 @@ export async function scheduleCommand(
               })
               .returning();
         requestId = after.id;
-        const [destination] = await tx
-          .select({ id: discordResultSettings.proposalDestinationId })
-          .from(discordResultSettings)
-          .where(
-            and(
-              eq(discordResultSettings.editionSlug, slug),
-              eq(discordResultSettings.proposalsEnabled, true),
-            ),
-          );
-        if (destination?.id) {
-          await tx.insert(discordScheduleDeliveries).values({
-            requestId: after.id,
-            version: after.version,
-            destinationId: destination.id,
-          });
-        }
+        await queueScheduleNotice(tx, after);
         detail = { before: before ?? null, after };
       } else {
         if (!before || !activeSchedule(before.status))
@@ -452,6 +458,7 @@ export async function scheduleCommand(
           })
           .where(eq(scheduleRequests.id, before.id))
           .returning();
+        if (cmd.action === "accept") await queueScheduleNotice(tx, after);
         if (cmd.action === "approve") {
           const [updated] = await tx
             .update(fixtures)

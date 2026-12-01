@@ -8,6 +8,7 @@ import Link from "./pending-link";
 import type { BracketDisplay, ResolvedMatch } from "@/lib/bracket-model";
 import {
   buildConnectorPaths,
+  orderLaneRoundMatches,
   type ConnectorMeasurement,
   type ConnectorPath,
 } from "@/lib/bracket-connectors";
@@ -720,8 +721,21 @@ export function BracketColumns({
           )}
           {lanes
             ? lanes.map((lane) => {
-                const ids = new Set(lane.matches.map((match) => match.id));
+                const ids = new Set(
+                  lane.matches.map((match) => String(match.id)),
+                );
                 const headingId = `bracket-${group.id}-${lane.id}`;
+                const laneRounds = group.rounds
+                  .map((round, index) => ({
+                    round,
+                    column: lane.id === "final" ? undefined : index + 1,
+                    matches: round.matches.filter((match) => ids.has(match.id)),
+                  }))
+                  .filter((entry) => entry.matches.length > 0);
+                const orderedColumns = orderLaneRoundMatches(
+                  laneRounds.map((entry) => entry.matches),
+                  ids,
+                );
                 return (
                   <section
                     className={`bracket-lane bracket-lane-${lane.id}`}
@@ -732,23 +746,30 @@ export function BracketColumns({
                       {lane.label}
                     </h2>
                     <div className="bracket-lane-rounds">
-                      {group.rounds.map((round, index) => {
-                        const matches = round.matches.filter((match) =>
-                          ids.has(match.id),
-                        );
-                        return matches.length
-                          ? renderRound(
-                              { ...round, matches },
-                              lane.id,
-                              lane.id === "final" ? undefined : index + 1,
-                            )
-                          : null;
-                      })}
+                      {laneRounds.map((entry, idx) =>
+                        renderRound(
+                          { ...entry.round, matches: orderedColumns[idx] },
+                          lane.id,
+                          entry.column,
+                        ),
+                      )}
                     </div>
                   </section>
                 );
               })
-            : group.rounds.map((round) => renderRound(round))}
+            : (() => {
+                if (flat || !showSources) {
+                  return group.rounds.map((round) => renderRound(round));
+                }
+                const allIds = new Set(allMatches.map((match) => match.id));
+                const ordered = orderLaneRoundMatches(
+                  group.rounds.map((round) => round.matches),
+                  allIds,
+                );
+                return group.rounds.map((round, idx) =>
+                  renderRound({ ...round, matches: ordered[idx] }),
+                );
+              })()}
         </div>
       </div>
     </>

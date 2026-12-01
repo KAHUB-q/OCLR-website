@@ -118,6 +118,9 @@ export function archivePoolMetadata(
   missingBeatmapIds: number[];
 } {
   const setIds: Record<number, number> = {};
+  const savedArtwork = (
+    artworkSetIds as Record<string, Record<number, number>>
+  )[editionSlug];
   const enabled = ["s1", "s2", "s3", "s4", "s5", "s6"].includes(editionSlug);
   const confirmed =
     editionSlug === "s5"
@@ -236,9 +239,7 @@ export function archivePoolMetadata(
         // archive's official lookup. Keep historical attributes and map IDs intact.
         for (const id of [result.beatmapId, result.originalId]) {
           if (!id || setIds[id]) continue;
-          const setId =
-            (artworkSetIds as Record<string, number>)[id] ??
-            (snapshot.maps as Record<string, Snapshot>)[id]?.setId;
+          const setId = savedArtwork?.[id];
           if (setId) setIds[id] = setId;
         }
         return result;

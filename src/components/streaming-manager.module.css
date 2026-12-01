@@ -591,13 +591,9 @@
   min-width: 0;
 }
 
-.avatarBadge {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 1.45rem;
-  height: 1.45rem;
-  border-radius: 999px;
+.personIdentity :global(.avatar) {
+  width: 1.5rem;
+  height: 1.5rem;
   border: 1px solid var(--site-control-border);
   background: var(--site-tint);
   color: var(--site-accent);

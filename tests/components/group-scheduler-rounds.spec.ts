@@ -30,6 +30,33 @@ async function openForm(page: Page, query: string) {
   };
 }
 
+test("shows the scheduling time zone together on a separate line", async ({
+  page,
+}) => {
+  await page.goto(
+    "/stage-groups?saved&schedule&locale=zh-Hant&time-zone=Asia%2FHong_Kong",
+  );
+  await page.getByText("小組賽自動排程", { exact: true }).click();
+  const zone = page.locator(".group-scheduler-time-zone > bdi");
+  await expect(zone).toHaveText("Asia/Hong_Kong");
+  expect(
+    await zone.evaluate((element) => {
+      const help = element.closest("p")!;
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      const rules = document.createRange();
+      rules.selectNodeContents(help.firstChild!);
+      const zone = text.getBoundingClientRect();
+      const bounds = help.getBoundingClientRect();
+      return {
+        lines: text.getClientRects().length,
+        belowRules: zone.top >= rules.getBoundingClientRect().bottom,
+        fits: zone.left >= bounds.left && zone.right <= bounds.right,
+      };
+    }),
+  ).toEqual({ lines: 1, belowRules: true, fits: true });
+});
+
 test("uses the first added round and keeps a valid manual choice on refresh", async ({
   page,
 }) => {

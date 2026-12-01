@@ -79,7 +79,9 @@ function GroupsFixture() {
       stage={stage}
       data={{ teams }}
       scheduling={
-        params.has("schedule") ? { rounds, timeZone: "Asia/Taipei" } : undefined
+        params.has("schedule")
+          ? { rounds, timeZone: params.get("time-zone") ?? "Asia/Taipei" }
+          : undefined
       }
     />
   );

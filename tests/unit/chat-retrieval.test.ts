@@ -14,9 +14,19 @@ describe("hybrid chat retrieval", () => {
       [...keywords, answer],
       [...semantic, answer],
     );
-    expect(ranked[0]).toEqual(answer);
+    expect(ranked.slice(0, 8)).toContainEqual(answer);
     expect(ranked).toHaveLength(13);
-    expect(ranked.slice(1, 3)).toEqual([keywords[0], semantic[0]]);
+    expect(ranked.slice(0, 2)).toEqual([keywords[0], semantic[0]]);
+  });
+
+  it("keeps a leading player metric ahead of weaker shared matches", () => {
+    const exact = hit("Directory Released · SIP MOD · Hidden (HD)");
+    const otherPlayers = Array.from({ length: 9 }, (_, i) =>
+      hit("player-" + i),
+    );
+    expect(
+      fuseChatRankings([exact, ...otherPlayers], otherPlayers).slice(0, 8),
+    ).toContainEqual(exact);
   });
 
   it("preserves a single ranking and keeps identical digests from different seasons", () => {

@@ -5,6 +5,55 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/osu-images/{cover,list}/*", (route) => route.abort());
 });
 
+test("keeps the current Mod identifiable and the map actions within their row", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 820 });
+  await page.goto(
+    `/mappool-actions?published&playback&manage&theme=${isMobile ? "dark" : "light"}`,
+  );
+  const mods = page.getByRole("tablist", { name: "Mod categories" });
+  const heading = page.getByRole("heading", { name: "NM No Mod", exact: true });
+  const selected = mods.getByRole("tab", { name: "NM (2)", exact: true });
+  const ink = await heading.evaluate(
+    (element) => getComputedStyle(element).color,
+  );
+  await expect(selected).toHaveCSS("color", ink);
+  expect(
+    await mods
+      .getByRole("tab", { name: "HD (0)", exact: true })
+      .evaluate((element) => getComputedStyle(element).color),
+  ).not.toBe(ink);
+  const entry = page.locator("[data-map-entry]").first();
+  const layout = await entry.evaluate((element) => {
+    const card = element.getBoundingClientRect();
+    const details = element
+      .querySelector(".mappool-entry-details")!
+      .getBoundingClientRect();
+    const actions = element
+      .querySelector(".mappool-replays")!
+      .getBoundingClientRect();
+    return {
+      fits: actions.left >= card.left && actions.right <= card.right,
+      alongside: actions.left >= details.right,
+    };
+  });
+  expect(layout).toEqual({ fits: true, alongside: !isMobile });
+  const add = page.getByRole("button", {
+    name: "Add a NM beatmap",
+    exact: true,
+  });
+  await add.click();
+  const form = page.getByRole("region", { name: "Add beatmap", exact: true });
+  await expect(form).toBeVisible();
+  expect((await form.boundingBox())!.y).toBeLessThan(
+    (await entry.boundingBox())!.y,
+  );
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(add).toBeFocused();
+});
+
 test("two fingers on separate handles leave the first finger in control", async ({
   page,
   context,

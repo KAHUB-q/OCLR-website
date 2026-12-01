@@ -38,6 +38,70 @@ const plain = (text: string, max: number) =>
     .join("")
     .replace(/[\\`*_~|[\]<>()]/g, "\\$&");
 
+export function discordScheduleMessage(input: {
+  origin: string;
+  slug: string;
+  locale: Locale;
+  editionName: string;
+  roundName: string;
+  fixtureLabel: string;
+  home: string;
+  away: string;
+  proposingTeam: string;
+  official: string;
+  times: string[];
+}) {
+  const {
+    origin,
+    slug,
+    locale,
+    editionName,
+    roundName,
+    fixtureLabel,
+    home,
+    away,
+    proposingTeam,
+    official,
+    times,
+  } = input;
+  const tr = discordTranslator(locale);
+  const timestamp = (iso: string) =>
+    `<t:${Math.floor(Date.parse(iso) / 1000)}:F>`;
+  const avatar = new URL("/mascot/liru/chat-icon.webp", origin).href;
+  return {
+    username: "Liru",
+    avatar_url: avatar,
+    allowed_mentions: { parse: [] },
+    embeds: [
+      {
+        title: tr("Match reschedule proposed"),
+        url: new URL(
+          `/tournaments/${encodeURIComponent(slug)}/schedule/requests`,
+          origin,
+        ).href,
+        color: 0x7951ae,
+        thumbnail: { url: avatar },
+        author: { name: plain(editionName, 80) },
+        description: [
+          [plain(roundName, 60), plain(fixtureLabel, 45)].join(" · "),
+          `**${plain(home, 70)} vs ${plain(away, 70)}**`,
+          tr(
+            "{team} proposed new match times. The official start still applies.",
+            { team: plain(proposingTeam, 70) },
+          ),
+        ].join("\n"),
+        fields: [
+          { name: tr("Official start"), value: timestamp(official) },
+          {
+            name: tr("Proposed start times"),
+            value: times.map(timestamp).join("\n"),
+          },
+        ],
+      },
+    ],
+  };
+}
+
 export function discordResultMessage({
   origin,
   locale,

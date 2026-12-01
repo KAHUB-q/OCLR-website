@@ -11,7 +11,7 @@ import { testDiscordResultWebhookWrite } from "./discord-result-contract";
 import {
   deliverDiscordWebhook,
   type WebhookFetch,
-} from "./discord-result-delivery";
+} from "./discord-webhook-delivery";
 import { discordResultTestMessage } from "./discord-result-message";
 import {
   discordResultRuntime,

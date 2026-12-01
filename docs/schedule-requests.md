@@ -25,6 +25,8 @@ is in the future. Either captain can withdraw their
 agreement before approval; an unanswered proposal can only be withdrawn by its
 author. Staff cannot alter the proposed time while approving it.
 
+If the edition enables [Discord proposal notifications](discord-result-notifications.md#reschedule-proposals), a new proposal or counterproposal also notifies its configured channel.
+
 The Admin matches workspace links to
 `/admin/tournaments/[edition]/matches/schedule-requests`. Only current
 `manage_fixtures` holders can review. Captains who also hold Admin cannot review

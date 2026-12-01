@@ -2,6 +2,8 @@ import { db } from "@/db";
 import {
   discordResultDeliveries,
   discordResultSettings,
+  discordScheduleDeliveries,
+  scheduleRequests,
   editionEvents,
   editionState,
   fixtures,
@@ -35,12 +37,14 @@ const initial = {
   revision: 0,
   destinationId: null,
   enabled: false,
+  proposalsEnabled: false,
   locale: defaultLocale,
 };
 const metadata = {
   revision: discordResultSettings.revision,
   destinationId: discordResultSettings.destinationId,
   enabled: discordResultSettings.enabled,
+  proposalsEnabled: discordResultSettings.proposalsEnabled,
   locale: discordResultSettings.locale,
 };
 
@@ -52,36 +56,62 @@ async function settingsSummary(
     .select(metadata)
     .from(discordResultSettings)
     .where(eq(discordResultSettings.editionSlug, slug));
-  const recent = await reader
+  const deliveries = reader
     .select({
       fixtureId: discordResultDeliveries.fixtureId,
       fixtureLabel: fixtures.label,
+      kind: sql<"result" | "proposal">`'result'`.as("kind"),
       status: discordResultDeliveries.status,
       failure: discordResultDeliveries.failure,
+      updatedAt: discordResultDeliveries.updatedAt,
     })
     .from(discordResultDeliveries)
     .innerJoin(fixtures, eq(fixtures.id, discordResultDeliveries.fixtureId))
     .where(eq(discordResultDeliveries.editionSlug, slug))
+    .unionAll(
+      reader
+        .select({
+          fixtureId: scheduleRequests.fixtureSnapshotId,
+          fixtureLabel: scheduleRequests.label,
+          kind: sql<"result" | "proposal">`'proposal'`.as("kind"),
+          status: discordScheduleDeliveries.status,
+          failure: discordScheduleDeliveries.failure,
+          updatedAt: discordScheduleDeliveries.updatedAt,
+        })
+        .from(discordScheduleDeliveries)
+        .innerJoin(
+          scheduleRequests,
+          eq(scheduleRequests.id, discordScheduleDeliveries.requestId),
+        )
+        .where(eq(scheduleRequests.editionSlug, slug)),
+    )
+    .as("notifications");
+  const recent = await reader
+    .select({
+      fixtureId: deliveries.fixtureId,
+      fixtureLabel: deliveries.fixtureLabel,
+      kind: deliveries.kind,
+      status: deliveries.status,
+      failure: deliveries.failure,
+    })
+    .from(deliveries)
     .orderBy(
-      sql`(${discordResultDeliveries.status} = 'attention') DESC`,
-      desc(discordResultDeliveries.updatedAt),
+      sql`(${deliveries.status} = 'attention') DESC`,
+      desc(deliveries.updatedAt),
     )
     .limit(8);
   const [attention] = await reader
     .select({ count: count() })
-    .from(discordResultDeliveries)
-    .where(
-      and(
-        eq(discordResultDeliveries.editionSlug, slug),
-        eq(discordResultDeliveries.status, "attention"),
-      ),
-    );
-  const { revision, destinationId, enabled, locale } = saved ?? initial;
+    .from(deliveries)
+    .where(eq(deliveries.status, "attention"));
+  const { revision, destinationId, enabled, proposalsEnabled, locale } =
+    saved ?? initial;
   return {
     available: Boolean(discordResultRuntime()),
     revision,
     configured: Boolean(destinationId),
     enabled,
+    proposalsEnabled,
     locale,
     recent,
     attentionCount: attention.count,
@@ -116,7 +146,7 @@ export async function saveDiscordResultSettings(
   if (webhookUrl && !url)
     throw new HttpError(400, "Enter a Discord HTTPS webhook URL.");
   const runtime = discordResultRuntime();
-  if ((url || enabled) && !runtime)
+  if ((url || enabled || parsed.data.proposalsEnabled) && !runtime)
     throw new HttpError(
       503,
       "Discord result notification storage is unavailable.",
@@ -146,7 +176,9 @@ export async function saveDiscordResultSettings(
       : remove
         ? null
         : before.destinationId;
-    if (enabled && !destinationId)
+    const proposalsEnabled =
+      !remove && (parsed.data.proposalsEnabled ?? before.proposalsEnabled);
+    if ((enabled || proposalsEnabled) && !destinationId)
       throw new HttpError(
         400,
         "Save a Discord webhook URL before enabling notifications.",
@@ -154,6 +186,7 @@ export async function saveDiscordResultSettings(
     if (
       destinationId === before.destinationId &&
       enabled === before.enabled &&
+      proposalsEnabled === before.proposalsEnabled &&
       locale === before.locale
     )
       return settingsSummary(slug, tx);
@@ -161,6 +194,7 @@ export async function saveDiscordResultSettings(
     const meta = {
       destinationId,
       revision: before.revision + 1,
+      proposalsEnabled,
       enabled,
       locale,
     };
@@ -207,6 +241,25 @@ export async function saveDiscordResultSettings(
         );
     }
 
+    if (
+      before.destinationId &&
+      (!proposalsEnabled || destinationId !== before.destinationId)
+    ) {
+      await tx
+        .update(discordScheduleDeliveries)
+        .set({
+          status: sql`CASE WHEN ${discordScheduleDeliveries.status} = 'sending' THEN 'attention' ELSE 'cancelled' END`,
+          failure: "destination_changed",
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(discordScheduleDeliveries.destinationId, before.destinationId),
+            inArray(discordScheduleDeliveries.status, ["pending", "sending"]),
+          ),
+        );
+    }
+
     await tx.insert(editionEvents).values({
       editionSlug: slug,
       actorId: actor.osuId,
@@ -215,9 +268,15 @@ export async function saveDiscordResultSettings(
         before: {
           configured: Boolean(before.destinationId),
           enabled: before.enabled,
+          proposalsEnabled: before.proposalsEnabled,
           locale: before.locale,
         },
-        after: { configured: Boolean(destinationId), enabled, locale },
+        after: {
+          configured: Boolean(destinationId),
+          enabled,
+          proposalsEnabled,
+          locale,
+        },
         destinationChanged: before.destinationId !== destinationId,
       },
     });

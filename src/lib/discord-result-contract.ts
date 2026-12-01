@@ -35,6 +35,7 @@ const settings = z.strictObject({
   revision,
   configured: z.boolean(),
   enabled: z.boolean(),
+  proposalsEnabled: z.boolean(),
   locale: z.enum(locales),
   attentionCount: z.number().int().nonnegative(),
   recent: z
@@ -42,6 +43,7 @@ const settings = z.strictObject({
       z.strictObject({
         fixtureId: z.uuid(),
         fixtureLabel: z.string(),
+        kind: z.enum(["result", "proposal"]),
         status: z.enum(discordDeliveryStatuses),
         failure: z.enum(discordDeliveryFailures).nullable(),
       }),
@@ -60,14 +62,19 @@ export const updateDiscordResultSettingsWrite = {
     .strictObject({
       expectedRevision: revision.max(2147483646),
       enabled: z.boolean(),
+      proposalsEnabled: z.boolean().optional(),
       locale: z.enum(locales),
       webhookUrl: z.string().trim().max(512).optional(),
       remove: z.boolean().optional(),
     })
-    .refine((input) => !input.remove || (!input.webhookUrl && !input.enabled)),
-  summary: "Update an edition's Discord result notification settings",
+    .refine(
+      (input) =>
+        !input.remove ||
+        (!input.webhookUrl && !input.enabled && !input.proposalsEnabled),
+    ),
+  summary: "Update an edition's Discord notification settings",
   description:
-    "Requires an edition settings grant and the current settings revision. A blank URL retains the destination. A populated URL replaces it. An explicit remove clears it and disables notifications. URLs are accepted only over the site’s same-origin browser session and stored encrypted.",
+    "Requires an edition settings grant and the current settings revision. Results and reschedule proposals can be enabled independently. Omitting proposalsEnabled preserves the saved choice. A blank URL retains the destination. A populated URL replaces it. An explicit remove clears it and disables notifications. URLs are accepted only over the site’s same-origin browser session and stored encrypted.",
   successStatus: 200,
   successDescription: "Settings metadata and recent delivery status.",
   successHeaders: { "Cache-Control": z.literal("no-store") },

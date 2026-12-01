@@ -46,6 +46,30 @@ const inWindow = (now: Date) =>
     lte(fixtures.scheduledAt, new Date(now.getTime() + leadMs)),
   );
 
+export function fixtureHasNotStarted(
+  reader: Pick<ReturnType<typeof db>, "select">,
+) {
+  return and(
+    notExists(
+      reader
+        .select({ id: matchResults.fixtureId })
+        .from(matchResults)
+        .where(eq(matchResults.fixtureId, fixtures.id)),
+    ),
+    notExists(
+      reader
+        .select({ id: refereeEvents.id })
+        .from(refereeEvents)
+        .where(
+          and(
+            eq(refereeEvents.fixtureId, fixtures.id),
+            sql`${refereeEvents.payload}->>'type' IN ('attempt_started','attempt_resolved')`,
+          ),
+        ),
+    ),
+  );
+}
+
 async function claimReminder(
   fixtureId: string,
   runtime: NonNullable<ReturnType<typeof discordResultRuntime>>,
@@ -68,23 +92,7 @@ async function claimReminder(
           eq(fixtures.id, fixtureId),
           inWindow(now),
           eq(settings.proposalsEnabled, true),
-          notExists(
-            tx
-              .select({ id: matchResults.fixtureId })
-              .from(matchResults)
-              .where(eq(matchResults.fixtureId, fixtures.id)),
-          ),
-          notExists(
-            tx
-              .select({ id: refereeEvents.id })
-              .from(refereeEvents)
-              .where(
-                and(
-                  eq(refereeEvents.fixtureId, fixtures.id),
-                  sql`${refereeEvents.payload}->>'type' IN ('attempt_started','attempt_resolved')`,
-                ),
-              ),
-          ),
+          fixtureHasNotStarted(tx),
         ),
       )
       .for("share");

@@ -1016,6 +1016,13 @@
       "when": 1796141971318,
       "tag": "0144_captain_schedule_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796142658504,
+      "tag": "0145_discord_mappool_notifications",
+      "breakpoints": true
     }
   ]
 }

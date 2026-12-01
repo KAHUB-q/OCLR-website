@@ -674,7 +674,7 @@ function MappoolEditorContent({
       return count > 0 ? `${c} ${count}` : null;
     })
     .filter((value): value is string => value !== null);
-  const hasResourceActions = Boolean(pool?.publishedAt);
+  const hasResourceActions = Boolean(pool?.publishedAt || !readOnly);
   const hasPublishActions = Boolean(
     pool &&
     ((canConfigureShowcase && !pool.publishedAt && !pool.lockedAt) ||
@@ -887,24 +887,33 @@ function MappoolEditorContent({
               <div className="actions mappool-pool-actions">
                 {hasResourceActions && (
                   <div className="mappool-action-group mappool-resource-actions">
-                    <RecordingSettings
-                      key={`${pool.id}:${pool.showcaseVodUrl}`}
-                      label={tr("Showcase recording settings")}
-                      savedUrl={pool.showcaseVodUrl ?? null}
-                      endpoint={change.url}
-                      command={(vodUrl) => ({
-                        action: "pool_showcase_recording",
-                        poolId: pool.id,
-                        expectedVersion: pool.version,
-                        vodUrl,
-                        confirmed: true,
-                      })}
-                    />
+                    {pool.publishedAt && (
+                      <RecordingSettings
+                        key={`${pool.id}:${pool.showcaseVodUrl}`}
+                        label={tr("Showcase recording settings")}
+                        savedUrl={pool.showcaseVodUrl ?? null}
+                        endpoint={change.url}
+                        command={(vodUrl) => ({
+                          action: "pool_showcase_recording",
+                          poolId: pool.id,
+                          expectedVersion: pool.version,
+                          vodUrl,
+                          confirmed: true,
+                        })}
+                      />
+                    )}
                     {!readOnly && (
                       <PublicLinkSettings
                         key={`${pool.id}:mappack:${pool.mappackUrl}`}
                         label={tr("Mappack download settings")}
                         fieldLabel={tr("Mappack download URL")}
+                        description={
+                          pool.publishedAt
+                            ? undefined
+                            : tr(
+                                "The download link stays private until publication. If captain notifications are enabled, the first Discord announcement includes it.",
+                              )
+                        }
                         invalidMessage={tr("Enter a valid HTTPS download URL.")}
                         savedUrl={pool.mappackUrl ?? null}
                         endpoint={change.url}

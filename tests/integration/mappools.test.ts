@@ -11,10 +11,15 @@ import {
   it,
   vi,
 } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, closeDb } from "../../src/db";
 import {
+  captainDiscordBindings,
+  captains,
+  discordMappoolDeliveries,
   editionState,
+  fixtures,
+  teams,
   users,
   staffRoles,
   mappoolCandidates,
@@ -28,6 +33,9 @@ import {
   previewMappoolBatch,
 } from "../../src/lib/mappool-preview";
 import { mappoolCommand } from "../../src/lib/mappools";
+import { drainDiscordMappools } from "../../src/lib/discord-mappool-delivery";
+import { saveDiscordResultSettings } from "../../src/lib/discord-result-settings";
+import { tournamentCommand } from "../../src/lib/tournaments";
 import {
   changeMappoolReview,
   postMappoolReview,
@@ -207,6 +215,82 @@ describe.skipIf(!url)("edition mappool integrity and publication", () => {
     position,
     beatmap,
   });
+  const captainHook =
+    "https://discord.com/api/webhooks/123456789012345678/captains";
+  function captainNotifications(slug = edition.slug, enabled = true) {
+    vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
+    return saveDiscordResultSettings(admin, slug, {
+      enabled: false,
+      proposalsEnabled: enabled,
+      locale: "en",
+      expectedRevision: 0,
+      proposalWebhookUrl: captainHook,
+    });
+  }
+  const captureDiscord = () =>
+    vi.fn<typeof fetch>(async () =>
+      Response.json({ id: "123456789012345679" }),
+    );
+  function useLegacyPublicationAudits(poolId: string) {
+    // Before captain notices, the pool snapshots omitted edition visibility.
+    return db()
+      .update(mappoolEvents)
+      .set({ before: sql`${mappoolEvents.before} - 'editionPublished'` })
+      .where(
+        and(
+          eq(mappoolEvents.poolId, poolId),
+          eq(mappoolEvents.action, "pool_publish"),
+        ),
+      );
+  }
+  async function seedCaptainTeams(people: (typeof player)[], uids: string[]) {
+    await db()
+      .insert(captains)
+      .values(
+        people.map((person, i) => ({
+          editionSlug: edition.slug,
+          userId: person.osuId,
+          position: i + 1,
+          published: true,
+        })),
+      );
+    const sides = await db()
+      .insert(teams)
+      .values(
+        people.map((person) => ({
+          editionSlug: edition.slug,
+          captainId: person.osuId,
+          name: person.username,
+          identityPublished: true,
+          rosterPublished: true,
+          finalizedAt: new Date(),
+        })),
+      )
+      .returning();
+    await db()
+      .insert(captainDiscordBindings)
+      .values(
+        uids.map((uid, i) => ({
+          editionSlug: edition.slug,
+          captainId: people[i].osuId,
+          discordUserId: uid,
+        })),
+      );
+    return sides;
+  }
+  function publishPool(
+    poolId: string,
+    expectedVersion: number,
+    published = true,
+  ) {
+    return mappoolCommand(mapper, edition.slug, {
+      ...confirm,
+      action: "pool_publish",
+      poolId,
+      expectedVersion,
+      published,
+    });
+  }
   it("saves private suggester attribution from scoped staff or a matching candidate and clears it on map replacement", async () => {
     const pool = await create();
     const initial = await mappoolCommand(mapper, edition.slug, add(pool.id, 0));
@@ -809,25 +893,53 @@ describe.skipIf(!url)("edition mappool integrity and publication", () => {
       ),
     ).toBe(true);
   });
-  it("never returns draft pools or unpublished editions, including guessed direct IDs", async () => {
+  it("hides private pools and announces their first public release even after a private edition rehearsal", async () => {
+    const privateSlug = "private-test-cup";
+    await captainNotifications(privateSlug);
     const pool = await create();
     await mappoolCommand(mapper, edition.slug, add(pool.id, 0));
     expect(await publicMappools(edition.slug)).toEqual([]);
     expect(await publicMappools(edition.slug, pool.id)).toEqual([]);
     expect(await publicMappools("other-test-cup", pool.id)).toEqual([]);
-    const privatePool = await create("group", "private-test-cup");
-    await mappoolCommand(admin, "private-test-cup", add(privatePool.id, 0));
-    await mappoolCommand(admin, "private-test-cup", {
+    const privatePool = await create("group", privateSlug);
+    const prepared = await mappoolCommand(
+      admin,
+      privateSlug,
+      add(privatePool.id, 0),
+    );
+    const publish = (expectedVersion: number, published: boolean) =>
+      mappoolCommand(admin, privateSlug, {
+        ...confirm,
+        action: "pool_publish",
+        poolId: privatePool.id,
+        expectedVersion,
+        published,
+      });
+    await publish(1, true);
+    expect(await publicMappools(privateSlug, privatePool.id)).toEqual([]);
+    expect(await publicMappools(edition.slug, "not-a-uuid")).toEqual([]);
+    const send = captureDiscord();
+    await drainDiscordMappools(send);
+    expect(send).not.toHaveBeenCalled();
+    await publish(2, false);
+    await useLegacyPublicationAudits(privatePool.id);
+    await mappoolCommand(admin, privateSlug, {
+      ...add(privatePool.id, 3, 1, "NM", "456"),
+      entryId: prepared.entries[0].id,
+    });
+    await tournamentCommand(admin, privateSlug, {
       ...confirm,
-      action: "pool_publish",
-      poolId: privatePool.id,
-      expectedVersion: 1,
+      action: "publication",
+      expectedRevision: 0,
       published: true,
     });
-    expect(await publicMappools("private-test-cup", privatePool.id)).toEqual(
-      [],
-    );
-    expect(await publicMappools(edition.slug, "not-a-uuid")).toEqual([]);
+    await publish(4, true);
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    const card = JSON.parse(String(send.mock.calls[0][1]?.body));
+    expect(card.embeds[0].title).toBe("Mappool published");
+    expect(card.embeds[0].description).not.toContain("/beatmaps/123");
+    expect(card.allowed_mentions).toEqual({ parse: [] });
   });
   it("retains existing metadata and versions when official API refresh or replacement fails", async () => {
     const pool = await create();
@@ -1050,7 +1162,7 @@ describe.skipIf(!url)("edition mappool integrity and publication", () => {
       url: "https://files.example.test/pool.osz",
     },
   ] as const)(
-    "accepts $action only on a published pool, independently of map locks",
+    "can update and clear $action on a published pool, independently of map locks",
     async ({ action, input, field, url }) => {
       const pool = await create("exhibition");
       const added = await mappoolCommand(mapper, edition.slug, add(pool.id, 0));
@@ -1070,9 +1182,10 @@ describe.skipIf(!url)("edition mappool integrity and publication", () => {
           expectedVersion,
           published,
         });
-      await expect(save(added.pools[0].version, url)).rejects.toMatchObject({
-        status: 409,
-      });
+      if (action === "pool_showcase_recording")
+        await expect(save(added.pools[0].version, url)).rejects.toMatchObject({
+          status: 409,
+        });
       const published = await publish(added.pools[0].version, true);
       const lockedAt = new Date();
       await db()
@@ -1230,6 +1343,289 @@ describe.skipIf(!url)("edition mappool integrity and publication", () => {
       })),
     };
   }
+  it("announces the first public pool and its saved mappack once, and withholds hidden revisions", async () => {
+    await captainNotifications();
+    const send = captureDiscord();
+    const pool = await create();
+    const pack = "https://files.example.test/round-one.zip";
+    await mappoolCommand(mapper, edition.slug, await batch(pool.id, 0));
+    const draft = await mappoolCommand(mapper, edition.slug, {
+      ...confirm,
+      action: "pool_mappack",
+      poolId: pool.id,
+      expectedVersion: 1,
+      mappackUrl: pack,
+    });
+    expect(draft.pools[0].mappackUrl).toBe(pack);
+    expect(await publicMappools(edition.slug, pool.id)).toEqual([]);
+    await drainDiscordMappools(send);
+    expect(send).not.toHaveBeenCalled();
+
+    await publishPool(pool.id, 2);
+    await Promise.all([drainDiscordMappools(send), drainDiscordMappools(send)]);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [hook, init] = send.mock.calls[0];
+    expect(hook).toBe(
+      "https://discord.com/api/v10/webhooks/123456789012345678/captains?wait=true",
+    );
+    const card = JSON.parse(String(init?.body));
+    expect(card.embeds[0]).toMatchObject({
+      title: "Mappool published",
+      url: `${origin}/tournaments/${edition.slug}/mappools/${pool.id}`,
+      thumbnail: { url: "https://assets.ppy.sh/beatmaps/1/covers/list@2x.jpg" },
+    });
+    expect(JSON.stringify(card.embeds)).toContain(pack);
+    expect(card.allowed_mentions).toEqual({ parse: [] });
+    expect(card).not.toHaveProperty("username");
+    expect(card).not.toHaveProperty("avatar_url");
+
+    const nm = draft.entries.find((entry) => entry.category === "NM")!;
+    await mappoolCommand(mapper, edition.slug, {
+      ...add(pool.id, 3, 1, "NM", "456"),
+      entryId: nm.id,
+    });
+    await publishPool(pool.id, 4, false);
+    await drainDiscordMappools(send);
+    await publishPool(pool.id, 5);
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    await publishPool(pool.id, 6, false);
+    await useLegacyPublicationAudits(pool.id);
+    await mappoolCommand(mapper, edition.slug, {
+      ...add(pool.id, 7, 1, "NM", "998"),
+      entryId: nm.id,
+    });
+    await mappoolCommand(mapper, edition.slug, {
+      ...add(pool.id, 8, 1, "NM", "654"),
+      entryId: nm.id,
+    });
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    await publishPool(pool.id, 9);
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(2);
+    const delta = JSON.parse(String(send.mock.calls[1][1]?.body));
+    expect(delta.embeds[0].title).toBe("Mappool updated");
+    const text = delta.embeds[0].description;
+    expect(text).toContain("NM1");
+    expect(text).toContain("/beatmaps/456");
+    expect(text).toContain("/beatmaps/654");
+    expect(text).not.toContain("998");
+    expect(text).not.toContain("HD1");
+  });
+  it("sends one update per slot edit and mentions only linked captains of imminent confirmed fixtures using the pool", async () => {
+    await captainNotifications();
+    const send = captureDiscord();
+    const pool = await create();
+    const maps = await mappoolCommand(
+      mapper,
+      edition.slug,
+      await batch(pool.id, 0, "NM1 123\nNM2 456\nHD1 789"),
+    );
+    const people = [player, referee, admin, mapper];
+    const uids = [
+      "1234567890123456781",
+      "1234567890123456782",
+      "1234567890123456783",
+    ];
+    const sides = await seedCaptainTeams(people, uids);
+    const imminent = new Date(Date.now() + 3_600_000);
+    const tomorrow = new Date(Date.now() + 25 * 3_600_000);
+    const base = {
+      editionSlug: edition.slug,
+      roundId: pool.roundId,
+      timeZone: "UTC",
+      label: "Synthetic match",
+      homeTeamId: sides[0].id,
+      awayTeamId: sides[2].id,
+      mappoolId: pool.id,
+      publishedAt: new Date(),
+      scheduledAt: imminent,
+    };
+    await db()
+      .insert(fixtures)
+      .values([
+        { ...base, position: 1, awayTeamId: sides[1].id },
+        { ...base, position: 2, awayTeamId: sides[3].id },
+        { ...base, position: 3, scheduledAt: tomorrow },
+        { ...base, position: 4, publishedAt: null },
+        { ...base, position: 5, status: "cancelled" },
+        { ...base, position: 6, mappoolId: null },
+        { ...base, position: 7, homeTeamId: null },
+        { ...base, position: 8, scheduledAt: new Date(Date.now() - 60_000) },
+      ]);
+    await publishPool(pool.id, 1);
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(
+      JSON.parse(String(send.mock.calls[0][1]?.body)).allowed_mentions,
+    ).toEqual({ parse: [] });
+    send.mockClear();
+
+    const nm = maps.entries.filter((entry) => entry.category === "NM");
+    await mappoolCommand(mapper, edition.slug, {
+      ...confirm,
+      action: "reorder",
+      poolId: pool.id,
+      expectedVersion: 2,
+      category: "NM",
+      entryIds: nm.map((e) => e.id).reverse(),
+    });
+    await mappoolCommand(mapper, edition.slug, {
+      ...confirm,
+      action: "entry_refresh",
+      poolId: pool.id,
+      expectedVersion: 3,
+      entryId: nm[0].id,
+    });
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    const change = JSON.parse(String(send.mock.calls[0][1]?.body));
+    expect(change.embeds[0].title).toBe("Mappool updated");
+    const detail = JSON.stringify(change.embeds);
+    expect(detail).toContain("NM1");
+    expect(detail).toContain("NM2");
+    expect(detail).not.toContain("HD1");
+    expect(change.allowed_mentions.parse).toEqual([]);
+    expect(change.allowed_mentions.users.sort()).toEqual(uids.slice(0, 2));
+    expect(change.content.split(" ").sort()).toEqual(
+      uids.slice(0, 2).map((uid) => `<@${uid}>`),
+    );
+
+    await db()
+      .update(fixtures)
+      .set({ scheduledAt: tomorrow })
+      .where(eq(fixtures.roundId, pool.roundId));
+    await mappoolCommand(mapper, edition.slug, {
+      ...add(pool.id, 4, 2, "NM", "321"),
+      entryId: nm[0].id,
+    });
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(2);
+    const distant = JSON.parse(String(send.mock.calls[1][1]?.body));
+    expect(distant.allowed_mentions).toEqual({ parse: [] });
+    expect(JSON.stringify(distant.embeds)).toContain("NM2");
+  });
+  it("does not backfill publications or changes made while captain notifications are disabled", async () => {
+    await captainNotifications(edition.slug, false);
+    const pool = await create();
+    await mappoolCommand(mapper, edition.slug, add(pool.id, 0));
+    await publishPool(pool.id, 1);
+    await mappoolCommand(mapper, edition.slug, add(pool.id, 2, 2, "NM", "456"));
+    await saveDiscordResultSettings(admin, edition.slug, {
+      enabled: false,
+      proposalsEnabled: true,
+      locale: "en",
+      expectedRevision: 1,
+    });
+    const send = captureDiscord();
+    await drainDiscordMappools(send);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("resumes a large set of captain mentions without repeating the first page after a 429", async () => {
+    await captainNotifications();
+    const pool = await create();
+    const maps = await mappoolCommand(mapper, edition.slug, add(pool.id, 0));
+    await publishPool(pool.id, 1);
+    const send = captureDiscord();
+    await drainDiscordMappools(send);
+    send.mockClear();
+
+    const people = Array.from({ length: 82 }, (_, i) => ({
+      osuId: 195000 + i,
+      username: `Synthetic captain ${i}`,
+    }));
+    const uids = people.map(
+      (_, i) => "15000000000000000" + String(i).padStart(3, "0"),
+    );
+    await db().insert(users).values(people);
+    const sides = await seedCaptainTeams(people, uids);
+    const kickoff = new Date(Date.now() + 3_600_000);
+    await db()
+      .insert(fixtures)
+      .values(
+        Array.from({ length: sides.length / 2 }, (_, i) => ({
+          editionSlug: edition.slug,
+          roundId: pool.roundId,
+          mappoolId: pool.id,
+          position: i + 1,
+          label: `Synthetic match ${i + 1}`,
+          timeZone: "UTC",
+          homeTeamId: sides[2 * i].id,
+          awayTeamId: sides[2 * i + 1].id,
+          publishedAt: new Date(),
+          scheduledAt: kickoff,
+        })),
+      );
+    await mappoolCommand(mapper, edition.slug, {
+      ...add(pool.id, 2, 1, "NM", "456"),
+      entryId: maps.entries[0].id,
+    });
+    send
+      .mockResolvedValueOnce(Response.json({ id: "123456789012345679" }))
+      .mockResolvedValueOnce(
+        Response.json({ retry_after: 3600 }, { status: 429 }),
+      );
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(2);
+    await db()
+      .update(discordMappoolDeliveries)
+      .set({ nextAttemptAt: new Date(0) })
+      .where(eq(discordMappoolDeliveries.poolId, pool.id));
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(3);
+    const [first, limited, retried] = send.mock.calls.map(([, init]) =>
+      JSON.parse(String(init?.body)),
+    );
+    expect(limited).toEqual(retried);
+    for (const page of [first, retried]) {
+      expect(page.content.length).toBeLessThanOrEqual(2000);
+      expect(page.allowed_mentions.parse).toEqual([]);
+      expect(page.content.split(" ")).toEqual(
+        page.allowed_mentions.users.map((uid: string) => `<@${uid}>`),
+      );
+    }
+    expect(
+      [
+        ...first.allowed_mentions.users,
+        ...retried.allowed_mentions.users,
+      ].sort(),
+    ).toEqual(uids);
+    expect(first.embeds[0].description).toContain("NM1");
+    expect(retried.embeds[0].description).not.toContain("NM1");
+  });
+  it("drops a superseded slot replacement when a rate-limited delivery becomes due again", async () => {
+    await captainNotifications();
+    const pool = await create();
+    const maps = await mappoolCommand(mapper, edition.slug, add(pool.id, 0));
+    await publishPool(pool.id, 1);
+    const send = captureDiscord();
+    await drainDiscordMappools(send);
+    send.mockClear();
+
+    const replace = (version: number, beatmap: string) =>
+      mappoolCommand(mapper, edition.slug, {
+        ...add(pool.id, version, 1, "NM", beatmap),
+        entryId: maps.entries[0].id,
+      });
+    await replace(2, "456");
+    send.mockResolvedValueOnce(
+      Response.json({ retry_after: 3600 }, { status: 429 }),
+    );
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    await replace(3, "789");
+    await db()
+      .update(discordMappoolDeliveries)
+      .set({ nextAttemptAt: new Date(0) })
+      .where(eq(discordMappoolDeliveries.poolId, pool.id));
+    await drainDiscordMappools(send);
+    await drainDiscordMappools(send);
+    expect(send).toHaveBeenCalledTimes(2);
+    const latest = JSON.parse(String(send.mock.calls[1][1]?.body));
+    expect(JSON.stringify(latest.embeds)).toContain("789");
+  });
   it("saves one atomic batch revision and audit, rejects stale/colliding/forged requests", async () => {
     const pool = await create();
     const payload = await batch(

@@ -104,6 +104,12 @@ describe("published schedule semantics", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+  it("uses the shared themed page heading for the live schedule", async () => {
+    vi.mocked(publicCompetition).mockResolvedValue(competition([], policy));
+    expect(await render()).toContain(
+      '<header class="page-heading"><h1>Schedule</h1></header>',
+    );
+  });
   it.each([
     ["in_progress", "GROUP STAGE"],
     ["ended", "Knockout"],

@@ -72,6 +72,7 @@ test.describe("current edition coaches", () => {
       publicPath = `/tournaments/test-cup/teams/${team.id}`;
     try {
       await page.goto(adminPath);
+      await page.getByRole("button", { name: "Details" }).click();
       await page
         .getByLabel("Coach osu! ID", { exact: true })
         .fill(String(coachId));

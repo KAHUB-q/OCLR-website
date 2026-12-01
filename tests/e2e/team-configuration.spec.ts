@@ -61,6 +61,7 @@ test.describe("team configuration batch #543–#546", () => {
         }),
       ).toBe(true);
     }
+    await page.getByRole("tab", { name: "Group assignments" }).click();
     const groups = page.locator(".team-group-manager").first();
     await groups.getByLabel("Group count", { exact: true }).selectOption("1");
     await groups

@@ -47,6 +47,7 @@ test.describe("count-first group assignment", () => {
         exact: true,
       }),
     ).toHaveCount(0);
+    await page.getByRole("tab", { name: "Group assignments" }).click();
     const board = page.locator(".group-assignment");
     await expect(
       board.getByLabel("Group count", { exact: true }).locator("option"),

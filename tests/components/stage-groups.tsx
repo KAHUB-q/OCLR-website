@@ -6,6 +6,8 @@ import {
   type AppRouterInstance,
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import styles from "../../src/components/team-management.module.css";
+import { TeamManagementWorkspace } from "../../src/components/team-management-workspace";
+import { TeamDirectory } from "../../src/components/team-directory";
 import { StageGroups } from "../../src/components/stage-groups";
 import { StaffReadOnlyContext } from "../../src/components/staff-read-only";
 import en from "../../messages/en";
@@ -98,7 +100,46 @@ createRoot(document.getElementById("root")!).render(
           <main className="container">
             <h1>Group assignment</h1>
             <section className={styles.groups}>
-              <GroupsFixture />
+              {params.has("schedule") ? (
+                <TeamManagementWorkspace
+                  directory={
+                    <TeamDirectory
+                      edition="synthetic"
+                      data={{
+                        version: 7,
+                        locked: false,
+                        coachesEnabled: false,
+                        teams: teams.map((team) => ({
+                          ...team,
+                          editionSlug: "synthetic",
+                          capacity: 8,
+                          identityPublished: !team.unpublished,
+                          avatarKey: null,
+                          finalizedAt: null,
+                          archivedAt: null,
+                          rosterPublished: false,
+                          coaches: [],
+                          members: [
+                            {
+                              osuId: team.captainId,
+                              teamId: team.id,
+                              username: "Captain " + team.name,
+                              origin: "captain",
+                            },
+                          ],
+                        })),
+                      }}
+                      groups={(stage.groupConfiguration?.groups ?? []).map(
+                        (group, tone) => ({ ...group, id: group.key, tone }),
+                      )}
+                    />
+                  }
+                >
+                  <GroupsFixture />
+                </TeamManagementWorkspace>
+              ) : (
+                <GroupsFixture />
+              )}
             </section>
           </main>
         </div>

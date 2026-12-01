@@ -232,6 +232,85 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
     expect(await captainDiscordBindingsForAdmin(admin, slug)).toEqual({});
   });
 
+  it("lets schedule staff push a waiting request using the saved captain webhook with automatic notifications off", async () => {
+    vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
+    const request = await propose();
+    const revision = {
+      requestId: request.id,
+      expectedVersion: request.version,
+    };
+    const push = command("notify_discord", revision);
+    await expect(scheduleCommand(a, slug, push)).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(scheduleCommand(admin, slug, push)).rejects.toMatchObject({
+      status: 400,
+    });
+    const settings = {
+      enabled: false,
+      proposalsEnabled: false,
+      locale: "en",
+      expectedRevision: 0,
+      proposalWebhookUrl:
+        "https://discord.com/api/webhooks/123456789012345678/captain-fixture",
+    };
+    await saveDiscordResultSettings(admin, slug, settings);
+    await expect(
+      scheduleCommand(admin, slug, { ...push, expectedVersion: 2 }),
+    ).rejects.toMatchObject({ status: 409 });
+    await Promise.all([
+      scheduleCommand(admin, slug, push),
+      scheduleCommand(admin, slug, command("notify_discord", revision)),
+    ]);
+    await saveDiscordResultSettings(admin, slug, {
+      ...settings,
+      expectedRevision: 1,
+      proposalWebhookUrl: "",
+    });
+    const waiting = (await scheduleWorkspace(admin, slug)).requests[0];
+    expect(waiting).toMatchObject({
+      version: 1,
+      status: "waiting",
+      discordDelivery: { status: "pending" },
+    });
+    expect(waiting.history.map((event) => event.action)).toEqual(["propose"]);
+    expect((await scheduleWorkspace(b, slug)).requests[0]).not.toHaveProperty(
+      "discordDelivery",
+    );
+    const send = vi.fn<typeof fetch>(async () =>
+      Response.json({ id: "123456789012345679" }),
+    );
+    await drainDiscordProposals(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe(
+      "https://discord.com/api/v10/webhooks/123456789012345678/captain-fixture?wait=true",
+    );
+    await scheduleCommand(admin, slug, push);
+    const resend = command("notify_discord", revision);
+    await expect(scheduleCommand(admin, slug, resend)).rejects.toMatchObject({
+      status: 429,
+    });
+    await db()
+      .update(discordScheduleDeliveries)
+      .set({ updatedAt: new Date(Date.now() - 61_000) })
+      .where(eq(discordScheduleDeliveries.requestId, request.id));
+    await scheduleCommand(admin, slug, resend);
+    await drainDiscordProposals(send);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(
+      (await scheduleWorkspace(admin, slug)).requests[0].discordDelivery
+        ?.status,
+    ).toBe("sent");
+    await scheduleCommand(b, slug, command("accept", revision));
+    await expect(
+      scheduleCommand(
+        admin,
+        slug,
+        command("notify_discord", { ...revision, expectedVersion: 2 }),
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
   it("posts each actionable proposal version once to the opted-in edition channel", async () => {
     vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
     const settings = {

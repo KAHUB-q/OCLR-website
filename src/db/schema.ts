@@ -3491,6 +3491,7 @@ export const discordScheduleDeliveries = pgTable(
       .notNull()
       .references(() => scheduleRequests.id, { onDelete: "cascade" }),
     version: integer("version").notNull(),
+    manual: boolean("manual").notNull().default(false),
     destinationId: uuid("destination_id").notNull(),
     status: text("status", { enum: discordDeliveryStatuses })
       .notNull()

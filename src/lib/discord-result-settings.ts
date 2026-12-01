@@ -312,6 +312,9 @@ export async function saveDiscordResultSettings(
               discordScheduleDeliveries.destinationId,
               before.proposalDestinationId,
             ),
+            proposalDestinationId === before.proposalDestinationId
+              ? eq(discordScheduleDeliveries.manual, false)
+              : undefined,
             inArray(discordScheduleDeliveries.status, ["pending", "sending"]),
           ),
         );

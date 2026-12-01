@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  discordScheduleDeliveries as deliveries,
   fixtureCommentators,
   fixtureReferees,
   fixtures,
@@ -42,6 +43,40 @@ export async function scheduleWorkspace(actor: User, slug: string) {
         .orderBy(asc(scheduleRequests.updatedAt));
       const requests = requestRows.filter(
         (r) => c.admin || visible.some((v) => v.fixture.id === r.fixtureId),
+      );
+      const deliveryRows =
+        c.admin && requests.length
+          ? await tx
+              .select({
+                requestId: deliveries.requestId,
+                status: deliveries.status,
+                failure: deliveries.failure,
+                updatedAt: deliveries.updatedAt,
+              })
+              .from(deliveries)
+              .innerJoin(
+                scheduleRequests,
+                and(
+                  eq(scheduleRequests.id, deliveries.requestId),
+                  eq(scheduleRequests.version, deliveries.version),
+                ),
+              )
+              .where(
+                and(
+                  eq(scheduleRequests.editionSlug, slug),
+                  eq(scheduleRequests.status, "waiting"),
+                ),
+              )
+          : [];
+      const deliveryByRequest = new Map(
+        deliveryRows.map((d) => [
+          d.requestId,
+          {
+            status: d.status,
+            failure: d.failure,
+            updatedAt: d.updatedAt.toISOString(),
+          },
+        ]),
       );
       const events = requests.length
         ? await tx
@@ -254,6 +289,9 @@ export async function scheduleWorkspace(actor: User, slug: string) {
             r.proposedTimes,
           );
           return {
+            ...(c.admin
+              ? { discordDelivery: deliveryByRequest.get(r.id) }
+              : {}),
             id: r.id,
             fixtureId: r.fixtureId,
             label: r.label,
@@ -282,7 +320,9 @@ export async function scheduleWorkspace(actor: User, slug: string) {
               actor.osuId !== r.basis.homeCaptainId &&
               actor.osuId !== r.basis.awayCaptainId,
             history: events
-              .filter((e) => e.requestId === r.id)
+              .filter(
+                (e) => e.requestId === r.id && e.action !== "notify_discord",
+              )
               .map((e) => {
                 const after = e.detail.after;
                 const proposedAt =

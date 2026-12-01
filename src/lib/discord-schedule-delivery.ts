@@ -110,6 +110,7 @@ async function sendProposal(
       recipientUid: captainDiscordBindings.discordUserId,
       destination: settings.proposalDestinationId,
       enabled: settings.proposalsEnabled,
+      manual: deliveries.manual,
       locale: settings.locale,
       sealed: settings.proposalSealedUrl,
       version: scheduleRequests.version,
@@ -129,10 +130,15 @@ async function sendProposal(
       and(
         jobKey(job),
         eq(deliveries.status, "sending"),
+        eq(deliveries.updatedAt, job.updatedAt),
         gt(deliveries.updatedAt, new Date(Date.now() - 120_000)),
       ),
     );
-  if (!active?.enabled || active.destination !== job.destinationId)
+  if (
+    !active ||
+    (!active.enabled && !active.manual) ||
+    active.destination !== job.destinationId
+  )
     return { status: "cancelled", failure: "destination_changed" };
   if (active.status !== "waiting" || active.version !== job.version)
     return { status: "cancelled", failure: null };
@@ -191,6 +197,12 @@ export async function drainDiscordProposals(send: WebhookFetch = discordFetch) {
             ? new Date(now.getTime() + outcome.delay)
             : now,
       })
-      .where(and(jobKey(job), eq(deliveries.status, "sending")));
+      .where(
+        and(
+          jobKey(job),
+          eq(deliveries.status, "sending"),
+          eq(deliveries.updatedAt, job.updatedAt),
+        ),
+      );
   }
 }

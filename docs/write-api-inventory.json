@@ -1326,6 +1326,7 @@
           "availability",
           "propose",
           "propose",
+          "notify_discord",
           "accept",
           "withdraw",
           "reject",

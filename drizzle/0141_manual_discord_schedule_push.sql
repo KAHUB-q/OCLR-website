@@ -1,0 +1,1 @@
+ALTER TABLE "discord_schedule_deliveries" ADD COLUMN "manual" boolean DEFAULT false NOT NULL;

@@ -10,6 +10,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { usePendingRefresh } from "./use-pending-refresh";
 import { LoadingRegion } from "./loading-region";
 import type { MappoolWorkspace } from "@/lib/mappool-reads";
@@ -24,6 +25,7 @@ export function MappoolOrder({
   category,
   entries,
   editable,
+  actionsHost,
   onFeedback,
   renderActions,
   renderNote,
@@ -33,6 +35,7 @@ export function MappoolOrder({
   category: MappoolCategory;
   entries: Entry[];
   editable: boolean;
+  actionsHost: HTMLElement | null;
   onFeedback: (message: string, failed?: boolean) => void;
   renderActions: (entry: Entry, disabled: boolean) => ReactNode;
   renderNote?: (entry: Entry) => ReactNode;
@@ -200,10 +203,7 @@ export function MappoolOrder({
     <>
       {busy && <LoadingRegion />}
       {editable && (
-        <div
-          className="mappool-order-toolbar"
-          data-dirty={changed ? "true" : "false"}
-        >
+        <>
           <p id={helpId} className="sr-only">
             {tr(
               "Drag to a drop indicator, or use Arrow Up / Down, Home / End on a handle. Move buttons and the position picker also change the preview.",
@@ -215,29 +215,33 @@ export function MappoolOrder({
               {category} {tr(" slots will be renumbered.")}
             </p>
           )}
-          <div className="actions">
-            <button
-              type="button"
-              className="primary"
-              disabled={!changed || busy || !!dragging}
-              aria-busy={busy}
-              onClick={save}
-            >
-              {tr("Save order")}
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={!changed || busy || !!dragging}
-              onClick={() => {
-                setOrder(entries.map((e) => e.id));
-                onFeedback("Saved order restored.");
-              }}
-            >
-              {tr("Reset order")}
-            </button>
-          </div>
-        </div>
+          {actionsHost &&
+            createPortal(
+              <>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!changed || busy || !!dragging}
+                  aria-busy={busy}
+                  onClick={save}
+                >
+                  {tr("Save order")}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!changed || busy || !!dragging}
+                  onClick={() => {
+                    setOrder(entries.map((e) => e.id));
+                    onFeedback("Saved order restored.");
+                  }}
+                >
+                  {tr("Reset order")}
+                </button>
+              </>,
+              actionsHost,
+            )}
+        </>
       )}
       <ol
         ref={list}

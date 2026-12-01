@@ -2,7 +2,9 @@ import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/**/replays", (route) => route.fulfill({ json: [] }));
-  await page.route("**/api/osu-images/{cover,list}/*", (route) => route.abort());
+  await page.route("**/api/osu-images/{cover,list}/*", (route) =>
+    route.abort(),
+  );
 });
 
 test("keeps the current Mod identifiable and the map actions within their row", async ({
@@ -53,6 +55,38 @@ test("keeps the current Mod identifiable and the map actions within their row", 
   );
   await form.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(add).toBeFocused();
+});
+
+test("Mod row actions follow the selected category and restore its draft order", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/mappool-actions");
+  const bar = page.locator(".mappool-mod-bar");
+  const tabs = bar.getByRole("tablist");
+  const save = bar.getByRole("button", { name: "Save order", exact: true });
+  const reset = bar.getByRole("button", { name: "Reset order", exact: true });
+  await expect(save).toBeDisabled();
+  if (!isMobile) {
+    const strip = (await tabs.boundingBox())!;
+    const button = (await save.boundingBox())!;
+    expect(button.x).toBeGreaterThanOrEqual(strip.x + strip.width);
+    expect(button.y).toBeLessThan(strip.y + strip.height);
+    expect(button.y + button.height).toBeGreaterThan(strip.y);
+  }
+  const handle = page.locator(".mappool-drag-handle").first();
+  await handle.press("End");
+  await expect(save).toBeEnabled();
+  await tabs.getByRole("tab", { name: "HD (0)" }).click();
+  await expect(save).toHaveCount(0);
+  await tabs.getByRole("tab", { name: "NM (2)" }).click();
+  await expect(reset).toBeEnabled();
+  await reset.click();
+  await expect(save).toBeDisabled();
+  await expect(page.locator("[data-map-entry]").first()).toHaveAttribute(
+    "data-map-entry",
+    "entry-1",
+  );
 });
 
 test("two fingers on separate handles leave the first finger in control", async ({

@@ -601,6 +601,7 @@ function MappoolEditorContent({
   const [poolId, setPoolId] = useState("");
   const [category, setCategory] =
     useState<(typeof mappoolSlotOrder)[number]>("NM");
+  const [orderActionsHost, setOrderActionsHost] = useState<HTMLDivElement | null>(null);
   const [task, setTask] = useState<Task>("maps");
   const [creatingPool, setCreatingPool] = useState(false);
   const [editingEntry, setEditingEntry] = useState<string | null>(null);
@@ -1038,6 +1039,7 @@ function MappoolEditorContent({
                 {category === "FM" && pool.fmMode && (
                   <span className="muted small">{fmModeNames[pool.fmMode]}</span>
                 )}
+                <div className="mappool-order-actions" ref={setOrderActionsHost} />
               </div>
               <div
                 role="tabpanel"
@@ -1101,6 +1103,7 @@ function MappoolEditorContent({
                           category={category}
                           entries={entries}
                           editable={editable && !readOnly}
+                          actionsHost={active ? orderActionsHost : null}
                           onFeedback={setFeedback}
                           renderNote={(entry) => {
                             const saved = suggesters?.saved.find(

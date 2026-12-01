@@ -425,38 +425,24 @@ html:is([data-theme="dark"], [data-appearance="retro-arcade"])
   font-variant-numeric: tabular-nums;
 }
 
-/* Contextual Order Toolbar */
-.mappool-workbench .mappool-order-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
-  padding: 0.4rem 0.65rem;
-  margin-bottom: 0.65rem;
-  border-radius: 0.6rem;
-  border: 1px solid var(--site-border);
-  background: var(--site-raised);
-}
-
-.mappool-workbench .mappool-order-toolbar[data-dirty="true"] {
-  border-color: var(--mp-warn-border);
-  background: var(--mp-warn-fill);
-}
-
 .mappool-order-dirty-note {
-  margin: 0;
+  margin: 0 0 0.5rem;
   color: var(--mp-warn-ink);
   font-weight: 650;
 }
 
-.mappool-workbench .mappool-order-toolbar .actions {
-  margin: 0;
-  margin-inline-start: auto;
+.mappool-workbench .mappool-order-actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
+  margin-inline-start: auto;
 }
 
-.mappool-workbench .mappool-order-toolbar button {
+.mappool-workbench .mappool-order-actions:empty {
+  display: none;
+}
+
+.mappool-workbench .mappool-order-actions button {
   min-height: 2rem;
   padding: 0.25rem 0.75rem;
   border-radius: 0.5rem;
@@ -698,6 +684,7 @@ html:is([data-theme="dark"], [data-appearance="retro-arcade"])
     .mappool-mod-bar
     .workspace-tabs[data-appearance="line"]
     > button[role="tab"],
+  .mappool-active .mappool-order-actions button,
   .mappool-active .mappool-tool-nav > .mappool-add-button,
   .mappool-active .mappool-pool-actions > :is(button, .button, label) {
     min-height: 44px;

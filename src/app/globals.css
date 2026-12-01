@@ -2921,15 +2921,6 @@ html:is([data-theme="dark"], [data-appearance="retro-arcade"])
   display: grid;
   gap: 0.75rem;
 }
-.mappool-order-toolbar {
-  padding-block: 0.75rem;
-}
-.mappool-order-toolbar p {
-  margin: 0 0 0.5rem;
-}
-.mappool-order-toolbar .actions + p {
-  margin-top: 0.5rem;
-}
 .mappool-workbench .mappool-order-controls {
   display: flex;
   align-items: center;

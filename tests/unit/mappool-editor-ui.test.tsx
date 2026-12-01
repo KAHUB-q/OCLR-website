@@ -136,11 +136,8 @@ describe("MappoolEditor redesigned admin mappools UI", () => {
     expect(html).toContain('data-empty="true"');
     expect(html).toContain(">HR (0)</button>");
 
-    // Order toolbar & Mod-colored slot badges
-    expect(html).toContain('data-dirty="false"');
+    // Mod-colored slot badges
     expect(html).toContain('class="mappool-slot-badge" data-category="NM">NM1<');
     expect(html).toContain('data-category="NM"');
-    expect(html).toContain("Save order");
-    expect(html).toContain("Reset order");
   });
 });

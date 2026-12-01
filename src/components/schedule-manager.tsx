@@ -476,9 +476,14 @@ function FixtureEditor({
         >
           <div className="schedule-composer-head">
             <h3 id={proposalHeading}>{tr("Propose a new start")}</h3>
-            <span className="schedule-slot-counter muted small">
-              {drafts.length} / {maxScheduleProposalTimes}
-            </span>
+            <div className="schedule-composer-meta">
+              <span className="schedule-composer-zone muted small">
+                {officialZone}
+              </span>
+              <span className="schedule-slot-counter muted small">
+                {drafts.length} / {maxScheduleProposalTimes}
+              </span>
+            </div>
           </div>
 
           {bestOverlaps.length > 0 && (
@@ -517,20 +522,10 @@ function FixtureEditor({
                   ? countAvailableAt(timetable, value)
                   : null;
               return (
-                <div key={id} className="schedule-draft-card">
-                  <div className="schedule-draft-meta">
-                    <span className="schedule-draft-index" aria-hidden="true">
-                      {index + 1}
-                    </span>
-                    {teamCount && (
-                      <span className="schedule-avail-pill">
-                        {tr("{value0}/{value1} available", {
-                          value0: teamCount.available,
-                          value1: teamCount.total,
-                        })}
-                      </span>
-                    )}
-                  </div>
+                <div key={id} className="schedule-draft-row">
+                  <span className="schedule-draft-index" aria-hidden="true">
+                    {index + 1}
+                  </span>
                   <ZonedDateInput
                     hideEmptyError
                     label={
@@ -541,26 +536,42 @@ function FixtureEditor({
                     value={value}
                     timeZone={f.timeZone}
                     offsetReference={f.scheduledAt}
+                    sharedTimeZoneLabel={officialZone}
                     onChange={(next) => editDraft(id, { value: next })}
                     onValidityChange={(nextValid) =>
                       editDraft(id, { valid: nextValid })
                     }
                     trailingAction={
-                      drafts.length > 1 && (
-                        <button
-                          type="button"
-                          className="secondary"
-                          aria-label={tr("Remove proposed time {value0}", {
-                            value0: index + 1,
-                          })}
-                          onClick={() =>
-                            setDrafts((rows) =>
-                              rows.filter((row) => row.id !== id),
-                            )
-                          }
-                        >
-                          {tr("Remove")}
-                        </button>
+                      (teamCount || drafts.length > 1) && (
+                        <div className="schedule-draft-actions">
+                          {teamCount && (
+                            <span
+                              className="schedule-avail-pill schedule-draft-availability"
+                              data-available={teamCount.available > 0}
+                            >
+                              {tr("Team {value0}/{value1} available", {
+                                value0: teamCount.available,
+                                value1: teamCount.total,
+                              })}
+                            </span>
+                          )}
+                          {drafts.length > 1 && (
+                            <button
+                              type="button"
+                              className="secondary schedule-draft-remove"
+                              aria-label={tr("Remove proposed time {value0}", {
+                                value0: index + 1,
+                              })}
+                              onClick={() =>
+                                setDrafts((rows) =>
+                                  rows.filter((row) => row.id !== id),
+                                )
+                              }
+                            >
+                              <span aria-hidden="true">×</span>
+                            </button>
+                          )}
+                        </div>
                       )
                     }
                   />
@@ -612,20 +623,29 @@ function FixtureEditor({
           aria-labelledby={availabilityHeading}
         >
           <div className="schedule-availability-heading">
-            <h3 id={availabilityHeading}>
-              {canCaptain ? tr("Team availability") : tr("My availability")}
-            </h3>
-            {canCaptain && (
-              <label className="schedule-availability-progress">
-                <span className="muted small">
-                  {tr("{value0} of {value1} players submitted availability", {
-                    value0: reported,
-                    value1: timetable.length,
-                  })}
-                </span>
-                <progress value={reported} max={timetable.length} />
-              </label>
-            )}
+            <div className="schedule-availability-title">
+              <h3 id={availabilityHeading}>
+                {canCaptain ? tr("Team availability") : tr("My availability")}
+              </h3>
+              {canCaptain && (
+                <div className="schedule-availability-progress">
+                  <span className="muted small" aria-hidden="true">
+                    {tr("{value0} / {value1} reported", {
+                      value0: reported,
+                      value1: timetable.length,
+                    })}
+                  </span>
+                  <progress
+                    aria-label={tr(
+                      "{value0} of {value1} players submitted availability",
+                      { value0: reported, value1: timetable.length },
+                    )}
+                    value={reported}
+                    max={timetable.length}
+                  />
+                </div>
+              )}
+            </div>
             <Link
               className="text-link"
               href={`/tournaments/${slug}/player/availability`}

@@ -26,7 +26,23 @@ test("compares teammates' availability by time and carries overnight slots into 
     teammate.getByRole("cell", { name: "20:30 · Unavailable" }),
   ).toBeVisible();
   await expect(team.getByText("Not submitted", { exact: true })).toHaveCount(1);
-  await expect(team.getByRole("progressbar")).toHaveAttribute("value", "2");
+  const progress = team.getByRole("progressbar", {
+    name: "2 of 3 players submitted availability",
+  });
+  await expect(progress).toHaveAttribute("value", "2");
+  expect(
+    await progress.evaluate((bar) => {
+      const label = bar.previousElementSibling!.getBoundingClientRect();
+      const track = bar.getBoundingClientRect();
+      return {
+        beside: track.left >= label.right,
+        centered:
+          Math.abs(
+            label.top + label.height / 2 - track.top - track.height / 2,
+          ) < 1,
+      };
+    }),
+  ).toEqual({ beside: true, centered: true });
   await expect(
     page.getByRole("button", { name: "Save availability" }),
   ).toHaveCount(0);
@@ -91,15 +107,15 @@ test("clicking the team availability timeline sets a proposal without changing t
   await expect(date).toBeVisible();
   await expect(page.locator(".schedule-calendar-root")).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Propose 20:00 UTC+8", exact: true })
+    .getByRole("button", { name: "Propose 18:30 UTC+8", exact: true })
     .click();
   await expect(date).toHaveValue("2026-11-01");
-  await expect(time).toHaveValue("20:00");
+  await expect(time).toHaveValue("18:30");
   await expect(
     page.getByRole("button", { name: "Send time proposal" }),
   ).toBeEnabled();
   const chosenTime = await time.inputValue();
-  expect(chosenTime).toBe("20:00");
+  expect(chosenTime).toBe("18:30");
   await page.getByRole("button", { name: "Add proposed time" }).click();
   const secondDate = page.getByLabel("Proposed time 2: date", { exact: true });
   await expect(secondDate).toHaveValue("");
@@ -107,29 +123,34 @@ test("clicking the team availability timeline sets a proposal without changing t
     "Asia/Taipei (UTC+8)",
     "Asia/Taipei (UTC+8)",
   ]);
+  await expect(page.locator(".schedule-composer-zone")).toHaveText(
+    "Asia/Taipei (UTC+8)",
+  );
+  await expect(
+    page.locator(".schedule-proposal-form .zoned-date-zone.sr-only"),
+  ).toHaveCount(2);
+  await expect(
+    page.getByText("Team 2/3 available", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".schedule-draft-availability")).toHaveCount(1);
   const [populated, blank] = await page
     .locator(".schedule-time-drafts .zoned-date-fields")
     .evaluateAll((rows) =>
       rows.map((row) =>
-        Array.from(
-          row.querySelectorAll("input, .zoned-date-zone, button"),
-          (field) => {
-            const { x, y, width, height } = field.getBoundingClientRect();
-            return { x, width, centerY: y + height / 2 };
-          },
-        ),
+        Array.from(row.querySelectorAll("input, button"), (field) => {
+          const { x, y, width, height } = field.getBoundingClientRect();
+          return { x, width, centerY: y + height / 2 };
+        }),
       ),
     );
-  expect(populated).toHaveLength(4);
-  expect(blank).toHaveLength(4);
-  populated.forEach(({ x, width }, index) => {
+  expect(populated).toHaveLength(3);
+  expect(blank).toHaveLength(3);
+  populated.slice(0, 2).forEach(({ x, width }, index) => {
     expect(blank[index].x).toBeCloseTo(x);
     expect(blank[index].width).toBeCloseTo(width);
   });
-  if (!isMobile) {
-    for (const row of [populated, blank])
-      row.forEach(({ centerY }) => expect(centerY).toBeCloseTo(row[0].centerY));
-  }
+  for (const row of [populated, blank])
+    row.forEach(({ centerY }) => expect(centerY).toBeCloseTo(row[0].centerY));
   await secondDate.fill("2026-11-01");
   const alternative = page.getByLabel("Proposed time 2: time (HH:mm)", {
     exact: true,
@@ -164,6 +185,7 @@ test("an entered proposal uses its own offset across a clock change", async ({
     "America/New_York (UTC-5)",
   );
   await expect(label).toHaveText("America/New_York (UTC-5)");
+  await expect(label).toHaveClass(/\bsr-only\b/);
   await page
     .getByLabel("Proposed start: date", { exact: true })
     .fill("2026-07-01");
@@ -171,4 +193,5 @@ test("an entered proposal uses its own offset across a clock change", async ({
     .getByLabel("Proposed start: time (HH:mm)", { exact: true })
     .fill("20:00");
   await expect(label).toHaveText("America/New_York (UTC-4)");
+  await expect(label).not.toHaveClass(/\bsr-only\b/);
 });

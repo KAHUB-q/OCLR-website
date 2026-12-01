@@ -21,6 +21,7 @@ export function ZonedDateInput({
   optional = false,
   hideEmptyError = false,
   offsetReference,
+  sharedTimeZoneLabel,
   trailingAction,
 }: {
   label: string;
@@ -31,6 +32,7 @@ export function ZonedDateInput({
   optional?: boolean;
   hideEmptyError?: boolean;
   offsetReference?: string | null;
+  sharedTimeZoneLabel?: string;
   trailingAction?: ReactNode;
 }) {
   const tr = useAppTranslations();
@@ -64,6 +66,10 @@ export function ZonedDateInput({
     draft.offset,
   );
   const valid = result.value !== undefined;
+  const zoneLabel = formatTimeZoneLabel(
+    timeZone,
+    result.value ?? offsetReference,
+  );
   const showError = Boolean(
     result.error && (!hideEmptyError || (draft.date && draft.time)),
   );
@@ -104,7 +110,7 @@ export function ZonedDateInput({
       className="zoned-date-input"
       aria-describedby={`${id}-help${showError ? ` ${id}-error` : ""}`}
     >
-      <legend>
+      <legend className={sharedTimeZoneLabel ? "sr-only" : undefined}>
         {label}
         {optional ? tr(" (optional)") : ""}
       </legend>
@@ -147,8 +153,11 @@ export function ZonedDateInput({
               }}
             />
           </label>
-          <span id={`${id}-help`} className="zoned-date-zone muted small">
-            {formatTimeZoneLabel(timeZone, result.value ?? offsetReference)}
+          <span
+            id={`${id}-help`}
+            className={`zoned-date-zone muted small${zoneLabel === sharedTimeZoneLabel ? " sr-only" : ""}`}
+          >
+            {zoneLabel}
           </span>
           {optional && (
             <button

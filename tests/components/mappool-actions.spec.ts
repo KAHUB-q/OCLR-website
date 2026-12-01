@@ -14,12 +14,13 @@ test("keeps the current Mod identifiable and the map actions within their row", 
     `/mappool-actions?published&playback&manage&theme=${isMobile ? "dark" : "light"}`,
   );
   const mods = page.getByRole("tablist", { name: "Mod categories" });
-  const heading = page.getByRole("heading", { name: "NM No Mod", exact: true });
   const selected = mods.getByRole("tab", { name: "NM (2)", exact: true });
-  const ink = await heading.evaluate(
+  await expect(page.getByRole("heading", { name: "NM No Mod" })).toHaveCount(0);
+  await expect(selected).toHaveCSS("border-radius", "0px");
+  const ink = await selected.evaluate(
     (element) => getComputedStyle(element).color,
   );
-  await expect(selected).toHaveCSS("color", ink);
+  await expect(selected).toHaveCSS("border-bottom-color", ink);
   expect(
     await mods
       .getByRole("tab", { name: "HD (0)", exact: true })

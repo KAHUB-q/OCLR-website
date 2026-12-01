@@ -277,20 +277,6 @@ html:is([data-theme="dark"], [data-appearance="retro-arcade"])
   font-variant-numeric: tabular-nums;
 }
 
-.mappool-pool-sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.75rem;
-}
-
-.mappool-mod-summary {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--site-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .mappool-workbench .mappool-pool-actions {
   display: flex;
   flex-wrap: wrap;
@@ -338,9 +324,8 @@ html:is([data-theme="dark"], [data-appearance="retro-arcade"])
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.45rem 1.1rem;
-  background: var(--site-raised);
-  border-block: 1px solid var(--site-border);
+  padding: 0 1.1rem;
+  border-bottom: 1px solid var(--site-border);
 }
 
 .mappool-tool-nav > .workspace-tabs {
@@ -369,68 +354,25 @@ html:is([data-theme="dark"], [data-appearance="retro-arcade"])
   min-width: 0;
 }
 
-/* Color-Coded osu! Mod Category Pills */
 .mappool-mod-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
 
-.themed-site.private-site
-  .mappool-workbench
-  .mappool-mod-bar
-  .workspace-tabs[data-appearance="line"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  width: 100%;
+.themed-site.private-site .mappool-workbench .mappool-mod-bar .workspace-tabs {
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
 }
 
 .themed-site.private-site
   .mappool-workbench
   .mappool-mod-bar
   .workspace-tabs[data-appearance="line"]
-  > button[role="tab"] {
-  min-height: 2.1rem;
-  padding: 0.25rem 0.8rem;
-  border-radius: 0.55rem;
-  border: 1px solid var(--site-border);
-  background: var(--site-raised);
-  color: var(--site-muted);
-  font-size: var(--text-label);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  box-shadow: none;
-}
-
-.themed-site.private-site
-  .mappool-workbench
-  .mappool-mod-bar
-  .workspace-tabs[data-appearance="line"]
-  > button[role="tab"]::after {
-  display: none;
-}
-
-.themed-site.private-site
-  .mappool-workbench
-  .mappool-mod-bar
-  .workspace-tabs[data-appearance="line"]
-  > button[role="tab"][data-empty="true"] {
-  border-style: dashed;
-  opacity: 0.72;
-}
-
-.themed-site.private-site
-  .mappool-workbench
-  .mappool-mod-bar
-  .workspace-tabs[data-appearance="line"]
-  > button[role="tab"][aria-selected="true"] {
-  background: var(--mp-slot-fill);
-  border-color: var(--mp-slot-line);
+  > button[aria-selected="true"] {
   color: var(--mp-slot-ink);
-  opacity: 1;
+  border-bottom-color: currentColor;
 }
 
 .mappool-active :is([data-category="NM"], [id$="-mods-NM"]) {
@@ -469,20 +411,6 @@ html:is([data-theme="dark"], [data-appearance="retro-arcade"])
   --mp-slot-ink: var(--mp-tb-fg);
 }
 
-.mappool-active .mappool-category-heading {
-  justify-content: flex-start;
-  gap: 0.5rem;
-  margin: 0 0 0.6rem;
-  padding: 0.4rem 0.65rem;
-  border: 1px solid var(--mp-slot-line);
-  border-radius: 0.55rem;
-  background: var(--mp-slot-fill);
-  color: var(--mp-slot-ink);
-  font-size: var(--text-support);
-  font-weight: 700;
-}
-
-.mappool-active .mappool-category-pill,
 .mappool-workbench .mappool-entry-controls .mappool-slot-badge {
   display: inline-grid;
   place-items: center;
@@ -495,10 +423,6 @@ html:is([data-theme="dark"], [data-appearance="retro-arcade"])
   font-size: 0.74rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
-}
-
-.mappool-active .mappool-category-pill {
-  background: var(--site-surface);
 }
 
 /* Contextual Order Toolbar */

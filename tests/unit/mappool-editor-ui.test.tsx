@@ -118,7 +118,7 @@ describe("MappoolEditor redesigned admin mappools UI", () => {
   beforeEach(() => vi.stubGlobal("React", React));
   afterEach(() => vi.unstubAllGlobals());
 
-  it("renders unified context card, segmented stage & tool tabs, color-coded Mod pills, mod summary, and single-row slot badges", () => {
+  it("shows category totals in the Mod tabs and identifies each map by its slot", () => {
     const html = renderToStaticMarkup(
       <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
         <MappoolEditor slug="s11" data={baseData} />
@@ -129,7 +129,6 @@ describe("MappoolEditor redesigned admin mappools UI", () => {
     expect(html).toContain("mappool-pool-dot is-published");
     expect(html).toContain("mappool-tool-nav");
     expect(html).toContain("mappool-mod-bar");
-    expect(html).toContain("NM 1 · HD 1");
 
     // Exact Mod tab labels preserved with empty markers for zero-count categories
     expect(html).toContain(">NM (1)</button>");

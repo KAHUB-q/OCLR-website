@@ -46,11 +46,13 @@ function FixtureEditor({
   data,
   f,
   reload,
+  review,
 }: {
   slug: string;
   data: ScheduleWorkspace;
   f: ScheduleWorkspace["fixtures"][number];
   reload: () => Promise<void>;
+  review: boolean;
 }) {
   const tr = useAppTranslations();
   const [drafts, setDrafts] = useState<
@@ -62,6 +64,8 @@ function FixtureEditor({
   const [calendarOpen, setCalendarOpen] = useState(false);
   const requests = data.requests.filter((r) => r.fixtureId === f.id);
   const request = requests.findLast((r) => activeSchedule(r.status));
+  const canReview =
+    f.eligible && request?.status === "pending" && request.canReview;
   const proposedTimes = request?.proposedTimes ?? [];
   const availableTimes = request?.availableProposedTimes ?? [];
   const acceptTime =
@@ -128,6 +132,23 @@ function FixtureEditor({
   const proposalHeading = useId();
   const choiceName = useId();
   const availabilityHeading = useId();
+  const officialZone = formatTimeZoneLabel(f.timeZone, f.scheduledAt);
+  const sharedZone =
+    review &&
+    request &&
+    (request.status === "waiting" ? proposedTimes : [request.proposedAt]).every(
+      (value) => formatTimeZoneLabel(f.timeZone, value) === officialZone,
+    );
+  const proposedTime = (value: string) => (
+    <>
+      <time dateTime={value}>{time(value)}</time>
+      {review && !sharedZone && (
+        <span className="muted small schedule-time-zone">
+          {formatTimeZoneLabel(f.timeZone, value)}
+        </span>
+      )}
+    </>
+  );
   const action = (action: string, label: string, description?: string) => (
     <Mutation
       key={JSON.stringify([
@@ -138,6 +159,7 @@ function FixtureEditor({
         acceptTime,
       ])}
       label={label}
+      className={action === "approve" && review ? "primary" : undefined}
       title={label}
       description={description}
       url={url}
@@ -157,6 +179,17 @@ function FixtureEditor({
       }
     />
   );
+  const officialStart = (
+    <div className="schedule-official-start">
+      <p className="muted small">{tr("Official start")}</p>
+      {f.scheduledAt ? (
+        <time dateTime={f.scheduledAt}>{time(f.scheduledAt)}</time>
+      ) : (
+        tr("Match time TBA")
+      )}
+      {!sharedZone && <span className="muted small">{officialZone}</span>}
+    </div>
+  );
   return (
     <article className="schedule-editor panel">
       <div className="schedule-heading">
@@ -168,17 +201,7 @@ function FixtureEditor({
             {f.home} {tr("vs")} {f.away}
           </h2>
         </div>
-        <div className="schedule-official-start">
-          <p className="muted small">{tr("Official start")}</p>
-          {f.scheduledAt ? (
-            <time dateTime={f.scheduledAt}>{time(f.scheduledAt)}</time>
-          ) : (
-            tr("Match time TBA")
-          )}
-          <span className="muted small">
-            {formatTimeZoneLabel(f.timeZone, f.scheduledAt)}
-          </span>
-        </div>
+        {(!review || !request) && officialStart}
       </div>
       {!!f.sameStart.length && (
         <p className="notice">
@@ -194,50 +217,60 @@ function FixtureEditor({
       )}
       {request && (
         <section className="schedule-proposal-box">
-          <span className="badge">{statusLabel(request.status, tr)}</span>
-          {request.status === "waiting" && proposedTimes.length > 1 ? (
-            canAccept ? (
-              <fieldset className="schedule-time-choices">
-                <legend>{tr("Choose a proposed time")}</legend>
-                {proposedTimes.map((value) => (
-                  <label key={value}>
-                    <input
-                      type="radio"
-                      name={choiceName}
-                      checked={chosen === value}
-                      disabled={!availableTimes.includes(value)}
-                      onChange={() => setChosen(value)}
-                    />
-                    <time dateTime={value}>{time(value)}</time>
-                    {!availableTimes.includes(value) && (
-                      <span className="muted small">{tr("Expired")}</span>
-                    )}
-                  </label>
-                ))}
-              </fieldset>
-            ) : (
-              <>
-                <h3>{tr("Proposed times")}</h3>
-                <ul className="schedule-time-list">
-                  {proposedTimes.map((value) => (
-                    <li key={value}>
-                      <time dateTime={value}>{time(value)}</time>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )
-          ) : (
-            <h3>
-              {tr("Proposed start")}:{" "}
-              <time dateTime={request.proposedAt}>
-                {time(request.proposedAt)}
-              </time>
-            </h3>
-          )}
-          <p className="muted">
-            {tr("Proposed by {value0}", { value0: request.proposerName })}
-          </p>
+          <div className="schedule-request-meta">
+            <span className="badge">{statusLabel(request.status, tr)}</span>
+            {sharedZone && <span className="muted small">{officialZone}</span>}
+          </div>
+          <div className={review ? "schedule-review-times" : undefined}>
+            {review && officialStart}
+            <div className="schedule-request-proposed">
+              {request.status === "waiting" && proposedTimes.length > 1 ? (
+                canAccept ? (
+                  <fieldset className="schedule-time-choices">
+                    <legend>{tr("Choose a proposed time")}</legend>
+                    {proposedTimes.map((value) => (
+                      <label key={value}>
+                        <input
+                          type="radio"
+                          name={choiceName}
+                          checked={chosen === value}
+                          disabled={!availableTimes.includes(value)}
+                          onChange={() => setChosen(value)}
+                        />
+                        {proposedTime(value)}
+                        {!availableTimes.includes(value) && (
+                          <span className="muted small">{tr("Expired")}</span>
+                        )}
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : (
+                  <>
+                    <h3>{tr("Proposed times")}</h3>
+                    <ul className="schedule-time-list">
+                      {proposedTimes.map((value) => (
+                        <li key={value}>{proposedTime(value)}</li>
+                      ))}
+                    </ul>
+                  </>
+                )
+              ) : (
+                <h3>
+                  {review ? (
+                    <span className="muted small schedule-time-label">
+                      {tr("Proposed start")}
+                    </span>
+                  ) : (
+                    <>{tr("Proposed start")}: </>
+                  )}
+                  {proposedTime(request.proposedAt)}
+                </h3>
+              )}
+              <p className="muted">
+                {tr("Proposed by {value0}", { value0: request.proposerName })}
+              </p>
+            </div>
+          </div>
           <div className="actions">
             {canAccept && (
               <>
@@ -250,30 +283,31 @@ function FixtureEditor({
               (request.status === "pending" ||
                 request.proposerId === data.actorId) &&
               action("withdraw", tr("Withdraw agreement"))}
-            {f.eligible &&
-              request.status === "pending" &&
-              request.canReview && (
-                <>
-                  {action(
-                    "approve",
-                    tr("Approve schedule change"),
-                    tr("Change the official start from {value0} to {value1}.", {
-                      value0: time(request.basis.scheduledAt),
-                      value1: time(request.proposedAt),
-                    }),
-                  )}
-                  <label className="field">
-                    <span>{tr("Decision note")}</span>
-                    <textarea
-                      value={note}
-                      maxLength={1000}
-                      onChange={(e) => setNote(e.target.value)}
-                    />
-                  </label>
-                  {action("reject", tr("Reject schedule change"))}
-                </>
-              )}
           </div>
+          {canReview && (
+            <div className="schedule-review-form">
+              <label className="field">
+                <span>{tr("Decision note")}</span>
+                <textarea
+                  rows={2}
+                  value={note}
+                  maxLength={1000}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </label>
+              <div className="schedule-form-actions">
+                {action(
+                  "approve",
+                  tr("Approve schedule change"),
+                  tr("Change the official start from {value0} to {value1}.", {
+                    value0: time(request.basis.scheduledAt),
+                    value1: time(request.proposedAt),
+                  }),
+                )}
+                {action("reject", tr("Reject schedule change"))}
+              </div>
+            </div>
+          )}
         </section>
       )}
       {canPropose && (
@@ -423,19 +457,29 @@ function FixtureEditor({
         </section>
       )}
       {data.admin && (
-        <p className="notice">
-          {tr("Referees")}: {f.referees.join(", ") || "—"} · {tr("Streamer")}:{" "}
-          {f.streamer ?? "—"}.{" "}
-          {tr(
-            "Referee and streaming bookings must be reconfirmed after a schedule change.",
-          )}{" "}
+        <div className="schedule-staffing">
+          <dl>
+            <div>
+              <dt>{tr("Referees")}</dt>
+              <dd>{f.referees.join(", ") || "—"}</dd>
+            </div>
+            <div>
+              <dt>{tr("Streamer")}</dt>
+              <dd>{f.streamer ?? "—"}</dd>
+            </div>
+          </dl>
+          <p className="muted small">
+            {tr(
+              "Referee and streaming bookings must be reconfirmed after a schedule change.",
+            )}
+          </p>
           <a
             className="text-link"
             href={`/admin/tournaments/${slug}/matches/${f.id}`}
           >
             {tr("Match details")}
           </a>
-        </p>
+        </div>
       )}
       {requests.length > 0 && (
         <section className="schedule-request-history">
@@ -490,9 +534,11 @@ function FixtureEditor({
 export function ScheduleManager({
   slug,
   data: initial,
+  review = false,
 }: {
   slug: string;
   data: ScheduleWorkspace;
+  review?: boolean;
 }) {
   const tr = useAppTranslations();
   const [data, setData] = useState(initial),
@@ -544,7 +590,7 @@ export function ScheduleManager({
       )
     : [];
   return (
-    <div className="schedule-tool">
+    <div className={review ? "schedule-tool schedule-review" : "schedule-tool"}>
       <div className="actions schedule-filters">
         <label className="field">
           <span>{tr("Round")}</span>
@@ -589,25 +635,31 @@ export function ScheduleManager({
             ))}
           </select>
         </label>
-        <button className="secondary" onClick={() => void reload()}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void reload()}
+        >
           {tr("Reload schedule")}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      <label className="field">
-        <span>{tr("Match")}</span>
-        <select
-          aria-label={tr("Match")}
-          value={f?.id ?? ""}
-          onChange={(e) => setSelected(e.target.value)}
-        >
-          {listed.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.label} · {f.home} vs {f.away}
-            </option>
-          ))}
-        </select>
-      </label>
+      {(!review || listed.length > 0) && (
+        <label className="field schedule-match-filter">
+          <span>{tr("Match")}</span>
+          <select
+            aria-label={tr("Match")}
+            value={f?.id ?? ""}
+            onChange={(e) => setSelected(e.target.value)}
+          >
+            {listed.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label} · {f.home} vs {f.away}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {f ? (
         <FixtureEditor
           key={JSON.stringify([
@@ -620,6 +672,7 @@ export function ScheduleManager({
           data={data}
           f={f}
           reload={reload}
+          review={review}
         />
       ) : deletedRequests.length === 0 ? (
         <p className="notice">{tr("No matching schedule requests.")}</p>

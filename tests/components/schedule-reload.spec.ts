@@ -89,6 +89,85 @@ test("filters deleted fixture history and shows an empty state only when nothing
   }
 });
 
+test("keeps review buttons aligned below the decision note", async ({
+  page,
+}, testInfo) => {
+  const data = snapshot(1);
+  const [fixture] = data.fixtures;
+  const proposedAt = "2090-01-02T08:00:00.000Z";
+  data.admin = true;
+  data.requests = [
+    {
+      id: "pending-request",
+      fixtureId: fixture.id,
+      label: fixture.label,
+      basis: {
+        scheduledAt: fixture.scheduledAt!,
+        timeZone: fixture.timeZone,
+        homeTeamId: "home",
+        awayTeamId: "away",
+        homeCaptainId: 1,
+        awayCaptainId: 2,
+      },
+      proposedAt,
+      proposedTimes: [proposedAt],
+      availableProposedTimes: [proposedAt],
+      proposerId: 1,
+      proposerName: "Synthetic captain",
+      status: "pending",
+      version: 1,
+      decisionNote: null,
+      updatedAt: "2090-01-01T08:00:00.000Z",
+      canReview: true,
+      history: [],
+    },
+  ];
+  await page.route("**/api/tournaments/synthetic/schedule/requests", (route) =>
+    route.fulfill({ json: data }),
+  );
+  const mobile = testInfo.project.name === "mobile";
+  await page.goto(
+    `/schedule-selection?fixture&review&theme=${mobile ? "dark" : "light"}`,
+  );
+  await page.getByRole("button", { name: "Reload schedule" }).click();
+  const approve = page.getByRole("button", { name: "Approve schedule change" });
+  const reject = page.getByRole("button", { name: "Reject schedule change" });
+  const note = page.getByRole("textbox", { name: "Decision note" });
+  await expect(approve).toBeVisible();
+  const [approveBox, rejectBox, noteBox] = await Promise.all([
+    approve.boundingBox(),
+    reject.boundingBox(),
+    note.boundingBox(),
+  ]);
+  expect(approveBox!.y).toBeGreaterThanOrEqual(noteBox!.y + noteBox!.height);
+  expect(rejectBox!.y).toBeGreaterThanOrEqual(noteBox!.y + noteBox!.height);
+  expect(approveBox!.height).toBe(rejectBox!.height);
+  const times = page.locator(".schedule-review-times");
+  await expect(times.locator("time")).toHaveCount(2);
+  await expect(
+    times.getByText("Official start", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    times.getByText("Proposed start", { exact: true }),
+  ).toBeVisible();
+  const [officialBox, proposedBox] = await Promise.all([
+    times.locator("time").first().boundingBox(),
+    times.locator("time").last().boundingBox(),
+  ]);
+  if (mobile) {
+    expect(proposedBox!.y).toBeGreaterThan(
+      officialBox!.y + officialBox!.height,
+    );
+  } else {
+    expect(proposedBox!.x).toBeGreaterThan(officialBox!.x + officialBox!.width);
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
 for (const stale of ["success", "http-error", "network-error"] as const) {
   test(`ignores a late ${stale} after the newest schedule is shown`, async ({
     page,

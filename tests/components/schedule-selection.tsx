@@ -159,7 +159,11 @@ createRoot(document.getElementById("root")!).render(
         style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}
       >
         {params.has("fixture") ? (
-          <ScheduleManager slug="synthetic" data={schedule} />
+          <ScheduleManager
+            slug="synthetic"
+            data={schedule}
+            review={params.has("review")}
+          />
         ) : (
           <PlayerTimetable slug="synthetic" data={timetable} />
         )}

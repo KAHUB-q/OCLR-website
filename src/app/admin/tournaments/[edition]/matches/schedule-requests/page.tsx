@@ -19,6 +19,7 @@ export default async function Page({
       <>
         <PageHeading title={tr("Review schedule requests")} />
         <ScheduleManager
+          review
           slug={edition}
           data={await scheduleWorkspace(actor, edition)}
         />

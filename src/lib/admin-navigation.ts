@@ -160,9 +160,11 @@ export function adminBreadcrumbs(
           href: pathname,
           label: pathname.endsWith("/referee")
             ? "Referee panel"
-            : active.label === "Registrations"
-              ? "Application review"
-              : "Match review",
+            : pathname === `${base}/matches/schedule-requests`
+              ? "Review schedule requests"
+              : active.label === "Registrations"
+                ? "Application review"
+                : "Match review",
         });
     }
   } else if (pathname === "/admin/tournaments/new") {

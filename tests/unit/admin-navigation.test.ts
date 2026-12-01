@@ -49,6 +49,10 @@ describe("administration location", () => {
       adminBreadcrumbs(`${base}/registrations/application`, edition).at(-1)
         ?.label,
     ).toBe("Application review");
+    expect(
+      adminBreadcrumbs(`${base}/matches/schedule-requests`, edition).at(-1)
+        ?.label,
+    ).toBe("Review schedule requests");
     expect(adminBreadcrumbs(base, edition).at(-1)).toEqual({
       href: base,
       label: edition.name,

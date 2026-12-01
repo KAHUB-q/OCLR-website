@@ -72,7 +72,7 @@ function ChannelFields({
           }
         />
         {proposal
-          ? tr("Notify the channel when a captain proposes or accepts a match time")
+          ? tr("Notify the channel when a reschedule is proposed, accepted or approved")
           : tr("Enable Discord result notifications")}
       </label>
       {configured && (

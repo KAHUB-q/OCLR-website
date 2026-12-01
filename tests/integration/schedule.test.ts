@@ -311,9 +311,16 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
         command("notify_discord", { ...revision, expectedVersion: 2 }),
       ),
     ).rejects.toMatchObject({ status: 409 });
+    await scheduleCommand(
+      admin,
+      slug,
+      command("approve", { ...revision, expectedVersion: 2 }),
+    );
+    await drainDiscordProposals(send);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("delivers the captain agreement once, even when staff review beats the worker", async () => {
+  it("delivers the agreement to the proposer and the official approval to both captains once", async () => {
     vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
     await saveDiscordResultSettings(admin, slug, {
       enabled: false,
@@ -325,7 +332,9 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
     });
     const agreed = "2090-01-03T12:00:00.000Z";
     const uid = "1234567890123456789";
-    expect((await editCaptainUid(tb, b.username, 0, uid)).status).toBe(200);
+    const homeUid = "1234567890123456790";
+    expect((await editCaptainUid(ta, a.username, 0, homeUid)).status).toBe(200);
+    expect((await editCaptainUid(tb, b.username, 1, uid)).status).toBe(200);
     await scheduleCommand(
       b,
       slug,
@@ -348,11 +357,14 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
     await scheduleCommand(a, slug, accept);
     await scheduleCommand(a, slug, accept);
     expect((await publicFixture(slug, id))?.scheduledAt).toBe(official);
-    await scheduleCommand(
-      admin,
-      slug,
-      command("approve", { requestId, expectedVersion: 2 }),
-    );
+    const approve = command("approve", {
+      requestId,
+      expectedVersion: 2,
+      decisionNote: "private approval note",
+    });
+    await scheduleCommand(admin, slug, approve);
+    await scheduleCommand(admin, slug, approve);
+    expect((await publicFixture(slug, id))?.scheduledAt).toBe(agreed);
     const send = vi.fn<typeof fetch>(async () =>
       Response.json({ id: "123456789012345679" }),
     );
@@ -360,12 +372,21 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       drainDiscordProposals(send),
       drainDiscordProposals(send),
     ]);
-    expect(send).toHaveBeenCalledTimes(1);
-    const [url, init] = send.mock.calls[0];
-    expect(url).toBe(
-      "https://discord.com/api/v10/webhooks/123456789012345678/captains?wait=true",
+    expect(send).toHaveBeenCalledTimes(2);
+    const messages = send.mock.calls.map(([url, init]) => {
+      expect(url).toBe(
+        "https://discord.com/api/v10/webhooks/123456789012345678/captains?wait=true",
+      );
+      expect(init?.body).not.toContain("private agreement note");
+      expect(init?.body).not.toContain("private approval note");
+      const message = JSON.parse(String(init?.body));
+      expect(message).not.toHaveProperty("username");
+      expect(message).not.toHaveProperty("avatar_url");
+      return message;
+    });
+    const message = messages.find(
+      (m) => m.embeds[0].title === "Captains agreed on a match time",
     );
-    const message = JSON.parse(String(init?.body));
     expect(message).toMatchObject({
       content: `<@${uid}>`,
       allowed_mentions: { parse: [], users: [uid] },
@@ -389,10 +410,63 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
         },
       ],
     });
-    expect(message).not.toHaveProperty("username");
-    expect(message).not.toHaveProperty("avatar_url");
-    expect(init?.body).not.toContain("private agreement note");
+    const approval = messages.find(
+      (m) => m.embeds[0].title === "Match reschedule approved",
+    );
+    expect(approval).toMatchObject({
+      content: `<@${homeUid}> <@${uid}>`,
+      allowed_mentions: { parse: [], users: [homeUid, uid] },
+      embeds: [
+        {
+          fields: [
+            {
+              name: "Original start",
+              value: `<t:${Date.parse(official) / 1000}:F>`,
+            },
+            {
+              name: "New official start",
+              value: `<t:${Date.parse(agreed) / 1000}:F>`,
+            },
+          ],
+        },
+      ],
+    });
   });
+
+  it.each([null, "1234567890123456790"])(
+    "posts an approval with only available captain bindings (%s)",
+    async (uid) => {
+      vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
+      const request = await pending();
+      // Enabling notifications after the agreement should still deliver the approval.
+      await saveDiscordResultSettings(admin, slug, {
+        enabled: false,
+        proposalsEnabled: true,
+        locale: "en",
+        expectedRevision: 0,
+        proposalWebhookUrl:
+          "https://discord.com/api/webhooks/123456789012345678/captains",
+      });
+      await scheduleCommand(
+        admin,
+        slug,
+        command("approve", { requestId: request.id, expectedVersion: 2 }),
+      );
+      if (uid)
+        expect((await editCaptainUid(ta, a.username, 0, uid)).status).toBe(200);
+      const send = vi.fn<typeof fetch>(async () =>
+        Response.json({ id: "123456789012345679" }),
+      );
+      await drainDiscordProposals(send);
+      expect(send).toHaveBeenCalledTimes(1);
+      const card = JSON.parse(String(send.mock.calls[0][1]?.body));
+      expect(card.embeds[0].title).toBe("Match reschedule approved");
+      expect(card.content).toBe(uid ? `<@${uid}>` : undefined);
+      expect(card.allowed_mentions).toEqual(
+        uid ? { parse: [], users: [uid] } : { parse: [] },
+      );
+    },
+  );
 
   it("posts each actionable proposal version once to the opted-in edition channel", async () => {
     vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));

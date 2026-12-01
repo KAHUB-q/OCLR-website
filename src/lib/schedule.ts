@@ -48,7 +48,7 @@ async function queueScheduleNotice(
       requestId: request.id,
       version: request.version,
       destinationId: destination.id,
-      agreedStart: request.status === "pending" ? request.proposedAt : null,
+      agreedStart: request.status === "waiting" ? null : request.proposedAt,
     });
   }
 }
@@ -458,7 +458,6 @@ export async function scheduleCommand(
           })
           .where(eq(scheduleRequests.id, before.id))
           .returning();
-        if (cmd.action === "accept") await queueScheduleNotice(tx, after);
         if (cmd.action === "approve") {
           const [updated] = await tx
             .update(fixtures)
@@ -481,6 +480,8 @@ export async function scheduleCommand(
             },
           });
         }
+        if (cmd.action === "accept" || cmd.action === "approve")
+          await queueScheduleNotice(tx, after);
         requestId = after.id;
         detail = { before, after };
       }

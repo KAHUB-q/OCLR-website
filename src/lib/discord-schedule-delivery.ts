@@ -5,7 +5,7 @@ import {
   discordScheduleDeliveries as deliveries,
   scheduleRequests,
 } from "@/db/schema";
-import { and, asc, eq, gt, lte } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte } from "drizzle-orm";
 import { fetch as discordFetch } from "undici";
 import { getPublicEdition } from "./content";
 import { remoteMode } from "./data-source";
@@ -81,6 +81,15 @@ async function sendProposal(
   )
     return { status: "cancelled", failure: null };
 
+  // Approval is terminal. Its version identifies the approval job even if the
+  // worker also has an earlier agreement for this request in its queue.
+  const approved =
+    proposal.status === "approved" && proposal.version === job.version;
+  const kind = approved
+    ? "approval"
+    : job.agreedStart
+      ? "agreement"
+      : "proposal";
   const slug = proposal.editionSlug;
   const edition = await getPublicEdition(slug);
   const fixture = edition && (await publicFixture(slug, proposal.fixtureId));
@@ -97,6 +106,7 @@ async function sendProposal(
     !fixture.away.team ||
     fixture.home.team.id !== proposal.basis.homeTeamId ||
     fixture.away.team.id !== proposal.basis.awayTeamId ||
+    (approved && fixture.scheduledAt !== job.agreedStart?.toISOString()) ||
     (!job.agreedStart &&
       (fixture.scheduledAt !== proposal.basis.scheduledAt ||
         Date.parse(fixture.scheduledAt) <= Date.now() ||
@@ -109,8 +119,11 @@ async function sendProposal(
   const respondingCaptain = proposedByHome
     ? proposal.basis.awayCaptainId
     : proposal.basis.homeCaptainId;
+  const recipients = approved
+    ? [proposal.basis.homeCaptainId, proposal.basis.awayCaptainId]
+    : [job.agreedStart ? proposal.proposerId : respondingCaptain];
   // Recheck both the current proposal and its edition destination immediately before the POST.
-  const [active] = await db()
+  const rows = await db()
     .select({
       recipientUid: captainDiscordBindings.discordUserId,
       destination: settings.proposalDestinationId,
@@ -128,10 +141,7 @@ async function sendProposal(
       captainDiscordBindings,
       and(
         eq(captainDiscordBindings.editionSlug, scheduleRequests.editionSlug),
-        eq(
-          captainDiscordBindings.captainId,
-          job.agreedStart ? proposal.proposerId : respondingCaptain,
-        ),
+        inArray(captainDiscordBindings.captainId, recipients),
       ),
     )
     .where(
@@ -141,7 +151,9 @@ async function sendProposal(
         eq(deliveries.updatedAt, job.updatedAt),
         gt(deliveries.updatedAt, new Date(Date.now() - 120_000)),
       ),
-    );
+    )
+    .orderBy(asc(captainDiscordBindings.captainId));
+  const [active] = rows;
   if (
     !active ||
     (!active.enabled && !active.manual) ||
@@ -174,8 +186,10 @@ async function sendProposal(
       home: fixture.home.team.name,
       away: fixture.away.team.name,
       actingTeam: actorIsHome ? fixture.home.team.name : fixture.away.team.name,
-      accepted: Boolean(job.agreedStart),
-      recipientUid: active.recipientUid,
+      kind,
+      recipientUids: rows.flatMap((row) =>
+        row.recipientUid ? [row.recipientUid] : [],
+      ),
       official: proposal.basis.scheduledAt,
       times,
     }),

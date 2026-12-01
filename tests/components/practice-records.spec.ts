@@ -3,19 +3,34 @@ test("FM tabs keep edits and save each variant independently", async ({
   page,
 }) => {
   const writes: Record<string, unknown>[] = [];
+  const renderWarnings: string[] = [];
+  page.on("console", (message) => {
+    if (
+      message.type() === "error" &&
+      message.text().includes("Cannot update a component") &&
+      message.text().includes("PracticeEntry")
+    )
+      renderWarnings.push(message.text());
+  });
   await page.route(
     "**/api/tournaments/synthetic/player/practice",
     async (route) => {
-      writes.push(route.request().postDataJSON());
-      await route.fulfill({ json: { saved: true, version: 1 } });
+      const body = route.request().postDataJSON();
+      writes.push(body);
+      await route.fulfill({
+        json: { saved: true, version: body.expectedVersion + 1 },
+      });
     },
   );
-  await page.goto("/practice-records?fm");
-  await page.getByRole("tab", { name: "FM", exact: true }).click();
+  await page.goto("/practice-records?fm&strict");
+  await page.getByRole("tab", { name: /^FM \d+$/ }).click();
   const tabs = page.getByRole("tablist", { name: "Mod combinations · FM1" });
   await expect(tabs.getByRole("tab")).toHaveText(["HD", "HR", "NM"]);
   const form = page.getByRole("form", { name: /^My practice: FM1/ });
-  const score = form.getByLabel("Practice score", { exact: true });
+  const score = form.getByRole("spinbutton", {
+    name: "Practice score",
+    exact: true,
+  });
   const combination = form.getByRole("combobox", {
     name: "Mod combination",
     exact: true,
@@ -50,6 +65,16 @@ test("FM tabs keep edits and save each variant independently", async ({
   );
   await first.click();
   await expect(score).toHaveValue("900000");
+  const progress = page.getByRole("columnheader", { name: /Synthetic Player/ });
+  await expect(progress).toContainText("1/1");
+  await score.fill("");
+  await expect(form.getByRole("status")).toHaveText("Saved");
+  await expect(progress).toContainText("1/1");
+  await tabs.getByRole("tab", { name: "2 · HD+EZ", exact: true }).click();
+  await score.fill("");
+  await expect(form.getByRole("status")).toHaveText("Saved");
+  await expect(progress).toContainText("0/1");
+  expect(renderWarnings).toEqual([]);
 });
 test("MP import saves matching scores across filters and protects a changed record", async ({
   page,
@@ -108,7 +133,7 @@ test("MP import saves matching scores across filters and protects a changed reco
     },
   );
   await page.goto("/practice-records?fm");
-  await page.getByRole("tab", { name: "NM", exact: true }).click();
+  await page.getByRole("tab", { name: /^NM \d+$/ }).click();
   await page.getByText("Import from osu! match", { exact: true }).click();
   await page
     .getByLabel("osu! MP link or match ID")
@@ -136,7 +161,7 @@ test("MP import saves matching scores across filters and protects a changed reco
   await expect(
     page.getByRole("spinbutton", { name: "Practice score" }),
   ).toHaveValue("980000");
-  await page.getByRole("tab", { name: "FM", exact: true }).click();
+  await page.getByRole("tab", { name: /^FM \d+$/ }).click();
   await page.getByRole("tab", { name: "2 · HR", exact: true }).click();
   await expect(
     page.getByRole("spinbutton", { name: "Practice score" }),
@@ -213,13 +238,15 @@ for (const theme of ["light", "dark"]) {
     });
     const form = own.getByRole("form");
     await expect(
-      form.getByLabel("Practice score", { exact: true }),
+      form.getByRole("spinbutton", { name: "Practice score", exact: true }),
     ).toHaveValue("");
     const history = form.locator("details");
     await history.locator("summary").click();
     await expect(history).toContainText("900,000");
     await expect(history).toContainText("My saved comment");
-    await form.getByLabel("Practice score", { exact: true }).fill("910000");
+    await form
+      .getByRole("spinbutton", { name: "Practice score", exact: true })
+      .fill("910000");
     await expect(form.getByRole("status")).toHaveText("Saved");
     await expect(history).toHaveCount(0);
   });
@@ -302,7 +329,7 @@ for (const theme of ["light", "dark"]) {
       exact: true,
     });
     const mods = page.getByRole("tablist", { name: "Mods", exact: true });
-    const all = mods.getByRole("tab", { name: "All beatmaps", exact: true });
+    const all = mods.getByRole("tab", { name: /^All beatmaps \d+$/ });
     await expect(all).toHaveAttribute("aria-selected", "true");
     await expect(mods.getByRole("tab")).toHaveText([
       "All beatmaps",
@@ -371,8 +398,10 @@ for (const theme of ["light", "dark"]) {
     await comparison.evaluate((element) => {
       element.scrollLeft = 0;
     });
-    await own.getByLabel("Practice score", { exact: true }).fill("920000");
-    await mods.getByRole("tab", { name: "HD", exact: true }).click();
+    await own
+      .getByRole("spinbutton", { name: "Practice score", exact: true })
+      .fill("920000");
+    await mods.getByRole("tab", { name: /^HD \d+$/ }).click();
     const hd = page.getByRole("rowgroup", {
       name: "Synthetic Artist — HD Signal",
       exact: true,
@@ -381,14 +410,12 @@ for (const theme of ["light", "dark"]) {
       .getByRole("textbox", { name: "Practice comment", exact: true })
       .fill("Unsaved HD comment");
     await all.click();
-    await expect(own.getByLabel("Practice score", { exact: true })).toHaveValue(
-      "920000",
-    );
-    await mods.getByRole("tab", { name: "NM", exact: true }).focus();
-    await page.keyboard.press("ArrowRight");
     await expect(
-      mods.getByRole("tab", { name: "HD", exact: true }),
-    ).toBeFocused();
+      own.getByRole("spinbutton", { name: "Practice score", exact: true }),
+    ).toHaveValue("920000");
+    await mods.getByRole("tab", { name: /^NM \d+$/ }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(mods.getByRole("tab", { name: /^HD \d+$/ })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(
       hd.getByRole("textbox", { name: "Practice comment", exact: true }),
@@ -405,7 +432,7 @@ for (const theme of ["light", "dark"]) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await mods.getByRole("tab", { name: "NM", exact: true }).click();
+    await mods.getByRole("tab", { name: /^NM \d+$/ }).click();
     await page.screenshot({
       path: info.outputPath(`practice-${theme}.png`),
       fullPage: true,
@@ -482,7 +509,10 @@ test("autosave keeps newer edits across Mods and confirms the same request after
   );
   await page.goto("/practice-records");
   const form = page.getByRole("form", { name: "My practice: NM1" });
-  const score = form.getByLabel("Practice score", { exact: true });
+  const score = form.getByRole("spinbutton", {
+    name: "Practice score",
+    exact: true,
+  });
   const comment = form.getByRole("textbox", {
     name: "Practice comment",
     exact: true,
@@ -507,11 +537,11 @@ test("autosave keeps newer edits across Mods and confirms the same request after
   await expect(form.getByRole("status")).toHaveText("Saving…");
 
   await comment.fill("Second note");
-  await page.getByRole("tab", { name: "HD", exact: true }).press("Enter");
+  await page.getByRole("tab", { name: /^HD \d+$/ }).press("Enter");
   await page.clock.runFor(750);
   expect(writes).toHaveLength(1);
   firstSave.resolve();
-  await page.getByRole("tab", { name: "NM", exact: true }).press("Enter");
+  await page.getByRole("tab", { name: /^NM \d+$/ }).press("Enter");
   await expect(comment).toHaveValue("Second note");
   await expect(form.getByRole("status")).toHaveText("Unsaved changes");
   await page.clock.runFor(750);
@@ -544,8 +574,8 @@ test("leaves the Mod tabs without activating an arrow-focused tab", async ({
 }) => {
   await page.goto("/practice-records?locale=en");
   const mods = page.getByRole("tablist", { name: "Mods" });
-  const hd = mods.getByRole("tab", { name: "HD", exact: true });
-  const nm = mods.getByRole("tab", { name: "NM", exact: true });
+  const hd = mods.getByRole("tab", { name: /^HD \d+$/ });
+  const nm = mods.getByRole("tab", { name: /^NM \d+$/ });
   await hd.press("Enter");
   await hd.press("ArrowLeft");
   await expect(nm).toBeFocused();
@@ -581,7 +611,7 @@ test("expands the same practice table and exits without losing its filter or edi
     "background-color",
     "rgb(248, 181, 81)",
   );
-  const hd = panel.getByRole("tab", { name: "HD", exact: true });
+  const hd = panel.getByRole("tab", { name: /^HD \d+$/ });
   await hd.click();
   const score = panel.getByRole("spinbutton", {
     name: "Practice score",

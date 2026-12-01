@@ -40,6 +40,7 @@ import styles from "./player-workspace.module.css";
 
 type Entry = NonNullable<PracticeWorkspace["pool"]>["entries"][number];
 type PracticeRecord = Entry["records"][number];
+type SavedVariants = Partial<Record<PracticeVariant, PracticeRecord>>;
 const empty: PracticeValue = { score: null, feel: null, comment: "" };
 type ImportEditors = RefObject<Map<string, ImportScore>>;
 const autosaveDelay = 750;
@@ -59,6 +60,27 @@ function hasSubmittedRecord(record: PracticeRecord | undefined): boolean {
     record.feel !== null ||
     record.comment.trim().length > 0
   );
+}
+
+function practiceVariants(entry: Entry, saved: SavedVariants | undefined) {
+  return [
+    {
+      variant: 1 as const,
+      records: entry.records,
+      ownVersion: entry.ownVersion,
+    },
+    ...(entry.fmVariants ?? []),
+  ].map((item) => {
+    const latest = saved?.[item.variant];
+    if (!latest || latest.version <= item.ownVersion) return item;
+    return {
+      ...item,
+      records: [
+        ...item.records.filter((record) => record.userId !== latest.userId),
+        latest,
+      ],
+    };
+  });
 }
 
 function PracticeTabs({
@@ -457,6 +479,7 @@ function PracticeEntry({
   slug,
   onDirty,
   hidden,
+  variants,
   onRecordSaved,
 }: {
   entry: Entry;
@@ -465,7 +488,8 @@ function PracticeEntry({
   onDirty: (id: string, dirty: boolean) => void;
   hidden: boolean;
   importEditors: ImportEditors;
-  onRecordSaved: (entryId: string, submitted: boolean) => void;
+  variants: ReturnType<typeof practiceVariants>;
+  onRecordSaved: (variant: PracticeVariant, record: PracticeRecord) => void;
 }) {
   const tr = useAppTranslations();
   const feelLabels = { bad: tr("Poor"), normal: tr("Okay"), good: tr("Good") };
@@ -481,30 +505,10 @@ function PracticeEntry({
     return () => window.clearTimeout(timer);
   }, [copyState]);
   const [selected, setSelected] = useState("1");
-  const [saved, setSaved] = useState<
-    Partial<Record<PracticeVariant, PracticeRecord>>
-  >({});
-  const variants = [
-    {
-      variant: 1 as const,
-      records: entry.records,
-      ownVersion: entry.ownVersion,
-    },
-    ...(entry.fmVariants ?? []),
-  ];
   const fm = variants.length > 1;
   const current =
     variants.find(({ variant }) => String(variant) === selected) ?? variants[0];
-  const entriesForVariant = (variant: typeof current) => {
-    const latest = saved[variant.variant];
-    return latest && latest.version >= variant.ownVersion
-      ? [
-          ...variant.records.filter((record) => record.userId !== data.actorId),
-          latest,
-        ]
-      : variant.records;
-  };
-  const records = entriesForVariant(current);
+  const records = current.records;
   const bestScores = new Map<FmPracticeMod | undefined, number>();
   for (const record of records) {
     if (record.score === null || record.stale) continue;
@@ -587,7 +591,7 @@ function PracticeEntry({
                   label={`${tr("Mod combinations")} · ${label}`}
                   items={variants.map((item) => {
                     const { variant } = item;
-                    const own = entriesForVariant(item).find(
+                    const own = item.records.find(
                       (record) => record.userId === data.actorId,
                     );
                     const mods = own ? own.mods : defaultFmMods[variant];
@@ -688,6 +692,9 @@ function PracticeEntry({
               {own
                 ? variants.map((item) => {
                     const id = String(item.variant);
+                    const ownRecord = item.records.find(
+                      (record) => record.userId === data.actorId,
+                    );
                     return (
                       <div
                         key={`${id}-${item.ownVersion}`}
@@ -710,31 +717,15 @@ function PracticeEntry({
                             slug={slug}
                             onDirty={onDirty}
                             variant={item.variant}
-                            initialVersion={item.ownVersion}
-                            own={item.records.find(
-                              (record) => record.userId === data.actorId,
+                            initialVersion={Math.max(
+                              item.ownVersion,
+                              ownRecord?.version ?? 0,
                             )}
+                            own={ownRecord}
                             teammates={item.records.filter(
                               (record) => record.userId !== data.actorId,
                             )}
-                            onSaved={(variant, latest) => {
-                              setSaved((previous) => {
-                                const next = {
-                                  ...previous,
-                                  [variant]: latest,
-                                };
-                                const anySubmitted = variants.some((v) => {
-                                  const candidate =
-                                    next[v.variant] ??
-                                    v.records.find(
-                                      (r) => r.userId === data.actorId,
-                                    );
-                                  return hasSubmittedRecord(candidate);
-                                });
-                                onRecordSaved(entry.id, anySubmitted);
-                                return next;
-                              });
-                            }}
+                            onSaved={onRecordSaved}
                           />
                         )}
                       </div>
@@ -761,8 +752,8 @@ export function PlayerPractice({
   const importEditors = useRef(new Map<string, ImportScore>());
   const [dirtyIds, setDirtyIds] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
-  const [ownFilledOverrides, setOwnFilledOverrides] = useState<
-    Record<string, boolean>
+  const [savedRecords, setSavedRecords] = useState<
+    Record<string, SavedVariants>
   >({});
   const [onDirty] = useState(
     () => (id: string, dirty: boolean) =>
@@ -782,6 +773,18 @@ export function PlayerPractice({
     () => data.pool?.entries.toSorted(compareMappoolSlots) ?? [],
     [data.pool],
   );
+  const practiceEntries = useMemo(
+    () =>
+      entries.map((entry) => {
+        const key = `${data.actorId}-${entry.id}-${entry.context}`;
+        return {
+          entry,
+          key,
+          variants: practiceVariants(entry, savedRecords[key]),
+        };
+      }),
+    [data.actorId, entries, savedRecords],
+  );
   const mods = mappoolSlotOrder.filter((category) =>
     entries.some((entry) => entry.category === category),
   );
@@ -798,9 +801,9 @@ export function PlayerPractice({
   const visibleEntries = useMemo(
     () =>
       filter.id === "all"
-        ? entries
-        : entries.filter((entry) => entry.category === filter.id),
-    [entries, filter.id],
+        ? practiceEntries
+        : practiceEntries.filter(({ entry }) => entry.category === filter.id),
+    [practiceEntries, filter.id],
   );
   const recordsLabel = `${tr("Team practice records")} · ${filter.label}`;
   const players = practiceParticipants(data);
@@ -858,18 +861,13 @@ export function PlayerPractice({
   const canImport = !data.readOnly && Boolean(data.pool?.entries.length);
 
   function playerFilledCount(osuId: number) {
-    return visibleEntries.filter((entry) => {
-      if (osuId === data.actorId && entry.id in ownFilledOverrides) {
-        return ownFilledOverrides[entry.id];
-      }
-      const allRecords = [
-        ...entry.records,
-        ...(entry.fmVariants?.flatMap((variant) => variant.records) ?? []),
-      ];
-      return allRecords.some(
-        (record) => record.userId === osuId && hasSubmittedRecord(record),
-      );
-    }).length;
+    return visibleEntries.filter(({ variants }) =>
+      variants.some(({ records }) =>
+        records.some(
+          (record) => record.userId === osuId && hasSubmittedRecord(record),
+        ),
+      ),
+    ).length;
   }
 
   return (
@@ -1095,20 +1093,27 @@ export function PlayerPractice({
                       })}
                     </tr>
                   </thead>
-                  {entries.map((entry) => (
+                  {practiceEntries.map(({ entry, key, variants }) => (
                     <PracticeEntry
                       importEditors={importEditors}
-                      key={`${entry.id}-${entry.context}-${entry.ownVersion}-${entry.fmVariants?.map(({ ownVersion }) => ownVersion).join("-") ?? ""}`}
+                      key={`${key}-${variants.map(({ ownVersion }) => ownVersion).join("-")}`}
                       slug={slug}
                       data={data}
                       entry={entry}
+                      variants={variants}
                       onDirty={onDirty}
-                      onRecordSaved={(entryId, submitted) =>
-                        setOwnFilledOverrides((prev) =>
-                          prev[entryId] === submitted
-                            ? prev
-                            : { ...prev, [entryId]: submitted },
-                        )
+                      onRecordSaved={(variant, record) =>
+                        setSavedRecords((previous) => {
+                          const saved = previous[key];
+                          if (
+                            (saved?.[variant]?.version ?? 0) >= record.version
+                          )
+                            return previous;
+                          return {
+                            ...previous,
+                            [key]: { ...saved, [variant]: record },
+                          };
+                        })
                       }
                       hidden={
                         filter.id !== "all" && entry.category !== filter.id

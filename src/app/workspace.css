@@ -368,6 +368,7 @@
     .mappool-selection-workbench,
     .mappool-workbench,
     .fixture-workspace,
+    .team-management-workspace,
     .round-manager
   )
   .workspace-tabs[data-appearance="line"] {
@@ -387,6 +388,7 @@
     .mappool-selection-workbench,
     .mappool-workbench,
     .fixture-workspace,
+    .team-management-workspace,
     .round-manager
   )
   .workspace-tabs[data-appearance="line"]
@@ -405,6 +407,7 @@
     .mappool-selection-workbench,
     .mappool-workbench,
     .fixture-workspace,
+    .team-management-workspace,
     .round-manager
   )
   .workspace-tabs[data-appearance="line"]
@@ -418,6 +421,7 @@
     .mappool-selection-workbench,
     .mappool-workbench,
     .fixture-workspace,
+    .team-management-workspace,
     .round-manager
   )
   .workspace-tabs[data-appearance="line"]

@@ -71,6 +71,7 @@ const componentOps: Record<string, string[]> = {
   LiveDraft: ["publicDraft", "captainDraft"],
   PublicTeams: ["getTeamAvatar"],
   TeamEditor: ["getTeamAvatar"],
+  TeamDirectory: ["getTeamAvatar"],
   CaptainManager: ["captainIdentities"],
   StaffDraft: ["staffDraft"],
   StreamingManager: ["streamingWorkspace"],

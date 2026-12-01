@@ -404,7 +404,9 @@ test.describe("isolated multi-captain rehearsal", () => {
       const card = staff.page.getByRole("row").filter({
         has: staff.page.getByText(team.name, { exact: true }),
       });
-      await card
+      await card.getByRole("button", { name: "Details" }).click();
+      const details = staff.page.locator(`[id="team-details-${team.id}"]`);
+      await details
         .getByRole("button", { name: "Publish finalized roster", exact: true })
         .click();
       await staff.page
@@ -412,7 +414,7 @@ test.describe("isolated multi-captain rehearsal", () => {
         .getByRole("button", { name: "Confirm", exact: true })
         .click();
       await expect(
-        card.getByRole("button", { name: "Hide roster", exact: true }),
+        details.getByRole("button", { name: "Hide roster", exact: true }),
       ).toBeVisible();
     }
     await bracketPage.reload();

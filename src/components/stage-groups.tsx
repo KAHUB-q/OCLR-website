@@ -1,5 +1,6 @@
 "use client";
 import {
+  useContext,
   useId,
   useRef,
   useState,
@@ -14,6 +15,8 @@ import { ConfirmMutation } from "./confirm-mutation";
 import { TeamAvatar } from "./team-avatar";
 import { PublicationSwitch } from "./publication-switch";
 import dialogStyles from "./confirm-mutation.module.css";
+import { TeamManagementView } from "./team-management-workspace";
+import styles from "./team-workspace.module.css";
 import { GroupScheduler } from "./group-scheduler";
 
 type Group = { key?: string; name: string; teamIds: string[] };
@@ -44,6 +47,7 @@ export function StageGroups({
 }) {
   const tr = useAppTranslations();
   const readOnly = useStaffReadOnly();
+  const view = useContext(TeamManagementView);
   const id = useId();
   const randomizeDialog = useRef<HTMLDialogElement>(null);
   const [draftGroups, setGroups] = useState<Group[]>(
@@ -313,7 +317,10 @@ export function StageGroups({
   }
   return (
     <ReadOnlyFields>
-      <section className="form-stack team-group-manager group-assignment">
+      <section
+        hidden={view === "schedule"}
+        className="form-stack team-group-manager group-assignment"
+      >
         <PublicationSwitch
           label={tr("Publish approved group assignments")}
           checked={published}
@@ -324,6 +331,19 @@ export function StageGroups({
             "Apply the group count, then use random assignment or move teams by dragging them or using a group’s team selector.",
           )}
         </p>
+        <div className={styles.assignmentSummary}>
+          <span>
+            {tr("Assigned teams")}{" "}
+            <strong>
+              {data.teams.length - unassigned.length} / {data.teams.length}
+            </strong>
+          </span>
+          <progress
+            max={data.teams.length || 1}
+            value={data.teams.length - unassigned.length}
+            aria-label={tr("Assigned teams")}
+          />
+        </div>
         <div className="group-count-controls">
           <label className="field">
             <span>{tr("Group count")}</span>
@@ -364,9 +384,6 @@ export function StageGroups({
           >
             {tr("Randomize groups")}
           </button>
-          <span className="small muted">
-            {changed ? tr("Unsaved changes") : tr("Saved assignments")}
-          </span>
         </div>
         <dialog
           ref={randomizeDialog}
@@ -479,6 +496,7 @@ export function StageGroups({
             <article
               key={group.key ?? index}
               className="group-assignment-card"
+              data-group-tone={index % 8}
               aria-label={tr("Group {name}", {
                 name: group.name || groupLetter(index),
               })}
@@ -579,6 +597,11 @@ export function StageGroups({
           {notice}
         </p>
         <div className="group-save-controls">
+          <span className="small muted">
+            {changed || unappliedCount
+              ? tr("Unsaved changes")
+              : tr("Saved assignments")}
+          </span>
           <ConfirmMutation
             loadingFeedback="button"
             disabled={!changed || invalid || unappliedCount}
@@ -598,11 +621,13 @@ export function StageGroups({
             }}
           />
         </div>
-        {!readOnly &&
-          scheduling &&
+      </section>
+      {scheduling && (
+        <div hidden={view !== "schedule"}>
+          {!readOnly &&
           stage.groupConfiguration?.groups.some(
             (group) => group.teamIds.length >= 2,
-          ) && (
+          ) ? (
             <GroupScheduler
               slug={slug}
               stageId={stage.id}
@@ -612,8 +637,19 @@ export function StageGroups({
               timeZone={scheduling.timeZone}
               disabled={changed || unappliedCount}
             />
+          ) : (
+            view === "schedule" && (
+              <p className="notice small">
+                {readOnly
+                  ? tr("Read only")
+                  : tr(
+                      "Save a group with at least two teams to preview its schedule.",
+                    )}
+              </p>
+            )
           )}
-      </section>
+        </div>
+      )}
     </ReadOnlyFields>
   );
 }

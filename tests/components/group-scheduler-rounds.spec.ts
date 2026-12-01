@@ -20,7 +20,9 @@ async function refreshRounds(page: Page, rounds: (typeof first)[]) {
 
 async function openForm(page: Page, query: string) {
   await page.goto("/stage-groups?saved&schedule" + query);
-  await page.getByText("Automatic group schedule", { exact: true }).click();
+  await page
+    .getByRole("tab", { name: "Automatic group schedule", exact: true })
+    .click();
   await page.getByLabel("Schedule start date").fill("2026-12-05");
   await page.getByLabel("Schedule end date").fill("2026-12-06");
   await page.getByLabel("Match time 1").fill("19:30");
@@ -36,9 +38,9 @@ test("shows the scheduling time zone together on a separate line", async ({
   await page.goto(
     "/stage-groups?saved&schedule&locale=zh-Hant&time-zone=Asia%2FHong_Kong",
   );
-  await page.getByText("小組賽自動排程", { exact: true }).click();
+  await page.getByRole("tab", { name: "小組賽自動排程", exact: true }).click();
   const zone = page.locator(".group-scheduler-time-zone > bdi");
-  await expect(zone).toHaveText("Asia/Hong_Kong");
+  await expect(zone).toHaveText("Asia/Hong_Kong (UTC+8)");
   expect(
     await zone.evaluate((element) => {
       const help = element.closest("p")!;

@@ -409,7 +409,9 @@ test("previews the default evening schedule before submitting the confirmed fixt
     },
   );
   await page.goto("/stage-groups?saved&schedule");
-  await page.getByText("Automatic group schedule", { exact: true }).click();
+  await page
+    .getByRole("tab", { name: "Automatic group schedule", exact: true })
+    .click();
   for (const [index, time] of ["20:00", "21:00", "22:00"].entries()) {
     await expect(
       page.getByLabel(`Match time ${index + 1}`, { exact: true }),
@@ -472,4 +474,45 @@ test("supports native card dragging", async ({ page, isMobile }) => {
   await expect(
     group.getByRole("button", { name: "Select team Atlas", exact: true }),
   ).toBeVisible();
+});
+
+test("keeps team filters and both drafts when moving between workspace tabs", async ({
+  page,
+}) => {
+  await page.goto("/stage-groups?saved&schedule#schedule");
+  const start = page.getByLabel("Schedule start date");
+  await start.fill("2026-12-05");
+  const groups = page.getByRole("tab", { name: "Group assignments" });
+  const schedule = page.getByRole("tab", { name: "Automatic group schedule" });
+  await groups.click();
+  const name = page.getByLabel("Group name 1", { exact: true });
+  await name.fill("New name");
+  await schedule.click();
+  await expect(start).toHaveValue("2026-12-05");
+  await expect(start).toBeDisabled();
+  await expect(
+    page.getByText("Save group assignments before scheduling matches."),
+  ).toBeVisible();
+  const directory = page.getByRole("tab", { name: "Team list" });
+  await directory.click();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  const search = page.getByRole("searchbox");
+  await search.fill("captain echo");
+  await page.getByRole("button", { name: "Details" }).click();
+  await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
+  await groups.click();
+  await expect(name).toHaveValue("New name");
+  await name.fill("Alpha");
+  await schedule.click();
+  await expect(start).toBeEnabled();
+  await directory.click();
+  await expect(search).toHaveValue("captain echo");
+  await page.getByRole("button", { name: /^Alpha/ }).click();
+  await expect(page.getByText("No matching teams.")).toBeVisible();
+  await search.fill("");
+  await expect(page.getByRole("button", { name: "Details" })).toHaveCount(2);
 });

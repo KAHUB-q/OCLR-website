@@ -216,7 +216,7 @@ test.describe("focused workflow improvements", () => {
     await expect(dialog).not.toBeVisible();
     await page.reload();
     await expect(
-      page.getByRole("heading", { name: "Synthetic uploaded team" }),
+      page.getByText("Synthetic uploaded team", { exact: true }),
     ).toBeVisible();
     const [team] = await db()
       .select()
@@ -261,12 +261,11 @@ test.describe("focused workflow improvements", () => {
       for (const theme of ["light", "dark"]) {
         await preferences(context, locale, theme);
         await page.reload();
-        const card = page.locator("article").filter({
-          has: page.getByRole("heading", {
-            name: "Synthetic uploaded team",
-            exact: true,
-          }),
-        });
+        const card = page
+          .getByRole("row")
+          .filter({
+            has: page.getByText("Synthetic uploaded team", { exact: true }),
+          });
         await card.locator("button").first().click();
         expect(
           (
@@ -279,12 +278,9 @@ test.describe("focused workflow improvements", () => {
     await preferences(context, "en");
     await page.reload();
     await page
-      .locator("article")
+      .getByRole("row")
       .filter({
-        has: page.getByRole("heading", {
-          name: "Synthetic uploaded team",
-          exact: true,
-        }),
+        has: page.getByText("Synthetic uploaded team", { exact: true }),
       })
       .getByRole("button", { name: "Edit team", exact: true })
       .click();

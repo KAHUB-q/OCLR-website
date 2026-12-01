@@ -1,10 +1,10 @@
 "use client";
 
-import { displayTimeZone } from "@/lib/edition-time";
+import { formatTimeZoneLabel, localDateTime } from "@/lib/edition-time";
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAppTranslations } from "@/i18n/shared";
-import { formatDate } from "@/lib/editions";
+import styles from "./team-workspace.module.css";
 import type { GroupSchedulePreview } from "@/lib/fixture-write-contracts";
 import { defaultGroupScheduleTimes } from "@/lib/group-schedule-model";
 import { ConfirmMutation } from "./confirm-mutation";
@@ -99,9 +99,32 @@ export function GroupScheduler({
     setSchedule((current) => (current === request ? result : current));
   }
 
+  const days = new Map<string, GroupSchedulePreview["matches"]>();
+  for (const match of preview?.matches ?? []) {
+    const day = localDateTime(match.scheduledAt, timeZone).slice(0, 10);
+    const matches = days.get(day) ?? [];
+    matches.push(match);
+    days.set(day, matches);
+  }
   return (
-    <details className="panel group-scheduler">
-      <summary>{tr("Automatic group schedule")}</summary>
+    <section className={styles.scheduler}>
+      <ol className={styles.steps} aria-label={tr("Automatic group schedule")}>
+        {[
+          tr("Schedule settings"),
+          tr("Preview group schedule"),
+          tr("Create group matches"),
+        ].map((step, index) => (
+          <li
+            key={step}
+            aria-current={
+              index === (saved ? 2 : preview ? 1 : 0) ? "step" : undefined
+            }
+          >
+            <b>{index + 1}</b>
+            {step}
+          </li>
+        ))}
+      </ol>
       <div className="form-stack group-scheduler-body">
         {disabled && (
           <p className="small muted">
@@ -113,7 +136,13 @@ export function GroupScheduler({
             "Matches use Saturday and Sunday slots within these dates. Each team can play at most once per day.",
           )}
           <span className="group-scheduler-time-zone">
-            {tr("Time zone")} <bdi>{displayTimeZone(timeZone)}</bdi>
+            {tr("Time zone")}{" "}
+            <bdi>
+              {formatTimeZoneLabel(
+                timeZone,
+                startDate ? startDate + "T12:00:00Z" : new Date().toISOString(),
+              )}
+            </bdi>
           </span>
         </p>
         <form
@@ -128,25 +157,25 @@ export function GroupScheduler({
             className="form-stack staff-readonly-fields"
             disabled={disabled || pending}
           >
-            <label className="field">
-              <span>{tr("Competition round")}</span>
-              <select
-                value={roundId}
-                onChange={(event) =>
-                  setSchedule({ roundId: event.target.value })
-                }
-              >
-                {!rounds.length && (
-                  <option value="">{tr("No rounds configured")}</option>
-                )}
-                {rounds.map((round) => (
-                  <option key={round.id} value={round.id}>
-                    {round.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="form-grid">
+            <div className={styles.scheduleFields}>
+              <label className="field">
+                <span>{tr("Competition round")}</span>
+                <select
+                  value={roundId}
+                  onChange={(event) =>
+                    setSchedule({ roundId: event.target.value })
+                  }
+                >
+                  {!rounds.length && (
+                    <option value="">{tr("No rounds configured")}</option>
+                  )}
+                  {rounds.map((round) => (
+                    <option key={round.id} value={round.id}>
+                      {round.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="field">
                 <span>{tr("Schedule start date")}</span>
                 <input
@@ -218,7 +247,8 @@ export function GroupScheduler({
               title={tr("Create these group matches?")}
               label={tr("Create group matches")}
               description={tr(
-                "This creates unpublished fixtures from the preview. Existing matches stay on the schedule.",
+                "Create {count} unpublished group matches from this preview?",
+                { count: preview.matches.length },
               )}
               url={url}
               payload={{
@@ -262,24 +292,30 @@ export function GroupScheduler({
                   { count: preview.matches.length },
                 )}
               </p>
-              <ol className="group-schedule-preview">
-                {preview.matches.map((match) => (
-                  <li key={match.position}>
-                    <strong>
-                      {teamNames.get(match.homeTeamId)} ·{" "}
-                      {teamNames.get(match.awayTeamId)}
-                    </strong>
-                    <span className="small muted">
-                      {match.group} ·{" "}
-                      {formatDate(
-                        match.scheduledAt,
-                        preview.timeZone,
-                        tr.locale,
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ol>
+              {Array.from(days, ([day, matches]) => (
+                <section key={day} className={styles.previewDay}>
+                  <h3>
+                    <time dateTime={day}>{day}</time>
+                  </h3>
+                  <ol className="group-schedule-preview">
+                    {matches.map((match) => (
+                      <li key={match.position}>
+                        <time dateTime={match.scheduledAt}>
+                          {localDateTime(
+                            match.scheduledAt,
+                            preview.timeZone,
+                          ).slice(11)}
+                        </time>
+                        <span>{match.group}</span>
+                        <strong>
+                          {teamNames.get(match.homeTeamId)} ·{" "}
+                          {teamNames.get(match.awayTeamId)}
+                        </strong>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ))}
             </div>
           ) : (
             <p className="small muted" role="status">
@@ -287,6 +323,6 @@ export function GroupScheduler({
             </p>
           ))}
       </div>
-    </details>
+    </section>
   );
 }

@@ -84,7 +84,19 @@ const baseWorkspace: StreamingWorkspace = {
         needsConfirmation: true,
       },
       conflicts: [{ id: "fx-d8", label: "D · 8" }],
-      commentators: [],
+      commentators: [
+        {
+          userId: 2001,
+          username: "-Mahiro",
+          source: "staff",
+          assignedBy: 999,
+          assignedByName: "Admin",
+          assignedAt: "2026-12-01T00:00:00.000Z",
+          eligible: true,
+          needsConfirmation: false,
+          conflicts: [],
+        },
+      ],
       sameStartBookings: [],
       vodUrl: null,
       canEditVod: true,
@@ -144,6 +156,8 @@ describe("StreamingManager redesigned broadcast tasks UI", () => {
     expect(html).toContain("Cancel streaming task");
     expect(html).toContain("Reassign Streamer");
     expect(html).toContain("Choose Commentators");
+    expect(html).toContain('src="/api/osu-images/avatar/1002"');
+    expect(html).toContain('src="/api/osu-images/avatar/2001"');
   });
 
   it("omits quick-filter chips for single-fixture views to keep detail/single-card surfaces clean", () => {

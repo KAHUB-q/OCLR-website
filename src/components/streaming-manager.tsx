@@ -6,17 +6,13 @@ import { useAppTranslations } from "@/i18n/shared";
 import type { StreamingWorkspace } from "@/lib/streaming-workspace";
 import { matchVodUrl } from "@/lib/match-vod";
 import { formatDate } from "@/lib/editions";
+import { Avatar } from "./avatar";
 import { ConfirmMutation } from "./confirm-mutation";
 import { ReadOnlyFields } from "./staff-read-only";
 
 type Fixture = StreamingWorkspace["fixtures"][number];
 type Assignment = NonNullable<Fixture["assignment"]>;
 type QuickFilter = "all" | "no_streamer" | "reconfirm" | "conflict" | "ended";
-
-function monogram(name: string) {
-  const cleaned = name.replace(/^[\[\(\-_\s]+/, "");
-  return (cleaned || name).slice(0, 2).toUpperCase();
-}
 
 function StreamingMutation(
   props: React.ComponentProps<typeof ConfirmMutation>,
@@ -43,12 +39,10 @@ function BookingSummary({
   const tr = useAppTranslations();
   return (
     <div className={styles.assignment}>
-      <p className={styles.personIdentity}>
-        <span className={styles.avatarBadge} aria-hidden="true">
-          {monogram(task.username)}
-        </span>
+      <div className={styles.personIdentity}>
+        <Avatar osuId={task.userId} username={task.username} />
         <strong>{task.username}</strong>
-      </p>
+      </div>
       {!task.eligible && (
         <p className={`notice small ${styles.inlineAlert}`} data-tone="danger">
           {commentary

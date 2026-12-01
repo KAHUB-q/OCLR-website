@@ -110,9 +110,11 @@ export function GroupScheduler({
         )}
         <p className="small muted">
           {tr(
-            "Matches use Saturday and Sunday slots within these dates. Each team can play at most once per day. Times use {timeZone}.",
-            { timeZone: displayTimeZone(timeZone) },
+            "Matches use Saturday and Sunday slots within these dates. Each team can play at most once per day.",
           )}
+          <span className="group-scheduler-time-zone">
+            {tr("Time zone")} <bdi>{displayTimeZone(timeZone)}</bdi>
+          </span>
         </p>
         <form
           id={formId}

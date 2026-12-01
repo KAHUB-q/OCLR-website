@@ -1025,6 +1025,15 @@
 .group-scheduler-body {
   margin-block-start: 1rem;
 }
+.group-scheduler-time-zone {
+  display: block;
+}
+.group-scheduler-time-zone > bdi {
+  display: inline-block;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
 .group-schedule-preview {
   display: grid;
   max-block-size: 24rem;

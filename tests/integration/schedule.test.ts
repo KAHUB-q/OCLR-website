@@ -38,6 +38,7 @@ import {
   saveDiscordResultSettings,
 } from "../../src/lib/discord-result-settings";
 import { sendDiscordResultTest } from "../../src/lib/discord-result-test";
+import { drainMatchReminders } from "../../src/lib/discord-match-reminders";
 import { drainDiscordProposals } from "../../src/lib/discord-schedule-delivery";
 import { scheduleCommand } from "../../src/lib/schedule";
 import { scheduleWorkspace } from "../../src/lib/schedule-reads";
@@ -467,6 +468,151 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       );
     },
   );
+
+  it("reminds both captains once per official start in the final 15 minutes", async () => {
+    vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
+    const start = Date.parse(official);
+    const uidA = "1234567890123456781",
+      uidB = "1234567890123456782";
+    expect((await editCaptainUid(ta, a.username, 0, uidA)).status).toBe(200);
+    expect((await editCaptainUid(tb, b.username, 1, uidB)).status).toBe(200);
+    const setting = {
+      enabled: false,
+      proposalsEnabled: true,
+      locale: "en",
+      expectedRevision: 0,
+      proposalWebhookUrl:
+        "https://discord.com/api/webhooks/123456789012345678/captains",
+    };
+    await saveDiscordResultSettings(admin, slug, setting);
+    const send = vi.fn<typeof fetch>(async () =>
+      Response.json({ id: "123456789012345679" }),
+    );
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(start - 15 * 60_000 - 1);
+      await drainMatchReminders(send);
+      expect(send).not.toHaveBeenCalled();
+      vi.setSystemTime(start - 15 * 60_000);
+      await Promise.all([drainMatchReminders(send), drainMatchReminders(send)]);
+      await drainMatchReminders(send);
+      expect(send).toHaveBeenCalledTimes(1);
+      const [url, init] = send.mock.calls[0];
+      expect(url).toBe(
+        "https://discord.com/api/v10/webhooks/123456789012345678/captains?wait=true",
+      );
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        content: `<@${uidA}> <@${uidB}>`,
+        allowed_mentions: { parse: [], users: [uidA, uidB] },
+        embeds: [
+          {
+            title: "Match starting soon",
+            description: expect.stringContaining("Captain A vs Captain B"),
+            url: `${origin}/tournaments/${slug}/matches/${id}`,
+            fields: [
+              { value: `<t:${start / 1000}:F> · <t:${start / 1000}:R>` },
+            ],
+          },
+        ],
+      });
+      expect(
+        (await discordResultSettingsForAdmin(admin, slug))?.recent,
+      ).toContainEqual(
+        expect.objectContaining({
+          fixtureId: id,
+          kind: "reminder",
+          status: "sent",
+        }),
+      );
+      const newStart = Date.parse(proposed);
+      await db()
+        .update(fixtures)
+        .set({ scheduledAt: new Date(newStart) })
+        .where(eq(fixtures.id, id));
+      await drainMatchReminders(send);
+      expect(send).toHaveBeenCalledTimes(1);
+      // Recover inside the window after downtime, even with only one captain bound.
+      await editCaptainUid(tb, b.username, 2, "");
+      vi.setSystemTime(newStart - 5 * 60_000);
+      await drainMatchReminders(send);
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toMatchObject({
+        content: `<@${uidA}>`,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips disabled, hidden, cancelled and started fixtures and stops retrying stale reminders", async () => {
+    vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
+    const start = Date.parse(official);
+    const send = vi.fn<typeof fetch>(
+      async () =>
+        new Response(null, { status: 429, headers: { "retry-after": "30" } }),
+    );
+    const setting = {
+      enabled: false,
+      locale: "en",
+      expectedRevision: 0,
+      proposalsEnabled: false,
+      proposalWebhookUrl:
+        "https://discord.com/api/webhooks/123456789012345678/captains",
+    };
+    await saveDiscordResultSettings(admin, slug, setting);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(start - 60_000);
+      await drainMatchReminders(send);
+      await saveDiscordResultSettings(admin, slug, {
+        ...setting,
+        proposalWebhookUrl: "",
+        expectedRevision: 1,
+        proposalsEnabled: true,
+      });
+      await db()
+        .update(fixtures)
+        .set({ publishedAt: null })
+        .where(eq(fixtures.id, id));
+      await drainMatchReminders(send);
+      await db()
+        .update(fixtures)
+        .set({ publishedAt: new Date(), status: "cancelled" })
+        .where(eq(fixtures.id, id));
+      await drainMatchReminders(send);
+      await db()
+        .update(fixtures)
+        .set({ status: "scheduled" })
+        .where(eq(fixtures.id, id));
+      await db()
+        .update(teams)
+        .set({ identityPublished: false })
+        .where(eq(teams.id, ta));
+      await drainMatchReminders(send);
+      expect(send).not.toHaveBeenCalled();
+      await db()
+        .update(teams)
+        .set({ identityPublished: true })
+        .where(eq(teams.id, ta));
+      await drainMatchReminders(send);
+      await drainMatchReminders(send);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(
+        JSON.parse(String(send.mock.calls[0][1]?.body)),
+      ).not.toHaveProperty("content");
+      await db()
+        .update(fixtures)
+        .set({ scheduledAt: new Date(proposed) })
+        .where(eq(fixtures.id, id));
+      vi.setSystemTime(start - 30_000);
+      await drainMatchReminders(send);
+      vi.setSystemTime(Date.parse(proposed));
+      await drainMatchReminders(send);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("posts each actionable proposal version once to the opted-in edition channel", async () => {
     vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));

@@ -4,7 +4,7 @@ In **Tournament settings → Discord notifications**, an administrator with
 configuration permission for that edition can paste an Incoming Webhook URL from
 a Discord text channel, choose the message language, and enable notifications.
 Each edition can configure two destinations, one for published results and one
-for reschedule proposals and agreements. Leave a URL field blank to keep its saved webhook.
+for captain notifications about reschedules and upcoming matches. Leave a URL field blank to keep its saved webhook.
 Select **Remove the saved webhook** in a channel’s settings to clear it and
 turn off that channel’s notifications. Replacing a destination cancels its
 pending deliveries.
@@ -19,7 +19,7 @@ the message. A newly enabled destination starts receiving future publications.
 
 Create a webhook in the edition’s **captains’ Discord channel**. In **Tournament
 settings → Discord notifications**, paste it into **Captain notification webhook**,
-enable **Notify the channel when a reschedule is proposed, accepted or approved**, and save.
+enable **Notify captains about reschedules and upcoming matches**, and save.
 Use **Test captains’ channel** to verify the destination. Both destinations use
 the edition’s selected language. A captains’ channel can be configured on its
 own and requires no slash command registration.
@@ -58,6 +58,16 @@ schedule request page. Acceptance submits the time for staff review. The
 official schedule changes only when staff approve it. Approval sends a separate
 card with the original and new official starts. It mentions both captains with
 linked Discord accounts. The card still posts when either or both are unlinked.
+
+## Match reminders
+
+The same captains’ channel receives a reminder 15 minutes before a published
+match with confirmed teams. The card mentions each linked captain, shows the
+official start in the reader’s time zone, and opens the public match page.
+The worker checks every ten seconds. If it restarts during the final 15 minutes,
+it can still send the reminder before kickoff. Each fixture and start time gets
+one reminder. A new official time gets its own reminder window. Cancelled and
+already-started matches are skipped.
 
 ## Configure the site
 

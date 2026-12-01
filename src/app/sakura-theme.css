@@ -86,6 +86,14 @@ html[data-appearance="sakura-circuit"] .themed-site .page-heading {
   background: var(--sakura-sprig) right 300px bottom 18px / 190px 130px
     no-repeat;
 }
+html[data-appearance="sakura-circuit"]
+  .themed-site
+  .public-tournament
+  .event-statistics
+  > .page-heading {
+  padding-inline-start: 1.5rem;
+  border-block-end: 1px solid var(--site-border);
+}
 html[data-appearance="sakura-circuit"] .themed-site .page-heading > :is(h1, p) {
   position: relative;
   z-index: 1;

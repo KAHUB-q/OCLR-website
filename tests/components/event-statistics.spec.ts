@@ -121,9 +121,11 @@ test("statistics notes remain visible below title", async ({ page }) => {
   await page.goto("/event-statistics");
   const panel = page.getByRole("region", { name: "Notes", exact: true });
   await expect(panel).toBeVisible();
-  const heading = await page
-    .getByRole("heading", { name: "Statistics", exact: true })
-    .boundingBox();
+  const header = page.locator("header.page-heading").filter({
+    has: page.getByRole("heading", { name: "Statistics", exact: true }),
+  });
+  await expect(header).toBeVisible();
+  const heading = await header.boundingBox();
   expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(
     heading!.y + heading!.height,
   );

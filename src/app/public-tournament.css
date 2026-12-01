@@ -291,6 +291,16 @@ html[data-theme="dark"] {
 .public-tournament .page-heading p:last-child {
   margin-bottom: 0;
 }
+.public-tournament .event-statistics > .page-heading {
+  padding: 1rem 1.5rem;
+  border: 1px solid var(--site-border);
+  border-radius: var(--radius-panel, 1rem);
+  background-color: var(--site-surface);
+  overflow: clip;
+}
+.public-tournament .event-statistics > .page-heading > h1 {
+  margin-block: 0;
+}
 .public-tournament .eyebrow {
   color: var(--site-accent);
 }

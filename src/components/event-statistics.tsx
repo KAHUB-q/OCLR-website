@@ -1,6 +1,7 @@
 "use client";
 import { selectFragment, useUrlFragment } from "./url-fragment";
 import { StatisticsNotice } from "./statistics-notice";
+import { PageHeading } from "./ui";
 import { useMemo, useState } from "react";
 import { useFormatter } from "next-intl";
 import {
@@ -444,7 +445,7 @@ export function EventStatistics({
   }
   return (
     <section className="event-statistics">
-      <h1>{tr("Statistics")}</h1>
+      <PageHeading title={tr("Statistics")} />
       {coverage && !showSeries && (
         <StatisticsNotice>
           <p className="muted">

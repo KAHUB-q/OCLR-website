@@ -22,6 +22,7 @@ document.documentElement.dataset.theme = params.get("theme") || "light";
 document.documentElement.dataset.appearance = "default";
 document.documentElement.lang = locale;
 const names = ["Atlas", "Birch", "Cobalt", "Delta", "Echo"];
+if (params.has("full-directory")) names.push("Fir", "Ginkgo");
 const teams = names.map((name, index) => ({
   id: `00000000-0000-4000-8000-00000000000${index + 1}`,
   name,
@@ -105,6 +106,7 @@ createRoot(document.getElementById("root")!).render(
                   directory={
                     <TeamDirectory
                       edition="synthetic"
+                      discordBindings={{ 106: "123456789012345678" }}
                       data={{
                         version: 7,
                         locked: false,

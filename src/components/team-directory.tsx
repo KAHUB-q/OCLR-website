@@ -3,6 +3,7 @@
 import { Fragment, useState } from "react";
 import { useAppTranslations } from "@/i18n/shared";
 import type { ExplicitReadData } from "@/lib/explicit-read-contracts";
+import { DiscordIcon } from "./discord-icon";
 import { TeamAvatar } from "./team-avatar";
 import { Avatar } from "./avatar";
 import { TeamEditor } from "./team-editor";
@@ -12,7 +13,6 @@ import styles from "./team-workspace.module.css";
 
 type Teams = ExplicitReadData<"staffTeams">;
 type Group = { id: string; name: string; tone: number; teamIds: string[] };
-const pageSize = 6;
 
 function captainName(team: Teams["teams"][number]) {
   return (
@@ -35,7 +35,6 @@ export function TeamDirectory({
   const tr = useAppTranslations();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [page, setPage] = useState(0);
   const [compact, setCompact] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const byTeam = new Map<string, Group[]>();
@@ -65,8 +64,6 @@ export function TeamDirectory({
       )
     );
   });
-  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const current = Math.min(page, pages - 1);
   const filters = [
     {
       id: "all",
@@ -139,10 +136,7 @@ export function TeamDirectory({
           aria-label={tr("Search teams or captains")}
           placeholder={tr("Search teams or captains")}
           value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setPage(0);
-          }}
+          onChange={(e) => setQuery(e.target.value)}
         />
         {groups.length > 0 && (
           <div
@@ -156,10 +150,7 @@ export function TeamDirectory({
                 type="button"
                 aria-pressed={activeFilter === group.id}
                 data-group-tone={group.tone}
-                onClick={() => {
-                  setFilter(group.id);
-                  setPage(0);
-                }}
+                onClick={() => setFilter(group.id)}
               >
                 {group.tone !== undefined && (
                   <i className="group-swatch" aria-hidden="true" />
@@ -192,47 +183,47 @@ export function TeamDirectory({
           </tr>
         </thead>
         <tbody role="rowgroup">
-          {filtered
-            .slice(current * pageSize, (current + 1) * pageSize)
-            .map((t) => {
-              const captain = captainName(t);
-              const isOpen = expanded === t.id;
-              const assigned = byTeam.get(t.id) ?? [];
-              return (
-                <Fragment key={t.id}>
-                  <tr role="row" className={styles.teamRow}>
-                    <td role="cell" className={styles.identity}>
+          {filtered.map((t) => {
+            const captain = captainName(t);
+            const discordUid = discordBindings?.[t.captainId];
+            const isOpen = expanded === t.id;
+            const assigned = byTeam.get(t.id) ?? [];
+            return (
+              <Fragment key={t.id}>
+                <tr role="row" className={styles.teamRow}>
+                  <td role="cell" className={styles.identity}>
+                    <div>
+                      <TeamAvatar team={t} />
                       <div>
-                        <TeamAvatar team={t} />
-                        <div>
-                          <strong>{t.name}</strong>
-                          <small
-                            className={styles.status}
-                            data-public={t.identityPublished}
-                          >
-                            {t.identityPublished
-                              ? tr("Published")
-                              : tr("Unpublished")}
-                          </small>
-                        </div>
+                        <strong>{t.name}</strong>
+                        <small
+                          className={styles.status}
+                          data-public={t.identityPublished}
+                        >
+                          {t.identityPublished
+                            ? tr("Published")
+                            : tr("Unpublished")}
+                        </small>
                       </div>
-                    </td>
-                    <td role="cell" className={styles.groupCell}>
-                      {assigned.length ? (
-                        assigned.map((group) => (
-                          <span
-                            key={group.id}
-                            className="team-directory-group"
-                            data-group-tone={group.tone}
-                          >
-                            {group.name}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="muted">{tr("Unassigned")}</span>
-                      )}
-                    </td>
-                    <td role="cell" className={styles.person}>
+                    </div>
+                  </td>
+                  <td role="cell" className={styles.groupCell}>
+                    {assigned.length ? (
+                      assigned.map((group) => (
+                        <span
+                          key={group.id}
+                          className="team-directory-group"
+                          data-group-tone={group.tone}
+                        >
+                          {group.name}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="muted">{tr("Unassigned")}</span>
+                    )}
+                  </td>
+                  <td role="cell" className={styles.person}>
+                    <div className={styles.captainLinks}>
                       <a href={`https://osu.ppy.sh/users/${t.captainId}`}>
                         <Avatar osuId={t.captainId} username={captain} />
                         <span>
@@ -240,168 +231,148 @@ export function TeamDirectory({
                           {captain}
                         </span>
                       </a>
-                    </td>
-                    <td role="cell" className={styles.roster}>
-                      <strong>
-                        {t.members.length}
-                        {t.capacity ? ` / ${t.capacity}` : ""}
-                      </strong>
-                      <small>
-                        {t.rosterPublished
-                          ? tr("Published roster")
-                          : t.finalizedAt
-                            ? tr("finalized")
-                            : tr("not finalized")}
-                      </small>
-                    </td>
-                    <td role="cell" className={styles.rowActions}>
-                      <div className={styles.actions}>
-                        <TeamEditor
-                          key={data.version}
+                      {discordUid && (
+                        <a
+                          className={styles.discordLink}
+                          href={`https://discord.com/users/${discordUid}`}
+                          aria-label={`Discord · ${captain}`}
+                          title={`Discord · ${captain}`}
+                          rel="noreferrer"
+                        >
+                          <DiscordIcon />
+                        </a>
+                      )}
+                    </div>
+                  </td>
+                  <td role="cell" className={styles.roster}>
+                    <strong>
+                      {t.members.length}
+                      {t.capacity ? ` / ${t.capacity}` : ""}
+                    </strong>
+                    <small>
+                      {t.rosterPublished
+                        ? tr("Published roster")
+                        : t.finalizedAt
+                          ? tr("finalized")
+                          : tr("not finalized")}
+                    </small>
+                  </td>
+                  <td role="cell" className={styles.rowActions}>
+                    <div className={styles.actions}>
+                      <TeamEditor
+                        key={data.version}
+                        slug={edition}
+                        version={data.version}
+                        team={t}
+                        captainDiscordUid={
+                          discordBindings ? (discordUid ?? "") : undefined
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-expanded={isOpen}
+                        aria-controls={`team-details-${t.id}`}
+                        onClick={() => setExpanded(isOpen ? null : t.id)}
+                      >
+                        {tr("Details")}{" "}
+                        <span aria-hidden="true">{isOpen ? "▴" : "▾"}</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr
+                  role="row"
+                  hidden={!isOpen}
+                  id={`team-details-${t.id}`}
+                  className={styles.detailRow}
+                >
+                  <td role="cell" colSpan={5}>
+                    <div className={styles.details}>
+                      <section>
+                        <h3>{tr("Members")}</h3>
+                        <ul className={styles.members}>
+                          {t.members.map((member) => (
+                            <li key={member.osuId}>
+                              <a
+                                href={`https://osu.ppy.sh/users/${member.osuId}`}
+                              >
+                                {member.username} <small>#{member.osuId}</small>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                      {data.coachesEnabled !== false && (
+                        <TeamCoachManager
                           slug={edition}
                           version={data.version}
-                          team={t}
-                          captainDiscordUid={
-                            discordBindings
-                              ? (discordBindings[t.captainId] ?? "")
-                              : undefined
-                          }
+                          teamId={t.id}
+                          coaches={t.coaches}
                         />
-                        <button
-                          type="button"
-                          className="secondary"
-                          aria-expanded={isOpen}
-                          aria-controls={`team-details-${t.id}`}
-                          onClick={() => setExpanded(isOpen ? null : t.id)}
-                        >
-                          {tr("Details")}{" "}
-                          <span aria-hidden="true">{isOpen ? "▴" : "▾"}</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                  <tr
-                    role="row"
-                    hidden={!isOpen}
-                    id={`team-details-${t.id}`}
-                    className={styles.detailRow}
-                  >
-                    <td role="cell" colSpan={5}>
-                      <div className={styles.details}>
-                        <section>
-                          <h3>{tr("Members")}</h3>
-                          <ul className={styles.members}>
-                            {t.members.map((member) => (
-                              <li key={member.osuId}>
-                                <a
-                                  href={`https://osu.ppy.sh/users/${member.osuId}`}
-                                >
-                                  {member.username}{" "}
-                                  <small>#{member.osuId}</small>
-                                </a>
-                              </li>
-                            ))}
-                          </ul>
-                        </section>
-                        {data.coachesEnabled !== false && (
-                          <TeamCoachManager
-                            slug={edition}
-                            version={data.version}
-                            teamId={t.id}
-                            coaches={t.coaches}
-                          />
-                        )}
-                        <div className={styles.actions}>
+                      )}
+                      <div className={styles.actions}>
+                        <ConfirmMutation
+                          loadingFeedback="button"
+                          label={
+                            t.identityPublished
+                              ? tr("Hide team identity")
+                              : tr("Publish team identity")
+                          }
+                          title={tr("Change public team visibility?")}
+                          description={tr(
+                            "Only publish identities approved by the organizers. Rosters remain hidden until finalized and approved separately.",
+                          )}
+                          url={`/api/admin/tournaments/${edition}/teams`}
+                          payload={{
+                            command: {
+                              action: "publish",
+                              teamId: t.id,
+                              identityPublished: !t.identityPublished,
+                              rosterPublished: false,
+                            },
+                            expectedVersion: data.version,
+                            confirmed: true,
+                          }}
+                        />
+                        {t.finalizedAt && t.identityPublished && (
                           <ConfirmMutation
                             loadingFeedback="button"
                             label={
-                              t.identityPublished
-                                ? tr("Hide team identity")
-                                : tr("Publish team identity")
+                              t.rosterPublished
+                                ? tr("Hide roster")
+                                : tr("Publish finalized roster")
                             }
-                            title={tr("Change public team visibility?")}
+                            title={tr("Change public roster visibility?")}
                             description={tr(
-                              "Only publish identities approved by the organizers. Rosters remain hidden until finalized and approved separately.",
+                              "This releases the finalized players’ and coaches’ osu! IDs and display names. Verify organizer approval.",
                             )}
                             url={`/api/admin/tournaments/${edition}/teams`}
                             payload={{
                               command: {
                                 action: "publish",
                                 teamId: t.id,
-                                identityPublished: !t.identityPublished,
-                                rosterPublished: false,
+                                identityPublished: true,
+                                rosterPublished: !t.rosterPublished,
                               },
                               expectedVersion: data.version,
                               confirmed: true,
                             }}
                           />
-                          {t.finalizedAt && t.identityPublished && (
-                            <ConfirmMutation
-                              loadingFeedback="button"
-                              label={
-                                t.rosterPublished
-                                  ? tr("Hide roster")
-                                  : tr("Publish finalized roster")
-                              }
-                              title={tr("Change public roster visibility?")}
-                              description={tr(
-                                "This releases the finalized players’ and coaches’ osu! IDs and display names. Verify organizer approval.",
-                              )}
-                              url={`/api/admin/tournaments/${edition}/teams`}
-                              payload={{
-                                command: {
-                                  action: "publish",
-                                  teamId: t.id,
-                                  identityPublished: true,
-                                  rosterPublished: !t.rosterPublished,
-                                },
-                                expectedVersion: data.version,
-                                confirmed: true,
-                              }}
-                            />
-                          )}
-                        </div>
+                        )}
                       </div>
-                    </td>
-                  </tr>
-                </Fragment>
-              );
-            })}
+                    </div>
+                  </td>
+                </tr>
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
       {!filtered.length && (
         <p className={styles.empty} role="status">
           {data.teams.length ? tr("No matching teams.") : tr("No teams yet")}
         </p>
-      )}
-      {filtered.length > 0 && (
-        <div className={styles.pager}>
-          <span>
-            {tr("{start}–{end} of {total} teams", {
-              start: current * pageSize + 1,
-              end: Math.min((current + 1) * pageSize, filtered.length),
-              total: filtered.length,
-            })}
-          </span>
-          {pages > 1 && (
-            <div className={styles.actions}>
-              <button
-                className="secondary"
-                disabled={!current}
-                onClick={() => setPage(current - 1)}
-              >
-                {tr("Previous")}
-              </button>
-              <button
-                className="secondary"
-                disabled={current + 1 >= pages}
-                onClick={() => setPage(current + 1)}
-              >
-                {tr("Next")}
-              </button>
-            </div>
-          )}
-        </div>
       )}
     </section>
   );

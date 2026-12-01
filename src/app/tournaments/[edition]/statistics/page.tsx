@@ -1,4 +1,5 @@
 import { EventStatistics } from "@/components/event-statistics";
+import { archiveMatchLabel } from "@/lib/archive-match-label";
 import {
   publicArchiveStatistics,
   type PublicArchiveStatistics,
@@ -28,7 +29,16 @@ async function Issue271Page({
   let coverage: PublicArchiveStatistics | undefined;
   try {
     const data = await publicArchiveStatistics(slug);
-    coverage = data;
+    coverage =
+      slug === "s6"
+        ? {
+            ...data,
+            fixtures: data.fixtures.map((fixture) => ({
+              ...fixture,
+              label: archiveMatchLabel({ editionSlug: slug }, fixture),
+            })),
+          }
+        : data;
     scores = data.plays.map((p) => ({
       osuId: p.osuId,
       teamId: p.teamId,

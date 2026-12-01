@@ -8,6 +8,7 @@ import {
   publicHistoricalArchive,
 } from "../../src/lib/historical-archive";
 import { archiveEventMatches } from "../../src/lib/archive-event-matches";
+import { archiveMatchLabel } from "../../src/lib/archive-match-label";
 import { archiveBracket } from "../../src/lib/archive-bracket";
 import {
   editionSchema,
@@ -26,6 +27,52 @@ const archive = historicalArchiveSchema.parse(
 const rules = editionSchema.shape.rules.parse(
   JSON.parse(readFileSync("docs/imports/s6-configured-rules.json", "utf8")),
 )!;
+
+it("numbers all 34 published S6 matches without renumbering filtered or older archives", () => {
+  const review = JSON.parse(
+    readFileSync("docs/imports/remaining-metadata-review.json", "utf8"),
+  ) as {
+    seasons: {
+      editionSlug: string;
+      matches: { fixtureId: string; label: string }[];
+    }[];
+  };
+  const published = review.seasons.find(
+    (season) => season.editionSlug === "s6",
+  )!;
+  const matches = published.matches.toSorted((a, b) =>
+    a.fixtureId.localeCompare(b.fixtureId),
+  );
+  expect(matches).toHaveLength(34);
+  expect(
+    matches.map(({ fixtureId: id, label }) =>
+      archiveMatchLabel(archive, { id, label }),
+    ),
+  ).toEqual(
+    Array.from({ length: 34 }, (_, i) => `#${String(i + 1).padStart(2, "0")}`),
+  );
+  expect(
+    archiveMatchLabel(archive, {
+      id: "mp-85501582",
+      label: "OCLRS6:(J) vs (G)",
+    }),
+  ).toBe("#30");
+  const final = archive.matches.find((match) => match.id === "mp-86362224")!;
+  expect(
+    archiveEventMatches(
+      archive,
+      [final],
+      (_section, id) => `/matches/${id}`,
+      "Asia/Shanghai",
+      "en",
+    )[0],
+  ).toMatchObject({
+    id: final.id,
+    label: "#34",
+    href: `/matches/${final.id}`,
+  });
+  expect(archiveMatchLabel({ editionSlug: "s7" }, final)).toBe(final.label);
+});
 
 it("records exactly the organizer-approved matches while retaining their source evidence", () => {
   const approved = approveArchiveMatches(
@@ -91,11 +138,13 @@ it("records exactly the organizer-approved matches while retaining their source 
   expect(rows.find((m) => m.id === "mp-85503945")?.score).toEqual([2, 6]);
   expect(rows.every((m) => m.reviewScore === undefined)).toBe(true);
   expect(rows.every((m) => m.roomOpenedAt?.includes("UTC+8"))).toBe(true);
-  expect(
-    archiveBracket(approved, (id) => id)?.groups.flatMap((g) =>
-      g.rounds.flatMap((r) => r.matches),
-    ),
-  ).toHaveLength(33);
+  const bracketMatches = archiveBracket(approved, (id) => id)?.groups.flatMap(
+    (g) => g.rounds.flatMap((r) => r.matches),
+  );
+  expect(bracketMatches).toHaveLength(33);
+  expect(bracketMatches?.find((m) => m.id === "mp-86362224")?.label).toBe(
+    "#34",
+  );
   const published = publicHistoricalArchive(approved);
   expect(published.matches).toHaveLength(33);
   expect(published.matches.every((m) => !m.review && m.roomOpenedAt)).toBe(

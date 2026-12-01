@@ -1,6 +1,7 @@
 import { completeS5Paths, isS5Source, s5KnockoutOrder } from "./s5-bracket";
 import { completeS3Paths, isS3Source, s3KnockoutOrder } from "./s3-bracket";
 import { completeS2Paths } from "./s2-bracket";
+import { archiveMatchLabel } from "./archive-match-label";
 import {
   archiveWinner,
   recordedArchiveMatch,
@@ -93,7 +94,7 @@ export function archiveBracket(
     );
     const resolved: ResolvedMatch = {
       id: m.id,
-      label: m.label,
+      label: archiveMatchLabel(archive, m),
       status: "completed",
       scores: m.score ?? [null, null],
       winnerSlot: archiveWinner(m),

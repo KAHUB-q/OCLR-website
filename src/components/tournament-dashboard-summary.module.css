@@ -1,108 +1,389 @@
-.summary {
-  display: grid;
-  gap: 1rem;
-  margin-block: 1rem;
+.hero,
+.box,
+.registration {
+  min-width: 0;
+  border: 1px solid var(--site-border);
+  border-radius: 0.875rem;
+  background-color: var(--site-surface);
+  color: var(--site-foreground);
+}
+
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  margin-bottom: 1rem;
+  background-color: var(--site-raised);
+}
+
+.hero[data-season-art="s11"] {
+  color: #fff;
+  background:
+    linear-gradient(100deg, #1f1534f5 12%, #221332a8),
+    url("/oclr-s11-website-background.webp") center / cover no-repeat #271a40;
+}
+
+.hero > div {
   min-width: 0;
 }
-.summary h2 {
+
+.hero h1 {
+  margin: 0.2rem 0;
+  color: inherit;
+  font-size: clamp(1.5rem, 3vw, 2.125rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.hero p {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: var(--text-support);
+}
+
+.hero[data-season-art="s11"] p {
+  color: #e8def1;
+}
+
+.hero :global(.actions) {
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.summary {
+  display: grid;
+  gap: 1.125rem;
+  min-width: 0;
+  margin-block: 1rem;
+  container-type: inline-size;
+}
+
+.board,
+.resgrid {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.box {
+  padding: 1rem 1.25rem;
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.85rem;
+}
+
+.summary h2,
+.registration > summary > h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+.summary p,
+.summary dl,
+.summary ul {
+  margin: 0;
+}
+
+.summary ul {
+  list-style: none;
+  padding: 0;
+}
+
+.date,
+.caption,
+.task b,
+.resgrid b,
+.row time {
+  font-variant-numeric: tabular-nums;
+}
+
+.date {
+  color: var(--site-accent);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
+.caption,
+.eyebrow,
+.next dt {
+  color: var(--site-muted);
+  font-size: var(--text-support);
+}
+
+.next {
+  border-top: 3px solid var(--site-accent);
+}
+
+.next .top {
+  margin-block-end: 0.55rem;
+}
+
+.next .match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.65rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-block: 0.55rem 0.8rem;
+  color: inherit;
+  font-size: clamp(1.4rem, 3cqi, 2rem);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.28;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.next .match > span {
+  min-width: 0;
+}
+
+.vs {
+  color: var(--site-muted);
+  font-size: var(--text-support);
+  letter-spacing: normal;
+}
+
+.next dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.875rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--site-border);
+}
+
+.next dl > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.next dd {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 650;
+}
+
+.tasks .top,
+.schedule .top {
+  margin-block-end: 0.55rem;
+}
+
+.task,
+.row {
+  border-top: 1px solid var(--site-border);
+  font-size: var(--text-small);
+}
+
+.task summary,
+div.task,
+.registration > summary {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  margin: 0;
-  font-size: var(--text-heading);
+  min-height: 2.75rem;
 }
-.summary h2 a {
-  color: inherit;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.22em;
-}
-.summary p {
-  margin: 0.45rem 0 0;
-}
-.fixture,
-.card {
-  border: 1px solid var(--color-border);
-  border-radius: 1rem;
-  background: var(--color-surface);
-  box-shadow: 0 0.25rem 1rem var(--site-soft-shadow);
-}
-.fixture,
-.card {
-  padding: 1rem 1.25rem;
-  min-width: 0;
-}
-.fixture {
-  background: linear-gradient(
-    110deg,
-    var(--site-raised),
-    var(--color-surface) 70%
-  );
-  border-inline-start: 0.25rem solid var(--color-accent);
-}
-.matchBody {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  margin-top: 0.65rem;
-  overflow-wrap: anywhere;
-}
-.matchName {
-  display: block;
-  font-weight: 700;
-}
-.matchBody time {
-  font-variant-numeric: tabular-nums;
-}
-.card h2 {
-  justify-content: space-between;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--color-border);
-}
-.card h2 a:hover {
-  color: var(--color-accent);
-  text-decoration: underline;
-}
-.list {
+
+.task summary,
+.registration > summary {
   list-style: none;
-  padding: 0;
-  margin: 0;
+  cursor: pointer;
 }
-.list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.6rem;
-  padding-block: 0.65rem;
+
+.task summary::-webkit-details-marker,
+.registration > summary::-webkit-details-marker {
+  display: none;
+}
+
+.task summary::before,
+.registration > summary::after {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  color: var(--site-muted);
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+.task[open] summary::before,
+.registration[open] > summary::after {
+  transform: translateY(-0.12rem) rotate(45deg);
+}
+
+.task b {
+  color: var(--site-warning);
+  margin-inline-start: auto;
+}
+
+div.task,
+div.task b {
+  color: var(--site-muted);
+}
+
+.task summary {
+  font-weight: 650;
+}
+
+.task ul {
+  padding: 0 0 0.5rem 1rem;
+}
+
+.task li + li {
+  margin-top: 0.35rem;
+}
+
+.task a,
+.row a {
+  color: inherit;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
-.list li + li {
-  border-top: 1px solid var(--color-border);
+
+.task a {
+  display: inline-block;
+  padding-block: 0.2rem;
+  color: var(--site-secondary-text);
 }
-.list small {
-  color: var(--color-muted);
+
+.row {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 0.55fr);
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.55rem;
 }
-.pool strong {
-  flex: 1 1 7rem;
+
+.row:last-child {
+  padding-bottom: 0;
 }
-.status {
-  border-radius: 1rem;
-  padding: 0.15rem 0.55rem;
-  background: var(--site-raised);
-  color: var(--color-muted);
+
+.row a {
+  font-weight: 650;
+}
+
+.row time,
+.row small,
+.resgrid p {
+  color: var(--site-muted);
   font-size: var(--text-support);
 }
-.status[data-published] {
-  background: color-mix(in srgb, var(--site-success) 12%, var(--color-surface));
-  color: var(--site-success);
+
+.row small {
+  text-align: end;
+  overflow-wrap: anywhere;
 }
-.stage + .stage {
-  margin-block-start: 1rem;
+
+.next .match:hover,
+.task a:hover,
+.row a:hover,
+.resgrid a:hover h3 {
+  color: var(--site-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
-.stage h3 {
+
+.resources h2 {
+  margin-block-end: 0.5rem;
+}
+
+.resgrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.resgrid .box {
+  display: block;
+  text-decoration: none;
+}
+
+.resgrid a:hover {
+  border-color: var(--site-control-border);
+}
+
+.resgrid h3 {
   margin: 0;
-  padding-block: 0.75rem 0.25rem;
-  color: var(--color-muted);
+  font-size: var(--text-body);
+}
+
+.resgrid b {
+  color: var(--site-accent);
+  font-size: var(--text-heading);
+  line-height: 1.2;
+}
+
+.resgrid p {
+  margin-top: 0.35rem;
+}
+
+.registration {
+  padding-inline: 1.25rem;
+}
+
+.registration > summary {
+  flex-wrap: wrap;
+  padding-block: 0.65rem;
+}
+
+.registration > summary > span {
+  margin-inline-start: auto;
   font-size: var(--text-support);
+}
+
+.registration > summary::after {
+  margin-inline: 0.15rem;
+}
+
+.registration[open] > summary {
+  border-bottom: 1px solid var(--site-border);
+}
+
+@container (min-width: 42rem) {
+  .board:has(.tasks):has(.next) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-rows: max-content;
+    align-items: start;
+  }
+
+  .board:has(.next) > .tasks {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .board:has(.next):has(.schedule) > .tasks {
+    grid-row: 1 / span 2;
+  }
+
+  .board > .schedule {
+    grid-column: 1;
+  }
+}
+
+@container (max-width: 36rem) {
+  .board,
+  .resgrid {
+    gap: 0.625rem;
+  }
+
+  .box {
+    padding: 0.8rem 0.9rem;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .row small {
+    grid-column: 2;
+    text-align: start;
+  }
 }

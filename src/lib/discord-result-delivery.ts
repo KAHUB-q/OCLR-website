@@ -11,6 +11,7 @@ import {
   type WebhookFetch,
   type WebhookOutcome,
 } from "./discord-webhook-delivery";
+import { drainDiscordFixtureChanges } from "./discord-fixture-changes";
 import { drainMatchReminders } from "./discord-match-reminders";
 import { drainDiscordProposals } from "./discord-schedule-delivery";
 import { getPublicEdition } from "./content";
@@ -243,6 +244,7 @@ export function startDiscordResultDelivery() {
         drainDiscordResults(),
         drainDiscordProposals(),
         drainMatchReminders(),
+        drainDiscordFixtureChanges(),
       ]);
       if (outcomes.some((result) => result.status === "rejected"))
         console.error(

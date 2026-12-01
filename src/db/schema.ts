@@ -3510,6 +3510,45 @@ export const discordMatchReminders = pgTable(
   ],
 );
 
+export const discordFixtureChanges = pgTable(
+  "discord_fixture_changes",
+  {
+    fixtureId: uuid("fixture_id")
+      .notNull()
+      .references(() => fixtures.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    destinationId: uuid("destination_id").notNull(),
+    kind: text("kind", {
+      enum: ["rescheduled", "cancelled", "restored"],
+    }).notNull(),
+    previousStart: timestamp("previous_start", { withTimezone: true }),
+    officialStart: timestamp("official_start", { withTimezone: true }),
+    homeTeamId: uuid("home_team_id"),
+    awayTeamId: uuid("away_team_id"),
+    status: text("status", { enum: discordDeliveryStatuses })
+      .notNull()
+      .default("pending"),
+    failure: text("failure", { enum: discordDeliveryFailures }),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.fixtureId, t.version] }),
+    index("discord_fixture_changes_ready_idx")
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} = 'pending'`),
+    index("discord_fixture_changes_sending_idx")
+      .on(t.updatedAt)
+      .where(sql`${t.status} = 'sending'`),
+    index("discord_fixture_changes_destination_idx").on(t.destinationId),
+  ],
+);
+
 // Each counterproposal is a new notification, even when it targets the same fixture.
 export const discordScheduleDeliveries = pgTable(
   "discord_schedule_deliveries",
@@ -3520,6 +3559,10 @@ export const discordScheduleDeliveries = pgTable(
     version: integer("version").notNull(),
     manual: boolean("manual").notNull().default(false),
     agreedStart: timestamp("agreed_start", { withTimezone: true }),
+    decision: jsonb("decision").$type<{
+      kind: "declined" | "withdrawn" | "rejected";
+      captainIds: number[];
+    }>(),
     destinationId: uuid("destination_id").notNull(),
     status: text("status", { enum: discordDeliveryStatuses })
       .notNull()

@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import {
+  discordFixtureChanges,
   discordMatchReminders,
   discordResultDeliveries,
   discordResultSettings,
@@ -101,6 +102,20 @@ async function settingsSummary(
         })
         .from(discordMatchReminders)
         .innerJoin(fixtures, eq(fixtures.id, discordMatchReminders.fixtureId))
+        .where(eq(fixtures.editionSlug, slug)),
+    )
+    .unionAll(
+      reader
+        .select({
+          fixtureId: discordFixtureChanges.fixtureId,
+          fixtureLabel: fixtures.label,
+          kind: sql<DeliveryKind>`'fixture_change'`.as("kind"),
+          status: discordFixtureChanges.status,
+          failure: discordFixtureChanges.failure,
+          updatedAt: discordFixtureChanges.updatedAt,
+        })
+        .from(discordFixtureChanges)
+        .innerJoin(fixtures, eq(fixtures.id, discordFixtureChanges.fixtureId))
         .where(eq(fixtures.editionSlug, slug)),
     )
     .as("notifications");
@@ -315,6 +330,22 @@ export async function saveDiscordResultSettings(
       (!proposalsEnabled ||
         proposalDestinationId !== before.proposalDestinationId)
     ) {
+      await tx
+        .update(discordFixtureChanges)
+        .set({
+          status: sql`CASE WHEN ${discordFixtureChanges.status} = 'sending' THEN 'attention' ELSE 'cancelled' END`,
+          failure: "destination_changed",
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(
+              discordFixtureChanges.destinationId,
+              before.proposalDestinationId,
+            ),
+            inArray(discordFixtureChanges.status, ["pending", "sending"]),
+          ),
+        );
       await tx
         .update(discordScheduleDeliveries)
         .set({

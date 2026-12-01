@@ -12,6 +12,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, closeDb } from "../../src/db";
 import {
   captains,
+  discordFixtureChanges,
   discordScheduleDeliveries,
   editionEvents,
   editionState,
@@ -38,6 +39,7 @@ import {
   saveDiscordResultSettings,
 } from "../../src/lib/discord-result-settings";
 import { sendDiscordResultTest } from "../../src/lib/discord-result-test";
+import { drainDiscordFixtureChanges } from "../../src/lib/discord-fixture-changes";
 import { drainMatchReminders } from "../../src/lib/discord-match-reminders";
 import { drainDiscordProposals } from "../../src/lib/discord-schedule-delivery";
 import { scheduleCommand } from "../../src/lib/schedule";
@@ -200,6 +202,29 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       { params: Promise.resolve({ edition: slug, teamId }) },
     );
   }
+
+  const uidA = "1234567890123456781";
+  const uidB = "1234567890123456782";
+  const captainHook =
+    "https://discord.com/api/webhooks/123456789012345678/captains";
+  const sentUrl =
+    "https://discord.com/api/v10/webhooks/123456789012345678/captains?wait=true";
+  async function enableCaptainsChannel() {
+    vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
+    await saveDiscordResultSettings(admin, slug, {
+      enabled: false,
+      proposalsEnabled: true,
+      locale: "en",
+      expectedRevision: 0,
+      proposalWebhookUrl: captainHook,
+    });
+    expect((await editCaptainUid(ta, a.username, 0, uidA)).status).toBe(200);
+    expect((await editCaptainUid(tb, b.username, 1, uidB)).status).toBe(200);
+  }
+  const captureDiscord = () =>
+    vi.fn<typeof fetch>(async () =>
+      Response.json({ id: "123456789012345679" }),
+    );
 
   it("changes private captain IDs through the team editor and preserves omitted values", async () => {
     const uid = "18446744073709551614";
@@ -373,6 +398,7 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       drainDiscordProposals(send),
       drainDiscordProposals(send),
     ]);
+    await drainDiscordFixtureChanges(send);
     expect(send).toHaveBeenCalledTimes(2);
     const messages = send.mock.calls.map(([url, init]) => {
       expect(url).toBe(
@@ -741,7 +767,10 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       command("withdraw", { requestId: initial.id, expectedVersion: 3 }),
     );
     await drainDiscordProposals(send);
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(3);
+    const withdrawal = JSON.parse(String(send.mock.calls[2][1]?.body));
+    expect(withdrawal.embeds[0].title).toBe("Reschedule request withdrawn");
+    expect(withdrawal.allowed_mentions).toEqual({ parse: [] });
     await propose();
     await saveDiscordResultSettings(admin, slug, {
       ...settings,
@@ -751,7 +780,7 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       proposalsEnabled: false,
     });
     await drainDiscordProposals(send);
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(3);
     expect(await discordResultSettingsForAdmin(admin, slug)).toMatchObject({
       recent: expect.arrayContaining([
         expect.objectContaining({ kind: "proposal", status: "sent" }),
@@ -1460,22 +1489,78 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       status: 403,
     });
   });
-  it.each(["decline", "withdraw", "staff-reject"])(
-    "preserves official time and terminal history after %s, including late approvals",
-    async (decision) => {
-      const r = decision === "staff-reject" ? await pending() : await propose();
-      const action = decision === "withdraw" ? "withdraw" : "reject";
-      await scheduleCommand(
-        decision === "staff-reject" ? admin : decision === "withdraw" ? a : b,
-        slug,
-        command(action, {
-          requestId: r.id,
-          expectedVersion: decision === "staff-reject" ? 2 : 1,
-          ...(decision === "staff-reject"
-            ? { decisionNote: "Coverage unavailable" }
-            : {}),
-        }),
+  it.each([
+    {
+      scenario: "captain declines",
+      agreed: false,
+      action: "reject",
+      actor: b,
+      recipients: [uidA],
+      title: "Reschedule proposal declined",
+    },
+    {
+      scenario: "proposer withdraws",
+      agreed: false,
+      action: "withdraw",
+      actor: a,
+      recipients: [uidB],
+      title: "Reschedule request withdrawn",
+    },
+    {
+      scenario: "proposer withdraws agreement",
+      agreed: true,
+      action: "withdraw",
+      actor: a,
+      recipients: [uidB],
+      title: "Reschedule request withdrawn",
+    },
+    {
+      scenario: "other captain withdraws agreement",
+      agreed: true,
+      action: "withdraw",
+      actor: b,
+      recipients: [uidA],
+      title: "Reschedule request withdrawn",
+    },
+    {
+      scenario: "staff rejects",
+      agreed: true,
+      action: "reject",
+      actor: admin,
+      recipients: [uidA, uidB],
+      title: "Reschedule request rejected by staff",
+    },
+  ])(
+    "preserves the official time and notifies affected captains when $scenario",
+    async ({ agreed, action, actor, recipients, title }) => {
+      const r = agreed ? await pending() : await propose();
+      await enableCaptainsChannel();
+      const decision = command(action, {
+        requestId: r.id,
+        expectedVersion: agreed ? 2 : 1,
+        decisionNote: "private decision note",
+      });
+      await scheduleCommand(actor, slug, decision);
+      await scheduleCommand(actor, slug, decision);
+      const send = captureDiscord();
+      await Promise.all([
+        drainDiscordProposals(send),
+        drainDiscordProposals(send),
+      ]);
+      expect(send).toHaveBeenCalledTimes(1);
+      const [url, init] = send.mock.calls[0];
+      expect(url).toBe(sentUrl);
+      const card = JSON.parse(String(init?.body));
+      expect(card.embeds[0]).toMatchObject({
+        title,
+        url: origin + "/tournaments/" + slug + "/schedule/requests",
+      });
+      expect(card.content.split(" ").sort()).toEqual(
+        recipients.map((uid) => `<@${uid}>`).sort(),
       );
+      expect(card.allowed_mentions).toEqual({ parse: [], users: recipients });
+      expect(init?.body).toContain(`<t:${Date.parse(official) / 1000}:F>`);
+      expect(init?.body).not.toContain("private decision note");
       const [saved] = await db().select().from(scheduleRequests);
       const before = await db().select().from(scheduleEvents);
       await expect(
@@ -1493,11 +1578,114 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
         (await db().select().from(fixtures))[0].scheduledAt?.toISOString(),
       ).toBe(official);
       expect((await scheduleWorkspace(a, slug)).requests[0].status).toBe(
-        decision === "withdraw" ? "withdrawn" : "rejected",
+        action === "withdraw" ? "withdrawn" : "rejected",
       );
       expect(await db().select().from(resultAuditEvents)).toHaveLength(0);
     },
   );
+  it("sends only published direct time, cancellation and reinstatement changes to both captains", async () => {
+    const [f] = await db().select().from(fixtures).where(eq(fixtures.id, id));
+    const edit = (
+      expectedVersion: number,
+      scheduledAt: string | null,
+      status = "scheduled",
+      label = f.label,
+    ) =>
+      fixtureCommand(admin, slug, {
+        action: "edit",
+        confirmed: true,
+        fixtureId: id,
+        expectedVersion,
+        label,
+        scheduledAt,
+        status,
+        roundId: f.roundId,
+        homeTeamId: ta,
+        awayTeamId: tb,
+        timeZone: f.timeZone,
+        mappoolId: f.mappoolId,
+        position: f.position,
+        homeSourceId: null,
+        homeSourceOutcome: null,
+        awaySourceId: null,
+        awaySourceOutcome: null,
+      });
+    const publish = (expectedVersion: number, published: boolean) =>
+      fixtureCommand(admin, slug, {
+        action: "publish",
+        confirmed: true,
+        fixtureId: id,
+        expectedVersion,
+        published,
+      });
+    const send = captureDiscord();
+    await edit(0, proposed);
+    await enableCaptainsChannel();
+    await publish(1, false);
+    await edit(2, official);
+    await publish(3, true);
+    await edit(4, official, "scheduled", "Updated public label");
+    await drainDiscordFixtureChanges(send);
+    expect(send).not.toHaveBeenCalled();
+
+    await edit(5, proposed);
+    await Promise.all([
+      drainDiscordFixtureChanges(send),
+      drainDiscordFixtureChanges(send),
+    ]);
+    await edit(6, proposed, "cancelled");
+    // Adjusting the retained timestamp of a cancelled match does not undo its cancellation.
+    await edit(7, official, "cancelled");
+    await drainDiscordFixtureChanges(send);
+    await edit(8, proposed);
+    await drainDiscordFixtureChanges(send);
+    await drainDiscordFixtureChanges(send);
+    expect(send).toHaveBeenCalledTimes(3);
+    // Simulate a late 429 on the former in-flight change to this same start time.
+    await db()
+      .update(discordFixtureChanges)
+      .set({
+        status: "pending",
+        failure: "rate_limited",
+        nextAttemptAt: new Date(0),
+      })
+      .where(
+        and(
+          eq(discordFixtureChanges.fixtureId, id),
+          eq(discordFixtureChanges.version, 6),
+        ),
+      );
+    await drainDiscordFixtureChanges(send);
+    expect(send).toHaveBeenCalledTimes(3);
+    const cards = send.mock.calls.map(([url, init]) => {
+      expect(url).toBe(sentUrl);
+      const card = JSON.parse(String(init?.body));
+      expect(card.content.split(" ").sort()).toEqual([
+        `<@${uidA}>`,
+        `<@${uidB}>`,
+      ]);
+      expect(card.allowed_mentions).toEqual({ parse: [], users: [uidA, uidB] });
+      expect(card.embeds[0].url).toBe(
+        origin + "/tournaments/" + slug + "/matches/" + id,
+      );
+      return card.embeds[0];
+    });
+    expect(cards.map((card) => card.title)).toEqual([
+      "Match time changed",
+      "Match cancelled",
+      "Match reinstated",
+    ]);
+    expect(JSON.stringify(cards[0])).toContain(
+      `<t:${Date.parse(official) / 1000}:F>`,
+    );
+    expect(JSON.stringify(cards[0])).toContain(
+      `<t:${Date.parse(proposed) / 1000}:F>`,
+    );
+    expect(JSON.stringify(cards[2])).toContain(
+      `<t:${Date.parse(proposed) / 1000}:F>`,
+    );
+  });
+
   it("serializes approval against the actual staff fixture editor", async () => {
     const r = await pending();
     const [f] = await db().select().from(fixtures).where(eq(fixtures.id, id));

@@ -44,7 +44,7 @@ const settings = z.strictObject({
       z.strictObject({
         fixtureId: z.uuid(),
         fixtureLabel: z.string(),
-        kind: z.enum(["result", "proposal", "reminder"]),
+        kind: z.enum(["result", "proposal", "reminder", "fixture_change"]),
         status: z.enum(discordDeliveryStatuses),
         failure: z.enum(discordDeliveryFailures).nullable(),
       }),
@@ -78,7 +78,7 @@ export const updateDiscordResultSettingsWrite = {
     ),
   summary: "Update an edition's Discord notification settings",
   description:
-    "Requires an edition settings grant and the current settings revision. Results and captain notifications (reschedules and pre-match reminders) use separate encrypted webhook URLs and independent enable and remove controls. Omitting proposalsEnabled preserves the saved choice. A blank URL retains the destination. A populated URL replaces it. An explicit remove clears it and disables notifications. URLs are accepted only over the site’s same-origin browser session and stored encrypted.",
+    "Requires an edition settings grant and the current settings revision. Results and captain notifications (fixture changes, reschedules and pre-match reminders) use separate encrypted webhook URLs and independent enable and remove controls. Omitting proposalsEnabled preserves the saved choice. A blank URL retains the destination. A populated URL replaces it. An explicit remove clears it and disables notifications. URLs are accepted only over the site’s same-origin browser session and stored encrypted.",
   successStatus: 200,
   successDescription: "Settings metadata and recent delivery status.",
   successHeaders: { "Cache-Control": z.literal("no-store") },

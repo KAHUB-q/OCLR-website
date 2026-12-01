@@ -19,7 +19,7 @@ the message. A newly enabled destination starts receiving future publications.
 
 Create a webhook in the edition’s **captains’ Discord channel**. In **Tournament
 settings → Discord notifications**, paste it into **Captain notification webhook**,
-enable **Notify captains about reschedules and upcoming matches**, and save.
+enable **Notify captains about schedule changes, reschedule requests and upcoming matches**, and save.
 Use **Test captains’ channel** to verify the destination. Both destinations use
 the edition’s selected language. A captains’ channel can be configured on its
 own and requires no slash command registration.
@@ -58,6 +58,17 @@ schedule request page. Acceptance submits the time for staff review. The
 official schedule changes only when staff approve it. Approval sends a separate
 card with the original and new official starts. It mentions both captains with
 linked Discord accounts. The card still posts when either or both are unlinked.
+
+When staff directly change the start of a published match, cancel it, or
+reinstate it, the captains’ webhook posts the new arrangement and links to
+the match. Both teams’ linked captains are mentioned. Approving a reschedule
+uses the existing approval notification once.
+
+When a captain declines a proposal, the webhook mentions its proposer. When a
+captain withdraws a proposal or agreement, it mentions the other captain. A
+staff rejection mentions both captains. Each card links to the schedule request
+page and shows the current official arrangement. Decision notes stay on the
+schedule request page.
 
 ## Match reminders
 

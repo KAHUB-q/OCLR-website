@@ -9,7 +9,10 @@ import { and, asc, eq, gt, inArray, lte } from "drizzle-orm";
 import { fetch as discordFetch } from "undici";
 import { getPublicEdition } from "./content";
 import { remoteMode } from "./data-source";
-import { discordScheduleMessage } from "./discord-result-message";
+import {
+  discordScheduleChangeMessage,
+  discordScheduleMessage,
+} from "./discord-result-message";
 import {
   discordResultRuntime,
   readDiscordWebhook,
@@ -74,9 +77,10 @@ async function sendProposal(
     .select()
     .from(scheduleRequests)
     .where(eq(scheduleRequests.id, job.requestId));
+  const awaitingResponse = !job.agreedStart && !job.decision;
   if (
     !proposal?.fixtureId ||
-    (!job.agreedStart &&
+    (awaitingResponse &&
       (proposal.status !== "waiting" || proposal.version !== job.version))
   )
     return { status: "cancelled", failure: null };
@@ -85,11 +89,6 @@ async function sendProposal(
   // worker also has an earlier agreement for this request in its queue.
   const approved =
     proposal.status === "approved" && proposal.version === job.version;
-  const kind = approved
-    ? "approval"
-    : job.agreedStart
-      ? "agreement"
-      : "proposal";
   const slug = proposal.editionSlug;
   const edition = await getPublicEdition(slug);
   const fixture = edition && (await publicFixture(slug, proposal.fixtureId));
@@ -107,11 +106,11 @@ async function sendProposal(
     fixture.home.team.id !== proposal.basis.homeTeamId ||
     fixture.away.team.id !== proposal.basis.awayTeamId ||
     (approved && fixture.scheduledAt !== job.agreedStart?.toISOString()) ||
-    (!job.agreedStart &&
+    (awaitingResponse &&
       (fixture.scheduledAt !== proposal.basis.scheduledAt ||
         Date.parse(fixture.scheduledAt) <= Date.now() ||
         fixture.status !== "scheduled")) ||
-    !times.length
+    (awaitingResponse && !times.length)
   )
     return { status: "cancelled", failure: null };
 
@@ -119,9 +118,11 @@ async function sendProposal(
   const respondingCaptain = proposedByHome
     ? proposal.basis.awayCaptainId
     : proposal.basis.homeCaptainId;
-  const recipients = approved
-    ? [proposal.basis.homeCaptainId, proposal.basis.awayCaptainId]
-    : [job.agreedStart ? proposal.proposerId : respondingCaptain];
+  const recipients =
+    job.decision?.captainIds ??
+    (approved
+      ? [proposal.basis.homeCaptainId, proposal.basis.awayCaptainId]
+      : [job.agreedStart ? proposal.proposerId : respondingCaptain]);
   // Recheck both the current proposal and its edition destination immediately before the POST.
   const rows = await db()
     .select({
@@ -161,7 +162,7 @@ async function sendProposal(
   )
     return { status: "cancelled", failure: "destination_changed" };
   if (
-    !job.agreedStart &&
+    awaitingResponse &&
     (active.status !== "waiting" || active.version !== job.version)
   )
     return { status: "cancelled", failure: null };
@@ -173,23 +174,39 @@ async function sendProposal(
       `${slug}/proposals/${job.destinationId}`,
     );
   if (!url) return { status: "attention", failure: "credential" };
+  const context = {
+    origin: runtime.origin,
+    slug,
+    locale: active.locale,
+    roundName: fixture.roundName,
+    fixtureLabel: fixture.label,
+    home: fixture.home.team.name,
+    away: fixture.away.team.name,
+    recipientUids: rows.flatMap((row) =>
+      row.recipientUid ? [row.recipientUid] : [],
+    ),
+  };
+  if (job.decision) {
+    return deliverDiscordWebhook(
+      url,
+      discordScheduleChangeMessage({
+        ...context,
+        kind: job.decision.kind,
+        officialStart: fixture.scheduledAt,
+        fixtureCancelled: fixture.status === "cancelled",
+      }),
+      null,
+      send,
+    );
+  }
   const actorIsHome = job.agreedStart ? !proposedByHome : proposedByHome;
   return deliverDiscordWebhook(
     url,
     discordScheduleMessage({
-      origin: runtime.origin,
-      slug,
-      locale: active.locale,
+      ...context,
       editionName: edition.name,
-      roundName: fixture.roundName,
-      fixtureLabel: fixture.label,
-      home: fixture.home.team.name,
-      away: fixture.away.team.name,
-      actingTeam: actorIsHome ? fixture.home.team.name : fixture.away.team.name,
-      kind,
-      recipientUids: rows.flatMap((row) =>
-        row.recipientUid ? [row.recipientUid] : [],
-      ),
+      actingTeam: actorIsHome ? context.home : context.away,
+      kind: approved ? "approval" : job.agreedStart ? "agreement" : "proposal",
       official: proposal.basis.scheduledAt,
       times,
     }),

@@ -136,6 +136,97 @@ export function discordMatchReminder(input: {
   };
 }
 
+type ScheduleChangeMessage = {
+  locale: Locale;
+  origin: string;
+  slug: string;
+  roundName: string;
+  fixtureLabel: string;
+  home: string | null;
+  away: string | null;
+  officialStart: string | null;
+  recipientUids: string[];
+} & (
+  | {
+      kind: "rescheduled" | "cancelled" | "restored";
+      fixtureId: string;
+      previousStart: string | null;
+    }
+  | { kind: "declined" | "withdrawn" | "rejected"; fixtureCancelled?: boolean }
+);
+
+function scheduleChangeTitle(
+  kind: ScheduleChangeMessage["kind"],
+  tr: ReturnType<typeof discordTranslator>,
+) {
+  switch (kind) {
+    case "rescheduled":
+      return tr("Match time changed");
+    case "cancelled":
+      return tr("Match cancelled");
+    case "restored":
+      return tr("Match reinstated");
+    case "declined":
+      return tr("Reschedule proposal declined");
+    case "withdrawn":
+      return tr("Reschedule request withdrawn");
+    case "rejected":
+      return tr("Reschedule request rejected by staff");
+  }
+}
+
+export function discordScheduleChangeMessage(input: ScheduleChangeMessage) {
+  const tr = discordTranslator(input.locale);
+  const time = (value: string | null) =>
+    value
+      ? `<t:${Math.floor(Date.parse(value) / 1000)}:F>`
+      : tr("To be announced");
+  const fields = [];
+  if ("previousStart" in input) {
+    const previous = time(input.previousStart);
+    fields.push({
+      name: tr("Previous schedule"),
+      value:
+        input.kind === "restored"
+          ? [tr("Cancelled"), ...(input.previousStart ? [previous] : [])].join(
+              " · ",
+            )
+          : previous,
+    });
+  }
+  const cancelled =
+    input.kind === "cancelled" ||
+    ("fixtureCancelled" in input && input.fixtureCancelled);
+  fields.push({
+    name: tr("Current official schedule"),
+    value: cancelled ? tr("Cancelled") : time(input.officialStart),
+  });
+  const path =
+    "fixtureId" in input
+      ? `matches/${encodeURIComponent(input.fixtureId)}`
+      : "schedule/requests";
+  const side = (name: string | null) =>
+    name ? plain(name, 70) : tr("To be announced");
+  return {
+    ...captainMentions(input.recipientUids),
+    embeds: [
+      {
+        title: scheduleChangeTitle(input.kind, tr),
+        url: new URL(
+          `/tournaments/${encodeURIComponent(input.slug)}/${path}`,
+          input.origin,
+        ).href,
+        color: proposalColor,
+        description: [
+          `${plain(input.roundName, 60)} · ${plain(input.fixtureLabel, 45)}`,
+          `**${side(input.home)} vs ${side(input.away)}**`,
+        ].join("\n"),
+        fields,
+      },
+    ],
+  };
+}
+
 export function discordScheduleMessage(input: {
   origin: string;
   slug: string;

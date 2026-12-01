@@ -60,13 +60,18 @@
   align-items: center;
   gap: 0.35rem;
   min-height: 2.1rem;
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.65rem;
   border-radius: 999px;
   border: 1px solid var(--site-border);
   background: var(--site-surface);
   color: var(--site-muted);
   font-size: var(--text-label);
+  font-weight: 600;
   white-space: nowrap;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
 .autosaveChip svg {
@@ -74,6 +79,43 @@
   height: 0.875rem;
   color: var(--feel-good-ink);
   flex: none;
+}
+
+.autosaveChip[data-state="unsaved"] {
+  border-color: var(--feel-normal-border);
+  background: var(--feel-normal-bg);
+  color: var(--feel-normal-ink);
+}
+
+.autosaveChip[data-state="unsaved"] svg {
+  color: currentColor;
+}
+
+.autosaveChip[data-state="saving"] {
+  border-color: var(--site-accent);
+  background: var(--site-tint);
+  color: var(--site-accent-strong, var(--site-accent));
+}
+
+.autosaveChip[data-state="saving"] svg {
+  color: currentColor;
+  animation: practiceSpin 900ms linear infinite;
+}
+
+.autosaveChip[data-state="saved"] {
+  border-color: var(--feel-good-border);
+  background: var(--feel-good-bg);
+  color: var(--feel-good-ink);
+}
+
+.autosaveChip[data-state="saved"] svg {
+  color: currentColor;
+}
+
+@keyframes practiceSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .workspace.workspace .importToggleButton {
@@ -1057,11 +1099,6 @@
   font-size: var(--text-label);
 }
 
-.draftMark {
-  color: var(--site-warning);
-  font-size: 0.68rem;
-}
-
 @media (max-width: 640px) {
   .workspace {
     --practice-map-width: 9.5rem;
@@ -1142,11 +1179,19 @@
   .feelPill {
     border: 1px solid Highlight;
   }
+  .autosaveChip {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+    background: Canvas;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .autosaveChip,
+  .autosaveChip[data-state="saving"] svg,
   .commentExpand svg,
   .memberProgressFill {
+    animation: none;
     transition: none;
   }
 }

@@ -41,10 +41,26 @@ import styles from "./player-workspace.module.css";
 type Entry = NonNullable<PracticeWorkspace["pool"]>["entries"][number];
 type PracticeRecord = Entry["records"][number];
 type SavedVariants = Partial<Record<PracticeVariant, PracticeRecord>>;
+type EditorSaveStatus = {
+  unsaved: boolean;
+  dirty: boolean;
+  busy: boolean;
+  failed: boolean;
+  saved: boolean;
+};
 const empty: PracticeValue = { score: null, feel: null, comment: "" };
 type ImportEditors = RefObject<Map<string, ImportScore>>;
 const autosaveDelay = 750;
 const feelOrder: readonly PracticeFeel[] = ["good", "normal", "bad"];
+
+function isValueDirty(value: PracticeValue, saved: PracticeValue): boolean {
+  return (
+    value.score !== saved.score ||
+    value.feel !== saved.feel ||
+    (value.mods ?? null) !== (saved.mods ?? null) ||
+    value.comment.trim() !== saved.comment.trim()
+  );
+}
 
 function practiceParticipants(data: PracticeWorkspace) {
   return [
@@ -189,7 +205,7 @@ function PracticeEditor({
   entry,
   data,
   slug,
-  onDirty,
+  onStatusChange,
   variant,
   initialVersion,
   own,
@@ -199,7 +215,7 @@ function PracticeEditor({
   entry: Entry;
   data: PracticeWorkspace;
   slug: string;
-  onDirty: (id: string, dirty: boolean) => void;
+  onStatusChange: (id: string, status: EditorSaveStatus | null) => void;
   variant: PracticeVariant;
   initialVersion: number;
   own: PracticeRecord | undefined;
@@ -232,27 +248,53 @@ function PracticeEditor({
   const [validation, setValidation] = useState("");
   const [badScoreInput, setBadScoreInput] = useState(false);
   const [pendingSave, setPendingSave] = useState<PracticeValue | null>(null);
+  const [hasSaved, setHasSaved] = useState(false);
   const [composing, setComposing] = useState(false);
   const { save, busy, message, failed } = useWorkspaceSave(practiceWrite, slug);
-  const dirty =
-    value.score !== saved.score ||
-    value.feel !== saved.feel ||
-    (value.mods ?? null) !== (saved.mods ?? null) ||
-    value.comment.trim() !== saved.comment.trim();
+  const dirty = isValueDirty(value, saved);
   const unsaved = dirty || pendingSave !== null || busy || badScoreInput;
   const problem = badScoreInput
     ? tr("Enter a valid practice score, feel and comment.")
     : validation;
-  const feedback =
-    problem || (busy ? tr("Saving…") : failed || !dirty ? message : "");
+  const errorText = problem || (failed ? message : "");
   const dirtyId = `${entry.id}-${variant}`;
   useEffect(() => {
-    onDirty(dirtyId, unsaved);
-    return () => onDirty(dirtyId, false);
-  }, [dirtyId, unsaved, onDirty]);
-  function updateValue(changes: Partial<PracticeValue>) {
+    onStatusChange(dirtyId, {
+      unsaved,
+      dirty,
+      busy,
+      failed: Boolean(problem || failed),
+      saved: hasSaved,
+    });
+  }, [
+    dirtyId,
+    unsaved,
+    dirty,
+    busy,
+    problem,
+    failed,
+    hasSaved,
+    onStatusChange,
+  ]);
+  useEffect(
+    () => () => onStatusChange(dirtyId, null),
+    [dirtyId, onStatusChange],
+  );
+  function updateValue(
+    changes: Partial<PracticeValue>,
+    badInput = badScoreInput,
+  ) {
     setValidation("");
-    setValue((current) => ({ ...current, ...changes }));
+    const next = { ...value, ...changes };
+    setValue(next);
+    const nextDirty = isValueDirty(next, saved);
+    onStatusChange(dirtyId, {
+      unsaved: nextDirty || pendingSave !== null || busy || badInput,
+      dirty: nextDirty,
+      busy,
+      failed: Boolean(badInput || failed),
+      saved: hasSaved,
+    });
   }
   const label = slotLabel(entry.category, entry.position);
   const isTeamBest =
@@ -286,6 +328,7 @@ function PracticeEditor({
     setVersion(next);
     setSaved(parsed.data);
     setPendingSave(null);
+    setHasSaved(true);
     setStale(false);
     onSaved(variant, {
       userId: data.actorId,
@@ -368,10 +411,14 @@ function PracticeEditor({
               aria-invalid={badScoreInput || undefined}
               onChange={(event) => {
                 const input = event.currentTarget;
-                setBadScoreInput(input.validity.badInput);
-                updateValue({
-                  score: input.value === "" ? null : Number(input.value),
-                });
+                const badInput = input.validity.badInput;
+                setBadScoreInput(badInput);
+                updateValue(
+                  {
+                    score: input.value === "" ? null : Number(input.value),
+                  },
+                  badInput,
+                );
               }}
             />
             {isTeamBest && (
@@ -435,17 +482,9 @@ function PracticeEditor({
           )}
         </div>
       </div>
-      {dirty && !feedback && (
-        <span className={styles.draftMark} role="status">
-          {tr("Unsaved changes")}
-        </span>
-      )}
-      {feedback && (
-        <p
-          role={problem || failed ? "alert" : "status"}
-          className={problem || failed ? "error-text small" : "muted small"}
-        >
-          {feedback}
+      {errorText && (
+        <p role="alert" className="error-text small">
+          {errorText}
         </p>
       )}
       {failed && pendingSave && (
@@ -478,7 +517,7 @@ function PracticeEntry({
   entry,
   data,
   slug,
-  onDirty,
+  onStatusChange,
   hidden,
   variants,
   onRecordSaved,
@@ -486,7 +525,7 @@ function PracticeEntry({
   entry: Entry;
   data: PracticeWorkspace;
   slug: string;
-  onDirty: (id: string, dirty: boolean) => void;
+  onStatusChange: (id: string, status: EditorSaveStatus | null) => void;
   hidden: boolean;
   importEditors: ImportEditors;
   variants: ReturnType<typeof practiceVariants>;
@@ -716,7 +755,7 @@ function PracticeEntry({
                             entry={entry}
                             data={data}
                             slug={slug}
-                            onDirty={onDirty}
+                            onStatusChange={onStatusChange}
                             variant={item.variant}
                             initialVersion={Math.max(
                               item.ownVersion,
@@ -751,22 +790,56 @@ export function PlayerPractice({
   const tr = useAppTranslations(),
     router = useRouter();
   const importEditors = useRef(new Map<string, ImportScore>());
-  const [dirtyIds, setDirtyIds] = useState<string[]>([]);
+  const [editorStatuses, setEditorStatuses] = useState<
+    Record<string, EditorSaveStatus>
+  >({});
   const [importOpen, setImportOpen] = useState(false);
   const [savedRecords, setSavedRecords] = useState<
     Record<string, SavedVariants>
   >({});
-  const [onDirty] = useState(
-    () => (id: string, dirty: boolean) =>
-      setDirtyIds((ids) =>
-        dirty
-          ? ids.includes(id)
-            ? ids
-            : [...ids, id]
-          : ids.filter((value) => value !== id),
-      ),
+  const [onStatusChange] = useState(
+    () => (id: string, status: EditorSaveStatus | null) =>
+      setEditorStatuses((current) => {
+        const existing = current[id];
+        if (status === null) {
+          if (!existing) return current;
+          const next = { ...current };
+          delete next[id];
+          return next;
+        }
+        if (
+          existing &&
+          existing.unsaved === status.unsaved &&
+          existing.dirty === status.dirty &&
+          existing.busy === status.busy &&
+          existing.failed === status.failed &&
+          existing.saved === status.saved
+        )
+          return current;
+        return { ...current, [id]: status };
+      }),
   );
-  const dirty = dirtyIds.length > 0;
+  const statusValues = Object.values(editorStatuses);
+  const dirty = statusValues.some((status) => status.unsaved);
+  const anyBusy = statusValues.some((status) => status.busy);
+  const anyDirty = statusValues.some((status) => status.dirty);
+  const anyFailed = statusValues.some((status) => status.failed);
+  const anySaved = statusValues.some((status) => status.saved);
+  const saveState: "idle" | "unsaved" | "saving" | "saved" = anyBusy
+    ? "saving"
+    : anyDirty
+      ? "unsaved"
+      : anySaved && !anyFailed
+        ? "saved"
+        : "idle";
+  const saveStatusText =
+    saveState === "saving"
+      ? tr("Saving…")
+      : saveState === "unsaved"
+        ? tr("Unsaved changes")
+        : saveState === "saved"
+          ? tr("Saved")
+          : tr("Practice changes save automatically.");
   useUnsavedWorkspace(dirty);
   const proceed = () =>
     !dirty || window.confirm(tr("Discard your unsaved changes?"));
@@ -901,17 +974,9 @@ export function PlayerPractice({
           )}
         </div>
         <div className={styles.utilityActions}>
-          {data.readOnly ? (
+          {data.readOnly && (
             <span className={styles.readonlyPill}>
               {tr("This player workspace is read-only.")}
-            </span>
-          ) : (
-            <span
-              className={styles.autosaveChip}
-              title={tr("Practice changes save automatically.")}
-            >
-              <SheetIcon kind="save" />
-              <span>{tr("Practice changes save automatically.")}</span>
             </span>
           )}
           {canImport && (
@@ -1001,6 +1066,25 @@ export function PlayerPractice({
                   <span data-feel="normal">{tr("Okay")}</span>
                   <span data-feel="bad">{tr("Poor")}</span>
                 </div>
+                {!data.readOnly && (
+                  <span
+                    role="status"
+                    className={styles.autosaveChip}
+                    data-state={saveState}
+                    title={tr("Practice changes save automatically.")}
+                  >
+                    <SheetIcon
+                      kind={
+                        saveState === "saving"
+                          ? "reload"
+                          : saveState === "saved"
+                            ? "check"
+                            : "save"
+                      }
+                    />
+                    <span>{saveStatusText}</span>
+                  </span>
+                )}
                 <button
                   ref={fullscreenButton}
                   type="button"
@@ -1102,7 +1186,7 @@ export function PlayerPractice({
                       data={data}
                       entry={entry}
                       variants={variants}
-                      onDirty={onDirty}
+                      onStatusChange={onStatusChange}
                       onRecordSaved={(variant, record) =>
                         setSavedRecords((previous) => {
                           const saved = previous[key];

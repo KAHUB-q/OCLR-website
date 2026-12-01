@@ -1009,6 +1009,13 @@
       "when": 1796131326259,
       "tag": "0143_discord_match_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796141971318,
+      "tag": "0144_captain_schedule_changes",
+      "breakpoints": true
     }
   ]
 }

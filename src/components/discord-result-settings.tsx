@@ -72,7 +72,7 @@ function ChannelFields({
           }
         />
         {proposal
-          ? tr("Notify captains about reschedules and upcoming matches")
+          ? tr("Notify captains about schedule changes, reschedule requests and upcoming matches")
           : tr("Enable Discord result notifications")}
       </label>
       {configured && (
@@ -337,6 +337,7 @@ export function DiscordResultSettingsForm({
                   }
                 >
                   {delivery.fixtureLabel}
+                  {delivery.kind === "fixture_change" && ` · ${tr("Schedule change")}`}
                   {delivery.kind === "reminder" && ` · ${tr("Match starting soon")}`}
                   {delivery.kind === "proposal" &&
                     ` · ${tr("Schedule requests")}`}

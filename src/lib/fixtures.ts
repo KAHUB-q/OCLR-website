@@ -28,6 +28,10 @@ import {
   sql,
 } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
+import {
+  prepareFixtureChange,
+  queueFixtureChange,
+} from "./discord-fixture-changes";
 import { forceDeleteFixtureRecords } from "./fixture-force-delete";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -914,6 +918,9 @@ export async function fixtureCommand(
         ],
         new Map(kindsBefore.map((r) => [r.id, r.kind])),
       );
+      const notification = before
+        ? await prepareFixtureChange(tx, before, values)
+        : null;
       const [after] = before
         ? await tx
             .update(fixtures)
@@ -924,6 +931,7 @@ export async function fixtureCommand(
             .insert(fixtures)
             .values({ ...values, id: candidateId, editionSlug: slug })
             .returning();
+      if (notification) await queueFixtureChange(tx, after, notification);
       if (c.action === "create" && c.refereeIds.length)
         await tx.insert(fixtureReferees).values(
           c.refereeIds.map((userId) => ({

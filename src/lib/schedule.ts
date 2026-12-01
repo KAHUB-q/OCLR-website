@@ -30,9 +30,13 @@ import {
   type ScheduleRequestReceipt,
 } from "./scheduling-write-contracts";
 
+type ScheduleDecision =
+  (typeof discordScheduleDeliveries.$inferSelect)["decision"];
+
 async function queueScheduleNotice(
   tx: Pick<ReturnType<typeof db>, "select" | "insert">,
   request: typeof scheduleRequests.$inferSelect,
+  decision: ScheduleDecision = null,
 ) {
   const [destination] = await tx
     .select({ id: discordResultSettings.proposalDestinationId })
@@ -48,7 +52,11 @@ async function queueScheduleNotice(
       requestId: request.id,
       version: request.version,
       destinationId: destination.id,
-      agreedStart: request.status === "waiting" ? null : request.proposedAt,
+      agreedStart:
+        request.status === "pending" || request.status === "approved"
+          ? request.proposedAt
+          : null,
+      decision,
     });
   }
 }
@@ -480,8 +488,22 @@ export async function scheduleCommand(
             },
           });
         }
-        if (cmd.action === "accept" || cmd.action === "approve")
-          await queueScheduleNotice(tx, after);
+        const captains = [
+          before.basis.homeCaptainId,
+          before.basis.awayCaptainId,
+        ];
+        let decision: ScheduleDecision = null;
+        if (cmd.action === "withdraw") {
+          decision = {
+            kind: "withdrawn",
+            captainIds: captains.filter((id) => id !== actor.osuId),
+          };
+        } else if (cmd.action === "reject") {
+          decision = review
+            ? { kind: "rejected", captainIds: captains }
+            : { kind: "declined", captainIds: [before.proposerId] };
+        }
+        await queueScheduleNotice(tx, after, decision);
         requestId = after.id;
         detail = { before, after };
       }

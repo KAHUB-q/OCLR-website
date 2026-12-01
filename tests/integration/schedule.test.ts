@@ -247,6 +247,12 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       "https://discord.com/api/v10/webhooks/123456789012345678/proposal-fixture?wait=true",
     );
     const payload = JSON.parse(String(init?.body));
+    const testPayload = JSON.parse(String(testChannel.mock.calls[0][1]?.body));
+    for (const message of [testPayload, payload]) {
+      expect(message).not.toHaveProperty("username");
+      expect(message).not.toHaveProperty("avatar_url");
+      expect(message.embeds[0]).not.toHaveProperty("thumbnail");
+    }
     expect(payload).toMatchObject({
       allowed_mentions: { parse: [] },
       embeds: [
@@ -256,7 +262,6 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
             "Captain B proposed new match times",
           ),
           url: origin + "/tournaments/" + slug + "/schedule/requests",
-          thumbnail: { url: origin + "/mascot/liru/chat-icon.webp" },
           fields: [
             {
               name: "Official start",

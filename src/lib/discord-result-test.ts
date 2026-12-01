@@ -116,7 +116,7 @@ export async function sendDiscordResultTest(
 
   const outcome = await deliverDiscordWebhook(
     target.url,
-    discordResultTestMessage(target.locale, slug, runtime.origin, parsed.data.kind),
+    discordResultTestMessage(target.locale, slug, parsed.data.kind),
     null,
     request,
   );

@@ -16,28 +16,19 @@ function discordTranslator(locale: Locale) {
   );
 }
 
-function liruWebhookAppearance(origin: string) {
-  const icon = new URL("/mascot/liru/chat-icon.webp", origin).href;
-  return {
-    sender: { username: "Liru", avatar_url: icon },
-    embed: { color: 0x7951ae, thumbnail: { url: icon } },
-  };
-}
+const proposalColor = 0x7951ae;
 
 export function discordResultTestMessage(
   locale: Locale,
   edition: string,
-  origin: string,
   kind: "result" | "proposal" = "result",
 ) {
   const tr = discordTranslator(locale);
-  const appearance = kind === "proposal" ? liruWebhookAppearance(origin) : null;
   return {
-    ...appearance?.sender,
     allowed_mentions: { parse: [] },
     embeds: [
       {
-        ...appearance?.embed,
+        ...(kind === "proposal" && { color: proposalColor }),
         title:
           kind === "proposal"
             ? tr("Test reschedule notification")
@@ -86,9 +77,7 @@ export function discordScheduleMessage(input: {
   const tr = discordTranslator(locale);
   const timestamp = (iso: string) =>
     `<t:${Math.floor(Date.parse(iso) / 1000)}:F>`;
-  const appearance = liruWebhookAppearance(origin);
   return {
-    ...appearance.sender,
     allowed_mentions: { parse: [] },
     embeds: [
       {
@@ -97,7 +86,7 @@ export function discordScheduleMessage(input: {
           `/tournaments/${encodeURIComponent(slug)}/schedule/requests`,
           origin,
         ).href,
-        ...appearance.embed,
+        color: proposalColor,
         author: { name: plain(editionName, 80) },
         description: [
           [plain(roundName, 60), plain(fixtureLabel, 45)].join(" · "),

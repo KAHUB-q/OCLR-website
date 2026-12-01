@@ -28,7 +28,8 @@ Migration `0139_discord_captain_channel` disables previous shared-channel
 proposal settings and cancels pending proposal messages. An administrator must
 explicitly save the captains’ webhook before enabling notifications again.
 
-A captain’s new proposal or counterproposal queues a Liru card with the public
+Test messages and proposals use the name and avatar configured on the captains’
+webhook in Discord. A new proposal or counterproposal queues a card with the public
 matchup, proposing team, official start and candidate times in the reader’s
 Discord time zone. Its title opens the signed-in schedule request page. Private
 availability and decision notes stay on the website. A withdrawn, superseded,

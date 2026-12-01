@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  discordResultSettings,
+  discordScheduleDeliveries,
   editionEvents,
   editionState,
   fixtures,
@@ -270,6 +272,22 @@ export async function scheduleCommand(
               })
               .returning();
         requestId = after.id;
+        const [destination] = await tx
+          .select({ id: discordResultSettings.destinationId })
+          .from(discordResultSettings)
+          .where(
+            and(
+              eq(discordResultSettings.editionSlug, slug),
+              eq(discordResultSettings.proposalsEnabled, true),
+            ),
+          );
+        if (destination?.id) {
+          await tx.insert(discordScheduleDeliveries).values({
+            requestId: after.id,
+            version: after.version,
+            destinationId: destination.id,
+          });
+        }
         detail = { before: before ?? null, after };
       } else {
         if (!before || !activeSchedule(before.status))

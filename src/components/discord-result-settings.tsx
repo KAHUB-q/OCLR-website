@@ -22,6 +22,9 @@ export function DiscordResultSettingsForm({
   const [saved, setSaved] = useState(initial);
   const [url, setUrl] = useState("");
   const [enabled, setEnabled] = useState(initial.enabled);
+  const [proposalsEnabled, setProposalsEnabled] = useState(
+    initial.proposalsEnabled,
+  );
   const [locale, setLocale] = useState(initial.locale);
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState<"save" | "test" | null>(null);
@@ -32,11 +35,12 @@ export function DiscordResultSettingsForm({
     Boolean(url.trim()) ||
     remove ||
     saved.enabled !== enabled ||
+    saved.proposalsEnabled !== proposalsEnabled ||
     saved.locale !== locale;
   const canSave =
     changed &&
     !stale &&
-    (!enabled ||
+    ((!enabled && !proposalsEnabled) ||
       (saved.available && (saved.configured || Boolean(url.trim()))));
   const canTest = saved.available && saved.configured && !changed && !stale;
 
@@ -58,6 +62,7 @@ export function DiscordResultSettingsForm({
           body: JSON.stringify({
             expectedRevision: saved.revision,
             enabled,
+            proposalsEnabled,
             locale,
             webhookUrl: url,
             remove,
@@ -73,6 +78,7 @@ export function DiscordResultSettingsForm({
       const next = updateDiscordResultSettingsWrite.response.parse(body);
       setSaved(next);
       setEnabled(next.enabled);
+      setProposalsEnabled(next.proposalsEnabled);
       setLocale(next.locale);
       setUrl("");
       setRemove(false);
@@ -128,10 +134,10 @@ export function DiscordResultSettingsForm({
         className="settings-card form-stack"
         disabled={busy !== null || stale}
       >
-        <legend>{tr("Discord result notifications")}</legend>
+        <legend>{tr("Discord notifications")}</legend>
         <p className="muted small">
           {tr(
-            "Send newly published match results to the Discord channel for this tournament.",
+            "Choose which notifications to send to the Discord channel for this tournament.",
           )}
         </p>
         {!saved.available && (
@@ -179,6 +185,15 @@ export function DiscordResultSettingsForm({
           />
           {tr("Enable Discord result notifications")}
         </label>
+        <label className="actions">
+          <input
+            type="checkbox"
+            checked={proposalsEnabled}
+            disabled={remove || (!saved.available && !proposalsEnabled)}
+            onChange={(event) => setProposalsEnabled(event.target.checked)}
+          />
+          {tr("Notify the channel when a captain proposes new match times")}
+        </label>
         {saved.configured && (
           <label className="actions">
             <input
@@ -189,6 +204,7 @@ export function DiscordResultSettingsForm({
                 setRemove(removing);
                 if (removing) {
                   setEnabled(false);
+                  setProposalsEnabled(false);
                   setUrl("");
                 }
               }}
@@ -250,9 +266,15 @@ export function DiscordResultSettingsForm({
             {saved.recent.map((delivery, index) => (
               <li key={`${delivery.fixtureId}-${index}`}>
                 <Link
-                  href={`/admin/tournaments/${edition}/matches/${delivery.fixtureId}`}
+                  href={
+                    delivery.kind === "proposal"
+                      ? `/admin/tournaments/${edition}/matches/schedule-requests`
+                      : `/admin/tournaments/${edition}/matches/${delivery.fixtureId}`
+                  }
                 >
                   {delivery.fixtureLabel}
+                  {delivery.kind === "proposal" &&
+                    ` · ${tr("Schedule requests")}`}
                 </Link>
                 {" · "}
                 {tr(`discord_delivery_${delivery.status}`)}

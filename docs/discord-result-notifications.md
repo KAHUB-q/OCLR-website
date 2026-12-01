@@ -1,6 +1,6 @@
 # Discord result notifications (#1479)
 
-In **Tournament settings → Discord result notifications**, an administrator with
+In **Tournament settings → Discord notifications**, an administrator with
 configuration permission for that edition can paste an Incoming Webhook URL from
 a Discord text channel, choose the message language, and enable notifications.
 Each edition has its own destination. An empty URL field preserves the saved
@@ -12,6 +12,20 @@ containing the public season, round, match, teams, score and link. The site
 process polls for committed work every ten seconds. It edits the same message
 when a correction is published. A result withdrawal removes the score from
 the message. A newly enabled destination starts receiving future publications.
+
+## Reschedule proposals
+
+Enable **Notify the channel when a captain proposes new match times** and save.
+This option starts off for each edition and uses its saved channel and language.
+It works independently of result notifications and requires no slash command registration.
+
+A captain’s new proposal or counterproposal queues a Liru card with the public
+matchup, proposing team, official start and candidate times in the reader’s
+Discord time zone. Its title opens the signed-in schedule request page. Private
+availability and decision notes stay on the website. A withdrawn, superseded,
+answered or expired proposal is skipped if it is no longer actionable when the
+worker sends. Duplicate submissions share the original delivery. Check **Recent
+Discord deliveries** for its outcome.
 
 ## Configure the site
 

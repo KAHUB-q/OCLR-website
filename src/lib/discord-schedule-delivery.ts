@@ -1,0 +1,185 @@
+import { db } from "@/db";
+import {
+  discordResultSettings as settings,
+  discordScheduleDeliveries as deliveries,
+  scheduleRequests,
+} from "@/db/schema";
+import { and, asc, eq, gt, lte } from "drizzle-orm";
+import { fetch as discordFetch } from "undici";
+import { getPublicEdition } from "./content";
+import { remoteMode } from "./data-source";
+import { discordScheduleMessage } from "./discord-result-message";
+import {
+  discordResultRuntime,
+  readDiscordWebhook,
+} from "./discord-result-secret";
+import {
+  deliverDiscordWebhook,
+  type WebhookFetch,
+  type WebhookOutcome,
+} from "./discord-webhook-delivery";
+import { publicFixture } from "./public-competition";
+import { scheduleProposalTimes } from "./schedule-model";
+
+type Delivery = typeof deliveries.$inferSelect;
+type Outcome =
+  WebhookOutcome | { status: "cancelled"; failure: Delivery["failure"] };
+const jobKey = (job: Delivery) =>
+  and(
+    eq(deliveries.requestId, job.requestId),
+    eq(deliveries.version, job.version),
+  );
+
+async function claimProposal(now: Date) {
+  return db().transaction(async (tx) => {
+    // A worker that disappeared while posting may already have reached Discord.
+    await tx
+      .update(deliveries)
+      .set({ status: "attention", failure: "uncertain", updatedAt: now })
+      .where(
+        and(
+          eq(deliveries.status, "sending"),
+          lte(deliveries.updatedAt, new Date(now.getTime() - 120_000)),
+        ),
+      );
+    const [job] = await tx
+      .select()
+      .from(deliveries)
+      .where(
+        and(
+          eq(deliveries.status, "pending"),
+          lte(deliveries.nextAttemptAt, now),
+        ),
+      )
+      .orderBy(asc(deliveries.nextAttemptAt))
+      .limit(1)
+      .for("update", { skipLocked: true });
+    if (!job) return null;
+    const [claimed] = await tx
+      .update(deliveries)
+      .set({ status: "sending", attempts: job.attempts + 1, updatedAt: now })
+      .where(jobKey(job))
+      .returning();
+    return claimed;
+  });
+}
+
+async function sendProposal(
+  job: Delivery,
+  runtime: NonNullable<ReturnType<typeof discordResultRuntime>>,
+  send: WebhookFetch,
+): Promise<Outcome> {
+  const [proposal] = await db()
+    .select()
+    .from(scheduleRequests)
+    .where(eq(scheduleRequests.id, job.requestId));
+  if (
+    !proposal?.fixtureId ||
+    proposal.status !== "waiting" ||
+    proposal.version !== job.version
+  )
+    return { status: "cancelled", failure: null };
+
+  const slug = proposal.editionSlug;
+  const edition = await getPublicEdition(slug);
+  const fixture = edition && (await publicFixture(slug, proposal.fixtureId));
+  const times = scheduleProposalTimes(
+    proposal.proposedAt.toISOString(),
+    proposal.proposedTimes,
+  ).filter((time) => Date.parse(time) > Date.now());
+  if (
+    !edition ||
+    !fixture?.confirmed ||
+    !fixture.home.team ||
+    !fixture.away.team ||
+    fixture.scheduledAt !== proposal.basis.scheduledAt ||
+    Date.parse(fixture.scheduledAt) <= Date.now() ||
+    fixture.status !== "scheduled" ||
+    !times.length
+  )
+    return { status: "cancelled", failure: null };
+
+  // Recheck both the current proposal and its edition destination immediately before the POST.
+  const [active] = await db()
+    .select({
+      destination: settings.destinationId,
+      enabled: settings.proposalsEnabled,
+      locale: settings.locale,
+      sealed: settings.sealedUrl,
+      version: scheduleRequests.version,
+      status: scheduleRequests.status,
+    })
+    .from(deliveries)
+    .innerJoin(scheduleRequests, eq(scheduleRequests.id, deliveries.requestId))
+    .innerJoin(settings, eq(settings.editionSlug, scheduleRequests.editionSlug))
+    .where(
+      and(
+        jobKey(job),
+        eq(deliveries.status, "sending"),
+        gt(deliveries.updatedAt, new Date(Date.now() - 120_000)),
+      ),
+    );
+  if (!active?.enabled || active.destination !== job.destinationId)
+    return { status: "cancelled", failure: "destination_changed" };
+  if (active.status !== "waiting" || active.version !== job.version)
+    return { status: "cancelled", failure: null };
+  const url =
+    active.sealed &&
+    readDiscordWebhook(
+      active.sealed,
+      runtime.key,
+      `${slug}/${job.destinationId}`,
+    );
+  if (!url) return { status: "attention", failure: "credential" };
+  const team =
+    proposal.proposerId === proposal.basis.homeCaptainId
+      ? fixture.home.team
+      : fixture.away.team;
+  return deliverDiscordWebhook(
+    url,
+    discordScheduleMessage({
+      origin: runtime.origin,
+      slug,
+      locale: active.locale,
+      editionName: edition.name,
+      roundName: fixture.roundName,
+      fixtureLabel: fixture.label,
+      home: fixture.home.team.name,
+      away: fixture.away.team.name,
+      proposingTeam: team.name,
+      official: fixture.scheduledAt,
+      times,
+    }),
+    null,
+    send,
+  );
+}
+
+export async function drainDiscordProposals(send: WebhookFetch = discordFetch) {
+  const runtime = discordResultRuntime();
+  if (!runtime || remoteMode() || !process.env.DATABASE_URL) return;
+  for (let i = 0; i < 8; i++) {
+    const job = await claimProposal(new Date());
+    if (!job) return;
+    const outcome = await sendProposal(job, runtime, send);
+    const now = new Date();
+    const status =
+      outcome.status === "retry"
+        ? job.attempts < 8
+          ? "pending"
+          : "attention"
+        : outcome.status;
+    await db()
+      .update(deliveries)
+      .set({
+        status,
+        failure: outcome.status === "sent" ? null : outcome.failure,
+        updatedAt: now,
+        nextAttemptAt:
+          outcome.status === "retry"
+            ? new Date(now.getTime() + outcome.delay)
+            : now,
+      })
+      .where(and(jobKey(job), eq(deliveries.status, "sending")));
+  }
+}

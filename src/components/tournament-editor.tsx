@@ -1448,7 +1448,7 @@ export function TournamentEditor({
           { value: "schedule", label: "Milestones" },
           { value: "publication", label: "Publication" },
           ...(discord
-            ? [{ value: "discord", label: "Discord result notifications" }]
+            ? [{ value: "discord", label: "Discord notifications" }]
             : []),
         ]}
         onChange={(next) => {

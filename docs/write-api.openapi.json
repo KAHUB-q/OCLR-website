@@ -44226,8 +44226,8 @@
     "/api/admin/tournaments/{edition}/discord-results": {
       "patch": {
         "operationId": "updateDiscordResultSettings",
-        "summary": "Update an edition's Discord result notification settings",
-        "description": "Requires an edition settings grant and the current settings revision. A blank URL retains the destination. A populated URL replaces it. An explicit remove clears it and disables notifications. URLs are accepted only over the site’s same-origin browser session and stored encrypted.",
+        "summary": "Update an edition's Discord notification settings",
+        "description": "Requires an edition settings grant and the current settings revision. Results and reschedule proposals can be enabled independently. Omitting proposalsEnabled preserves the saved choice. A blank URL retains the destination. A populated URL replaces it. An explicit remove clears it and disables notifications. URLs are accepted only over the site’s same-origin browser session and stored encrypted.",
         "security": [
           {
             "browserSession": []
@@ -44269,6 +44269,9 @@
                     "maximum": 2147483646
                   },
                   "enabled": {
+                    "type": "boolean"
+                  },
+                  "proposalsEnabled": {
                     "type": "boolean"
                   },
                   "locale": {
@@ -44327,6 +44330,9 @@
                     "enabled": {
                       "type": "boolean"
                     },
+                    "proposalsEnabled": {
+                      "type": "boolean"
+                    },
                     "locale": {
                       "type": "string",
                       "enum": [
@@ -44353,6 +44359,13 @@
                           },
                           "fixtureLabel": {
                             "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "result",
+                              "proposal"
+                            ]
                           },
                           "status": {
                             "type": "string",
@@ -44387,6 +44400,7 @@
                         "required": [
                           "fixtureId",
                           "fixtureLabel",
+                          "kind",
                           "status",
                           "failure"
                         ],
@@ -44399,6 +44413,7 @@
                     "revision",
                     "configured",
                     "enabled",
+                    "proposalsEnabled",
                     "locale",
                     "attentionCount",
                     "recent"

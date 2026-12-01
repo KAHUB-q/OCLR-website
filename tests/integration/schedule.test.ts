@@ -12,6 +12,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, closeDb } from "../../src/db";
 import {
   captains,
+  discordScheduleDeliveries,
   editionEvents,
   editionState,
   fixtures,
@@ -32,6 +33,11 @@ import {
   tournamentRounds,
   users,
 } from "../../src/db/schema";
+import {
+  discordResultSettingsForAdmin,
+  saveDiscordResultSettings,
+} from "../../src/lib/discord-result-settings";
+import { drainDiscordProposals } from "../../src/lib/discord-schedule-delivery";
 import { scheduleCommand } from "../../src/lib/schedule";
 import { scheduleWorkspace } from "../../src/lib/schedule-reads";
 import { playerTimetableCommand } from "../../src/lib/player-workspace";
@@ -168,6 +174,106 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
     );
     return r;
   }
+  it("posts each actionable proposal version once to the opted-in edition channel", async () => {
+    vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
+    const settings = {
+      enabled: false,
+      locale: "en",
+      expectedRevision: 0,
+      webhookUrl:
+        "https://discord.com/api/webhooks/123456789012345678/proposal-fixture",
+    };
+    await saveDiscordResultSettings(admin, slug, settings);
+    const initial = await propose();
+    expect(await db().select().from(discordScheduleDeliveries)).toHaveLength(0);
+    await saveDiscordResultSettings(admin, slug, {
+      ...settings,
+      webhookUrl: "",
+      proposalsEnabled: true,
+      expectedRevision: 1,
+    });
+    const send = vi.fn<typeof fetch>(async () =>
+      Response.json({ id: "123456789012345679" }),
+    );
+    const counter = command("propose", {
+      requestId: initial.id,
+      expectedVersion: 1,
+      proposedTimes: [proposed, "2090-01-03T12:00:00.000Z"],
+    });
+    await scheduleCommand(b, slug, counter);
+    await scheduleCommand(b, slug, counter);
+    await Promise.all([
+      drainDiscordProposals(send),
+      drainDiscordProposals(send),
+    ]);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [url, init] = send.mock.calls[0];
+    expect(url).toBe(
+      "https://discord.com/api/v10/webhooks/123456789012345678/proposal-fixture?wait=true",
+    );
+    const payload = JSON.parse(String(init?.body));
+    expect(payload).toMatchObject({
+      allowed_mentions: { parse: [] },
+      embeds: [
+        {
+          title: "Match reschedule proposed",
+          description: expect.stringContaining(
+            "Captain B proposed new match times",
+          ),
+          url: origin + "/tournaments/" + slug + "/schedule/requests",
+          thumbnail: { url: origin + "/mascot/liru/chat-icon.webp" },
+          fields: [
+            {
+              name: "Official start",
+              value: "<t:" + Date.parse(official) / 1000 + ":F>",
+            },
+            {
+              name: "Proposed start times",
+              value:
+                "<t:" +
+                Date.parse(proposed) / 1000 +
+                ":F>\n<t:" +
+                Date.parse("2090-01-03T12:00:00Z") / 1000 +
+                ":F>",
+            },
+          ],
+        },
+      ],
+    });
+    const amend = command("propose", {
+      requestId: initial.id,
+      expectedVersion: 2,
+      proposedAt: proposed,
+    });
+    await scheduleCommand(a, slug, amend);
+    await scheduleCommand(
+      a,
+      slug,
+      command("withdraw", { requestId: initial.id, expectedVersion: 3 }),
+    );
+    await drainDiscordProposals(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    await propose();
+    await saveDiscordResultSettings(admin, slug, {
+      ...settings,
+      webhookUrl: "",
+      expectedRevision: 2,
+      proposalsEnabled: false,
+    });
+    await drainDiscordProposals(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await discordResultSettingsForAdmin(admin, slug)).toMatchObject({
+      recent: expect.arrayContaining([
+        expect.objectContaining({ kind: "proposal", status: "sent" }),
+        expect.objectContaining({
+          kind: "proposal",
+          status: "cancelled",
+          failure: "destination_changed",
+        }),
+      ]),
+    });
+  });
+
   it("reads saved timetable entries under the same captain and player permissions", async () => {
     await db().insert(registrations).values({
       editionSlug: slug,

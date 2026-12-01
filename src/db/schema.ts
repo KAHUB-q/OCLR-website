@@ -3438,10 +3438,15 @@ export const discordResultSettings = pgTable(
     revision: integer("revision").notNull(),
     destinationId: uuid("destination_id"),
     sealedUrl: text("sealed_url"),
+    proposalsEnabled: boolean("proposals_enabled").notNull().default(false),
     enabled: boolean("enabled").notNull(),
     locale: text("locale").$type<import("@/i18n/config").Locale>().notNull(),
   },
   (t) => [
+    check(
+      "discord_proposals_require_destination",
+      sql`NOT ${t.proposalsEnabled} OR ${t.destinationId} IS NOT NULL`,
+    ),
     check("discord_result_settings_revision", sql`${t.revision} > 0`),
     check(
       "discord_result_settings_locale",
@@ -3454,6 +3459,39 @@ export const discordResultSettings = pgTable(
       AND (NOT ${t.enabled} OR ${t.sealedUrl} IS NOT NULL)
     `,
     ),
+  ],
+);
+
+// Each counterproposal is a new notification, even when it targets the same fixture.
+export const discordScheduleDeliveries = pgTable(
+  "discord_schedule_deliveries",
+  {
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => scheduleRequests.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    destinationId: uuid("destination_id").notNull(),
+    status: text("status", { enum: discordDeliveryStatuses })
+      .notNull()
+      .default("pending"),
+    failure: text("failure", { enum: discordDeliveryFailures }),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.requestId, t.version] }),
+    index("discord_schedule_deliveries_ready_idx")
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} = 'pending'`),
+    index("discord_schedule_deliveries_sending_idx")
+      .on(t.updatedAt)
+      .where(sql`${t.status} = 'sending'`),
+    index("discord_schedule_deliveries_destination_idx").on(t.destinationId),
   ],
 );
 

@@ -48,6 +48,43 @@ const plain = (text: string, max: number) =>
     .join("")
     .replace(/[\\`*_~|[\]<>()]/g, "\\$&");
 
+type ScheduleNoticeKind = "proposal" | "agreement" | "approval";
+
+function scheduleNoticeCopy(
+  kind: ScheduleNoticeKind,
+  actingTeam: string,
+  tr: ReturnType<typeof discordTranslator>,
+) {
+  switch (kind) {
+    case "proposal":
+      return {
+        title: tr("Match reschedule proposed"),
+        description: tr(
+          "{team} proposed new match times. The official start still applies.",
+          { team: plain(actingTeam, 70) },
+        ),
+        startLabel: tr("Proposed start times"),
+      };
+    case "agreement":
+      return {
+        title: tr("Captains agreed on a match time"),
+        description: tr(
+          "{team} accepted the proposed time and submitted it for staff review.",
+          { team: plain(actingTeam, 70) },
+        ),
+        startLabel: tr("Agreed start"),
+      };
+    case "approval":
+      return {
+        title: tr("Match reschedule approved"),
+        description: tr(
+          "Staff approved the schedule change. The new start time is official.",
+        ),
+        startLabel: tr("New official start"),
+      };
+  }
+}
+
 export function discordScheduleMessage(input: {
   origin: string;
   slug: string;
@@ -58,8 +95,8 @@ export function discordScheduleMessage(input: {
   home: string;
   away: string;
   actingTeam: string;
-  accepted: boolean;
-  recipientUid: string | null;
+  kind: ScheduleNoticeKind;
+  recipientUids: string[];
   official: string;
   times: string[];
 }) {
@@ -73,51 +110,45 @@ export function discordScheduleMessage(input: {
     home,
     away,
     actingTeam,
-    accepted,
-    recipientUid,
+    kind,
+    recipientUids,
     official,
     times,
   } = input;
   const tr = discordTranslator(locale);
+  const copy = scheduleNoticeCopy(kind, actingTeam, tr);
   const timestamp = (iso: string) =>
     `<t:${Math.floor(Date.parse(iso) / 1000)}:F>`;
   return {
-    ...(recipientUid && { content: `<@${recipientUid}>` }),
+    ...(recipientUids.length > 0 && {
+      content: recipientUids.map((uid) => `<@${uid}>`).join(" "),
+    }),
     allowed_mentions: {
       parse: [],
-      ...(recipientUid && { users: [recipientUid] }),
+      ...(recipientUids.length > 0 && { users: recipientUids }),
     },
     embeds: [
       {
-        title: accepted
-          ? tr("Captains agreed on a match time")
-          : tr("Match reschedule proposed"),
+        title: copy.title,
         url: new URL(
           `/tournaments/${encodeURIComponent(slug)}/schedule/requests`,
           origin,
         ).href,
-        color: accepted ? 0x287969 : proposalColor,
+        color: kind === "proposal" ? proposalColor : 0x287969,
         author: { name: plain(editionName, 80) },
         description: [
           [plain(roundName, 60), plain(fixtureLabel, 45)].join(" · "),
           `**${plain(home, 70)} vs ${plain(away, 70)}**`,
-          accepted
-            ? tr(
-                "{team} accepted the proposed time and submitted it for staff review.",
-                { team: plain(actingTeam, 70) },
-              )
-            : tr(
-                "{team} proposed new match times. The official start still applies.",
-                { team: plain(actingTeam, 70) },
-              ),
+          copy.description,
         ].join("\n"),
         fields: [
           {
-            name: accepted ? tr("Original start") : tr("Official start"),
+            name:
+              kind === "proposal" ? tr("Official start") : tr("Original start"),
             value: timestamp(official),
           },
           {
-            name: accepted ? tr("Agreed start") : tr("Proposed start times"),
+            name: copy.startLabel,
             value: times.map(timestamp).join("\n"),
           },
         ],

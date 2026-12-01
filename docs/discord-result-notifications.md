@@ -18,7 +18,7 @@ the message. A newly enabled destination starts receiving future publications.
 ## Reschedule proposals
 
 Create a webhook in the edition’s **captains’ Discord channel**. In **Tournament
-settings → Discord notifications**, paste it into **Captains’ channel webhook URL**,
+settings → Discord notifications**, paste it into **Captain notification webhook**,
 enable **Notify the channel when a captain proposes new match times**, and save.
 Use **Test captains’ channel** to verify the destination. Both destinations use
 the edition’s selected language. A captains’ channel can be configured on its

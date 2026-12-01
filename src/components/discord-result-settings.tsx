@@ -43,7 +43,7 @@ function ChannelFields({
       <label className="field">
         <span>
           {proposal
-            ? tr("Captains’ channel webhook URL")
+            ? tr("Captain notification webhook")
             : tr("Match result webhook URL")}
         </span>
         <input

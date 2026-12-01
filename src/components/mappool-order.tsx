@@ -26,6 +26,7 @@ export function MappoolOrder({
   editable,
   onFeedback,
   renderActions,
+  renderNote,
 }: {
   url: string;
   pool: MappoolWorkspace["pools"][number];
@@ -34,6 +35,7 @@ export function MappoolOrder({
   editable: boolean;
   onFeedback: (message: string, failed?: boolean) => void;
   renderActions: (entry: Entry, disabled: boolean) => ReactNode;
+  renderNote?: (entry: Entry) => ReactNode;
 }) {
   const tr = useAppTranslations();
 
@@ -253,6 +255,11 @@ export function MappoolOrder({
                 ? " drop-after"
                 : " drop-before"
               : "";
+          const badge = (
+            <strong className="mappool-slot-badge" data-category={category}>
+              {label}
+            </strong>
+          );
           return (
             <li
               key={entry.id}
@@ -261,7 +268,7 @@ export function MappoolOrder({
               data-category={category}
               className={`mappool-entry-controls${dragging === entry.id ? " is-dragging" : ""}${dropClass}`}
             >
-              {editable && (
+              {editable ? (
                 <div className="mappool-order-controls">
                   <button
                     type="button"
@@ -304,9 +311,7 @@ export function MappoolOrder({
                   >
                     <span aria-hidden="true">⠿</span>
                   </button>
-                  <strong className="mappool-slot-badge" data-category={category}>
-                    {label}
-                  </strong>
+                  {badge}
                   <div className="actions mappool-move-arrows">
                     <button
                       type="button"
@@ -352,15 +357,19 @@ export function MappoolOrder({
                     </select>
                   </label>
                 </div>
+              ) : (
+                badge
               )}
-              <BeatmapDetails
-                beatmapId={entry.beatmapId}
-                metadata={entry.metadata}
-                label={editable ? undefined : label}
-                category={category}
-                source={entry.source}
-                showBeatmapId
-              />
+              <div className="mappool-entry-details">
+                <BeatmapDetails
+                  beatmapId={entry.beatmapId}
+                  metadata={entry.metadata}
+                  category={category}
+                  source={entry.source}
+                  showBeatmapId
+                />
+                {renderNote?.(entry)}
+              </div>
               {renderActions(entry, changed || busy || !!dragging)}
             </li>
           );

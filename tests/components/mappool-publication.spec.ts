@@ -195,6 +195,29 @@ test("preserves read-only and completed-fixture controls", async ({ page }) => {
   await expect(
     page.getByText(/referenced by a completed fixture/),
   ).toBeVisible();
+  await expect(heading.locator(".mappool-status-badge")).toHaveText([
+    "Published",
+    "Map editing locked",
+  ]);
+  await expect(page.getByRole("tablist", { name: "Pool tools" })).toHaveCount(
+    0,
+  );
+  await page.goto("/mappool-actions?completed&exhibition");
+  await expect(control).toBeEnabled();
+  await expect(control).not.toBeChecked();
+  await expect(heading.locator(".mappool-status-badge")).toHaveText([
+    "Draft",
+    "Map editing locked",
+  ]);
+  await expect(page.getByRole("tablist", { name: "Pool tools" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("tablist", { name: "Mod categories" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Add a .* beatmap/ }),
+  ).toHaveCount(0);
   await page.goto("/mappool-actions?locked&published");
   await expect(control).toBeChecked();
   await expect(control).toBeEnabled();

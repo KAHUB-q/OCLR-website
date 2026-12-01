@@ -1,5 +1,11 @@
 # S6 surviving historical sources (#289)
 
+The public schedule numbers the 34 recorded matches `#01` through `#34` in MP
+room-open order. Numbers follow the recorded match IDs when the schedule is
+filtered. The match details retain the original room title. The later recovered
+winners bracket final, [MP 85501582](https://osu.ppy.sh/community/matches/85501582),
+is `#30`.
+
 ## Coach UID verification (2026-11-20, Asia/Taipei)
 
 All 12 coaches were linked to their confirmed osu! accounts through the

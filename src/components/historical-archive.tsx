@@ -22,6 +22,7 @@ import { sameHistoricalMatches } from "@/lib/archive-progression-display";
 import { publicBracket } from "@/lib/brackets";
 import { frontendConnection } from "@/lib/frontend-data";
 import { archiveEventMatches } from "@/lib/archive-event-matches";
+import { archiveMatchLabel } from "@/lib/archive-match-label";
 import { mappoolDisplayName } from "@/lib/mappool-label";
 import { archiveStaff, archiveMatchStaffLabel } from "@/lib/archive-staff";
 import { archivePlayerRoleLabel } from "@/lib/archive-player-role";
@@ -195,7 +196,7 @@ async function HistoricalArchiveContent({
     >
       <header className="archive-match-meta">
         <Link className="text-link" href={href("matches", m.id)}>
-          {m.label}
+          {archiveMatchLabel(a, m)}
         </Link>
         <span>{m.stage}</span>
         <span className="muted small">
@@ -204,6 +205,9 @@ async function HistoricalArchiveContent({
             : tr("Not recorded")}
         </span>
       </header>
+      {section === "match" && archiveMatchLabel(a, m) !== m.label && (
+        <p className="muted small">{m.label}</p>
+      )}
       {(m.roomOpenedAt ?? m.review?.startedAt) && (
         <p className="muted small">
           {tr("MP room opened")} ·{" "}
@@ -414,6 +418,7 @@ async function HistoricalArchiveContent({
             ? tr("Round {value0}", { value0: Number(roundNumber[1]) })
             : (labels?.get(round.label) ?? round.label);
           for (const match of round.matches) {
+            match.label = archiveMatchLabel(a, match);
             if (match.note) match.note = labels?.get(match.note) ?? match.note;
             if (
               a.matches.find((m) => m.id === match.id)?.forfeitWinner !==
@@ -788,7 +793,10 @@ async function HistoricalArchiveContent({
         );
       });
     if (section === "match" && !matches.length) notFound();
-    title = section === "match" ? matches[0].label : tr("Matches & results");
+    title =
+      section === "match"
+        ? archiveMatchLabel(a, matches[0])
+        : tr("Matches & results");
     const statistics =
       section === "match" &&
       !preview &&

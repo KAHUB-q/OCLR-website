@@ -1,4 +1,5 @@
 import { archiveMatchPool } from "./archive-match-pool";
+import { archiveMatchLabel } from "./archive-match-label";
 import { formatDate } from "./editions";
 import {
   archiveWinner,
@@ -20,7 +21,7 @@ export function archiveEventMatches(
     const pool = archiveMatchPool(archive, m);
     return {
       id: m.id,
-      label: m.label,
+      label: archiveMatchLabel(archive, m),
       round: m.stage,
       stage: m.stage,
       pool: pool ? poolName(pool.name, pool.id) : "—",

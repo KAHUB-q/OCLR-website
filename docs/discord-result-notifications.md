@@ -24,6 +24,12 @@ Use **Test captains’ channel** to verify the destination. Both destinations us
 the edition’s selected language. A captains’ channel can be configured on its
 own and requires no slash command registration.
 
+In **Team management → Edit team**, enter the captain’s numeric Discord user
+ID and save. Clear it to unlink the account. Each binding belongs to that
+captain’s appointment in this edition. A proposal mentions the opposing captain
+who needs to respond, using their binding at delivery time. Unlinked captains
+still receive the usual channel message. Test messages do not ping anyone.
+
 Migration `0139_discord_captain_channel` disables previous shared-channel
 proposal settings and cancels pending proposal messages. An administrator must
 explicitly save the captains’ webhook before enabling notifications again.

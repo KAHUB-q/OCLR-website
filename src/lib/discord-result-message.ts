@@ -58,6 +58,7 @@ export function discordScheduleMessage(input: {
   home: string;
   away: string;
   proposingTeam: string;
+  recipientUid: string | null;
   official: string;
   times: string[];
 }) {
@@ -71,6 +72,7 @@ export function discordScheduleMessage(input: {
     home,
     away,
     proposingTeam,
+    recipientUid,
     official,
     times,
   } = input;
@@ -78,7 +80,11 @@ export function discordScheduleMessage(input: {
   const timestamp = (iso: string) =>
     `<t:${Math.floor(Date.parse(iso) / 1000)}:F>`;
   return {
-    allowed_mentions: { parse: [] },
+    ...(recipientUid && { content: `<@${recipientUid}>` }),
+    allowed_mentions: {
+      parse: [],
+      ...(recipientUid && { users: [recipientUid] }),
+    },
     embeds: [
       {
         title: tr("Match reschedule proposed"),

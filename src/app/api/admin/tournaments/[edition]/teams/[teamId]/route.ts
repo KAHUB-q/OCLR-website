@@ -8,7 +8,7 @@ import { staffTeams } from "@/lib/team-reads";
 import { updateTeams } from "@/lib/teams";
 import { storeTeamImage, removeTeamImage } from "@/lib/team-media";
 import { teamImageMimeTypes } from "@/lib/team-image-formats";
-import { editTeamIdentityWrite } from "@/lib/draft-setup-write-contracts";
+import { discordUserId, editTeamIdentityWrite } from "@/lib/draft-setup-write-contracts";
 import { apiError, HttpError, requireSameOrigin } from "@/lib/http";
 export async function PATCH(
   request: Request,
@@ -41,6 +41,9 @@ export async function PATCH(
     const form = await new Response(Buffer.concat(chunks), {
       headers: { "Content-Type": request.headers.get("content-type") ?? "" },
     }).formData();
+    const uid = form.get("captainDiscordUid");
+    if (uid !== null && uid !== "" && !discordUserId.safeParse(uid).success)
+      throw new HttpError(400, "Enter a valid numeric Discord user ID.");
     const image = form.get("image");
     if (
       image instanceof File &&
@@ -63,6 +66,7 @@ export async function PATCH(
           action: "edit",
           teamId,
           name: form.get("name"),
+          ...(uid !== null && { captainDiscordUid: uid || null }),
           capacity: before.capacity,
           avatarKey:
             uploaded ??

@@ -684,6 +684,25 @@ export const captains = pgTable(
     ),
   ],
 );
+export const captainDiscordBindings = pgTable(
+  "captain_discord_bindings",
+  {
+    editionSlug: text("edition_slug").notNull(),
+    captainId: bigint("captain_id", { mode: "number" }).notNull(),
+    discordUserId: text("discord_user_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.editionSlug, t.captainId] }),
+    foreignKey({
+      name: "captain_discord_appointment_fk",
+      columns: [t.editionSlug, t.captainId],
+      foreignColumns: [captains.editionSlug, captains.userId],
+    }).onDelete("cascade"),
+    unique("captain_discord_user_per_edition").on(t.editionSlug, t.discordUserId),
+    check("captain_discord_valid_user_id", sql`${t.discordUserId} ~ '^[1-9][0-9]{16,19}$' AND (length(${t.discordUserId}) < 20 OR ${t.discordUserId} COLLATE "C" <= '18446744073709551615')`),
+  ],
+);
+
 export const editionEvents = pgTable(
   "edition_events",
   {

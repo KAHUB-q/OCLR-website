@@ -981,6 +981,13 @@
       "when": 1796112394732,
       "tag": "0139_discord_captain_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796126020232,
+      "tag": "0140_captain_discord_bindings",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,7 @@ import {
 } from "./editions";
 import { HttpError } from "./http-error";
 import { getOsuUserProfile } from "./osu-profiles";
+import { saveCaptainDiscordBinding } from "./captain-discord";
 import { staffTeams } from "./team-reads";
 
 export async function updateTeams(
@@ -101,6 +102,8 @@ export async function updateTeams(
           .from(teamCoaches)
           .where(eq(teamCoaches.editionSlug, slug))
       : [];
+    let discordBindingChange;
+    let refreshSnapshot = !coachAction;
     if (command.action === "add_coach" || command.action === "remove_coach") {
       const team = before.find((t) => t.id === command.teamId);
       if (!team) throw new HttpError(404, "Team not found.");
@@ -218,14 +221,31 @@ export async function updateTeams(
           409,
           "Capacity cannot be smaller than the current roster.",
         );
-      await tx
-        .update(teams)
-        .set({
-          name: command.name,
-          capacity: command.capacity,
-          avatarKey: command.avatarKey,
-        })
-        .where(eq(teams.id, team.id));
+      if (command.captainDiscordUid !== undefined) {
+        discordBindingChange = await saveCaptainDiscordBinding(
+          tx,
+          slug,
+          team.captainId,
+          command.captainDiscordUid,
+        );
+      }
+      refreshSnapshot =
+        command.captainDiscordUid === undefined ||
+        team.name !== command.name ||
+        team.capacity !== command.capacity ||
+        team.avatarKey !== command.avatarKey;
+      if (refreshSnapshot) {
+        await tx
+          .update(teams)
+          .set({
+            name: command.name,
+            capacity: command.capacity,
+            avatarKey: command.avatarKey,
+          })
+          .where(eq(teams.id, team.id));
+      } else if (!discordBindingChange) {
+        return;
+      }
     } else if (command.action === "publish_all_identities") {
       const pending = before.filter((team) => !team.identityPublished);
       if (!pending.length) return;
@@ -286,15 +306,16 @@ export async function updateTeams(
       .select()
       .from(teams)
       .where(and(eq(teams.editionSlug, slug), isNull(teams.archivedAt)));
-    const draftRevision = coachAction
-      ? null
-      : await refreshDraftSnapshot(tx, slug);
+    const draftRevision = refreshSnapshot
+      ? await refreshDraftSnapshot(tx, slug)
+      : null;
     await tx.insert(editionEvents).values({
       editionSlug: slug,
       actorId: actor.osuId,
       kind: `team_${command.action}`,
       detail: {
         draftRevision,
+        ...(discordBindingChange && { discordBindingChange }),
         ...(coachAction
           ? {
               coachesBefore,

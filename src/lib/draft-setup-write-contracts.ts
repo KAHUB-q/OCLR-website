@@ -45,6 +45,11 @@ const captainCommand = z
   })
   .strict();
 
+export const discordUserId = z
+  .string()
+  .regex(/^[1-9]\d{16,19}$/)
+  .refine((value) => value.length < 20 || value <= "18446744073709551615");
+
 const teamInput = z
   .object({
     captainId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
@@ -84,6 +89,7 @@ const teamCommand = z
           name: teamInput.shape.name,
           capacity: teamInput.shape.capacity,
           avatarKey: z.uuid().nullable(),
+          captainDiscordUid: discordUserId.nullable().optional(),
         })
         .strict(),
       z
@@ -213,6 +219,12 @@ export const changeTeamsWrite = {
 } as const satisfies WriteApiOperation;
 
 const teamIdentityFields = z.looseObject({
+  captainDiscordUid: z
+    .union([discordUserId, z.literal("")])
+    .optional()
+    .describe(
+      "Private Discord user ID of the appointed captain. Empty clears the binding. Omitted preserves it.",
+    ),
   name: teamInput.shape.name,
   expectedVersion: z
     .string()

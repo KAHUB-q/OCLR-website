@@ -25,10 +25,12 @@ export function TeamDirectory({
   data,
   edition,
   groups,
+  discordBindings,
 }: {
   data: Teams;
   edition: string;
   groups: Group[];
+  discordBindings?: Record<string, string> | null;
 }) {
   const tr = useAppTranslations();
   const [query, setQuery] = useState("");
@@ -259,6 +261,11 @@ export function TeamDirectory({
                           slug={edition}
                           version={data.version}
                           team={t}
+                          captainDiscordUid={
+                            discordBindings
+                              ? (discordBindings[t.captainId] ?? "")
+                              : undefined
+                          }
                         />
                         <button
                           type="button"

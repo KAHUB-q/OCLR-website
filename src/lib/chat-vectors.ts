@@ -6,7 +6,12 @@ import { db } from "@/db";
 import { chatSourceVectors as vectors } from "@/db/schema";
 import type { Edition } from "./editions";
 import { chatConfiguration } from "./chat-config";
-import { chatTerms, rankedSources, type ChatSource } from "./chat-retrieval";
+import {
+  chatTerms,
+  fuseChatRankings,
+  rankedSources,
+  type ChatSource,
+} from "./chat-retrieval";
 import { seasonContent, type ChatCollection } from "./chat-season-content";
 
 export const pgvectorMaxDimensions = 16_000;
@@ -147,15 +152,7 @@ export async function searchSeasonIndex(
       // Keyword hits remain usable while the embedding endpoint is unavailable.
     }
   }
-  // Interleave both rankings, then require an exact match with today's public read model.
-  const hits = [
-    ...new Map(
-      lexical
-        .flatMap((row, i) => [row, ...semantic.slice(i, i + 1)])
-        .concat(semantic)
-        .map((row) => [row.editionSlug + ":" + row.digest, row]),
-    ).values(),
-  ];
+  const hits = fuseChatRankings(lexical, semantic);
   const reads = new Map<string, Map<string, ChatSource>>();
   const sources: ChatSource[] = [];
   for (const hit of hits) {

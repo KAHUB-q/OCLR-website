@@ -153,3 +153,24 @@ export function rankedSources<T extends ChatSource>(
     .slice(0, limit)
     .map((hit) => hit.source);
 }
+
+/** Combine keyword and embedding ranks without comparing their different score scales. */
+export function fuseChatRankings<
+  T extends { editionSlug: string; digest: string },
+>(lexical: readonly T[], semantic: readonly T[]) {
+  const candidates = new Map<string, { hit: T; score: number }>();
+  // Reciprocal rank fusion (k = 60). Each query returns unique rows per edition and digest.
+  for (const ranking of [lexical, semantic]) {
+    for (const [index, hit] of ranking.entries()) {
+      const key = hit.editionSlug + ":" + hit.digest;
+      const vote = 1 / (60 + index + 1);
+      const existing = candidates.get(key);
+      if (existing) existing.score += vote;
+      else candidates.set(key, { hit, score: vote });
+    }
+  }
+  // Stable ties keep the keyword result first. Publication checks still need the full list.
+  return [...candidates.values()]
+    .sort((a, b) => b.score - a.score)
+    .map(({ hit }) => hit);
+}

@@ -22289,6 +22289,23 @@
           { "$ref": "#/components/schemas/Read7b5b3cfffa80" }
         ]
       },
+      "Read626d47d3fdb4": {
+        "type": "object",
+        "properties": {
+          "stageId": { "type": "string" },
+          "groupKey": { "type": "string" },
+          "groupName": { "type": "string" },
+          "rank": {
+            "anyOf": [
+              { "type": "number", "const": 2 },
+              { "type": "number", "const": 1 },
+              { "type": "number", "const": 3 }
+            ]
+          }
+        },
+        "required": ["stageId", "groupKey", "groupName", "rank"],
+        "additionalProperties": false
+      },
       "Read653b5ad68e9f": {
         "type": "array",
         "items": { "$ref": "#/components/schemas/Readc19c7482b9cd" }
@@ -27408,6 +27425,24 @@
                 "result": { "$ref": "#/components/schemas/Read4698e41ad379" },
                 "exhibitionSides": {
                   "$ref": "#/components/schemas/Readc4bfb77cf821"
+                },
+                "groupSeeds": {
+                  "anyOf": [
+                    { "type": "null", "x-oclr-undefined": true },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "home": {
+                          "$ref": "#/components/schemas/Read626d47d3fdb4"
+                        },
+                        "away": {
+                          "$ref": "#/components/schemas/Read626d47d3fdb4"
+                        }
+                      },
+                      "required": ["home", "away"],
+                      "additionalProperties": false
+                    }
+                  ]
                 },
                 "id": { "type": "string" },
                 "editionSlug": { "type": "string" },

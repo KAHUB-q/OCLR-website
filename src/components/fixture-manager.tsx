@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { LoadingRegion } from "./loading-region";
 import { WorkspaceTabs } from "./workspace-tabs";
 import { BracketView } from "./bracket-view";
+import { KnockoutScheduler } from "./knockout-scheduler";
 import {
   chronologicalFixtures,
   fixtureBracket,
@@ -453,7 +454,17 @@ export function FixtureManager({
                   <span className="fixture-versus muted">{tr(" vs")}</span>
                 )}
                 <div>
-                  <strong>{slot.label}</strong>
+                  <strong>
+                    {!slot.teamId && source
+                      ? slot.kind === "loser"
+                        ? tr("Loser of match {value0}", {
+                            value0: source.label,
+                          })
+                        : tr("Winner of match {value0}", {
+                            value0: source.label,
+                          })
+                      : slot.label}
+                  </strong>
                   {source && slot.teamId && (
                     <small className="muted">
                       {slot.kind === "loser" ? tr("Loser") : tr("Winner")}{" "}
@@ -652,17 +663,23 @@ export function FixtureManager({
             )}
           </div>
         )}
-        {view === "bracket" &&
-          (bracket ? (
-            <BracketView
-              bracket={bracket}
-              renderMatch={(match) =>
-                card(data.fixtures.find((f) => f.id === match.id)!)
-              }
-            />
-          ) : (
-            <p className="muted">{tr("No knockout fixtures yet.")}</p>
-          ))}
+        {view === "bracket" && (
+          <>
+            {data.canManage && !readOnly && (
+              <KnockoutScheduler slug={slug} data={data} />
+            )}
+            {bracket ? (
+              <BracketView
+                bracket={bracket}
+                renderMatch={(match) =>
+                  card(data.fixtures.find((f) => f.id === match.id)!)
+                }
+              />
+            ) : (
+              <p className="muted">{tr("No knockout fixtures yet.")}</p>
+            )}
+          </>
+        )}
       </div>
       {viewManagement && (
         <>

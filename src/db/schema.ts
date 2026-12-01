@@ -1273,6 +1273,7 @@ export const fixtures = pgTable(
     homeSourceOutcome: text("home_source_outcome").$type<"winner" | "loser">(),
     awaySourceId: uuid("away_source_id"),
     awaySourceOutcome: text("away_source_outcome").$type<"winner" | "loser">(),
+    groupSeeds: jsonb("group_seeds").$type<import("../lib/knockout-model").FixtureGroupSeeds>(),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     assignmentRevision: integer("assignment_revision").notNull().default(0),
     streamRevision: integer("stream_revision").notNull().default(0),

@@ -102,8 +102,8 @@ describe("published schedule semantics", () => {
     vi.unstubAllGlobals();
   });
   it.each([
-    ["in_progress", "Group stage / Swiss"],
-    ["ended", "Double elimination"],
+    ["in_progress", "GROUP STAGE"],
+    ["ended", "Knockout"],
   ] as const)(
     "selects the live or next published stage when the group match is %s",
     async (status, selectedStage) => {
@@ -128,8 +128,10 @@ describe("published schedule semantics", () => {
         competition([group, knockout, cancelledExhibition], policy),
       );
 
-      expect(await render()).toContain(
-        `aria-pressed="true">${selectedStage}</button>`,
+      expect(await render()).toMatch(
+        new RegExp(
+          `aria-pressed="true">(?:(?!</button>).)*${selectedStage}</span></button>`,
+        ),
       );
     },
   );

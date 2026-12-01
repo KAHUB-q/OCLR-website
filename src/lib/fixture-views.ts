@@ -1,5 +1,6 @@
 import type { FixtureWorkspace } from "./fixture-reads";
-import type { ResolvedBracket, ResolvedSlot } from "./bracket-model";
+import type { BracketDisplay, ResolvedSlot } from "./bracket-model";
+import { progressionColumns } from "./bracket-routing";
 import { openExhibitionSides } from "./exhibition-sides";
 type Fixture = FixtureWorkspace["fixtures"][number];
 export function chronologicalFixtures(fixtures: Fixture[]) {
@@ -34,13 +35,16 @@ export function fixtureSlot(
     side === "home" ? fixture.homeSourceOutcome : fixture.awaySourceOutcome;
   const team = data.teams.find((t) => t.id === teamId);
   const source = data.fixtures.find((f) => f.id === sourceId);
+  const seed = fixture.groupSeeds?.[side];
   return {
     teamId: team?.id ?? null,
     label:
       team?.name ??
       (source
         ? `${outcome === "loser" ? "Loser" : "Winner"} of ${source.label}`
-        : "Team TBD"),
+        : seed
+          ? `${seed.groupName} · #${seed.rank}`
+          : "Team TBD"),
     sourceMatchId: source?.id ?? null,
     kind: source ? (outcome ?? "winner") : team ? "team" : "tba",
   };
@@ -81,7 +85,7 @@ export function groupedFixtures(data: FixtureWorkspace, roundId: string) {
 export function fixtureBracket(
   slug: string,
   data: FixtureWorkspace,
-): ResolvedBracket | null {
+): BracketDisplay | null {
   const rounds = data.rounds
     .filter((r) => r.stage === "knockout")
     .map(({ round }) => ({
@@ -114,7 +118,18 @@ export function fixtureBracket(
           .map((f) => f.updatedAt.toISOString())
           .sort()
           .at(-1)!,
-        groups: [{ id: "knockout", label: "Knockout Stage", rounds }],
+        groups: [
+          {
+            id: "knockout",
+            label: "Knockout Stage",
+            showAdvancement: rounds.some((round) =>
+              round.matches.some((match) =>
+                match.slots.some((slot) => slot.sourceMatchId),
+              ),
+            ),
+            rounds: progressionColumns(rounds),
+          },
+        ],
       }
     : null;
 }

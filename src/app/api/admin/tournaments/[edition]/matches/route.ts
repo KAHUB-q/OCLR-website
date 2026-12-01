@@ -6,6 +6,7 @@ import { fixtureCommand } from "@/lib/fixtures";
 import { staffFixtures } from "@/lib/fixture-reads";
 import { previewFixtureForceDelete } from "@/lib/fixture-force-delete";
 import { previewGroupSchedule } from "@/lib/group-schedule";
+import { previewKnockout } from "@/lib/knockout-schedule";
 import { changeFixturesWrite } from "@/lib/fixture-write-contracts";
 import { apiError, readJson, requireSameOrigin } from "@/lib/http";
 async function readGET(
@@ -44,6 +45,10 @@ export async function POST(
             headers: { "Cache-Control": "no-store" },
           },
         );
+      if (input.action === "preview_knockout")
+        return NextResponse.json(await previewKnockout(user, edition, input), {
+          headers: { "Cache-Control": "no-store" },
+        });
     }
     const result = await fixtureCommand(user, edition, input);
     revalidateCommittedPath(`/admin/tournaments/${edition}`, "layout");

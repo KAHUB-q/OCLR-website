@@ -51,6 +51,7 @@ import { persistRoundRefereePolicy } from "./round-referee-policy";
 import { refereePolicyForWins } from "./referee-series";
 import { refereePolicySchema } from "./referee-model";
 import { createGroupSchedule } from "./group-schedule";
+import { createKnockout, resolveKnockoutSeeds } from "./knockout-schedule";
 // Keep stable policy identities on unchanged saves; changed policies get a new
 // release without asking an organizer to invent a technical identifier.
 function policyRelease<T extends { version: string }>(
@@ -231,6 +232,14 @@ export async function fixtureCommand(
       await assertOperationalEdition(slug, tx);
       if (c.action === "create_group_schedule") {
         await createGroupSchedule(tx, actor, slug, c);
+        return;
+      }
+      if (c.action === "create_knockout") {
+        await createKnockout(tx, actor, slug, c);
+        return;
+      }
+      if (c.action === "resolve_knockout_seeds") {
+        await resolveKnockoutSeeds(tx, actor, slug, c.knockoutStageId);
         return;
       }
       if (c.action === "stage_groups") {
@@ -867,6 +876,14 @@ export async function fixtureCommand(
         homeSourceOutcome: c.homeSourceOutcome,
         awaySourceId: c.awaySourceId,
         awaySourceOutcome: c.awaySourceOutcome,
+        groupSeeds:
+          before?.roundId === c.roundId &&
+          before.homeTeamId === c.homeTeamId &&
+          before.awayTeamId === c.awayTeamId &&
+          !c.homeSourceId &&
+          !c.awaySourceId
+            ? before.groupSeeds
+            : null,
         updatedAt: new Date(),
       };
       const candidateId = before?.id ?? randomUUID();

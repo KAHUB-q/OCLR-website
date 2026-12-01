@@ -305,9 +305,10 @@ async function databasePublicCompetition(
           };
         if (!sourceId) {
           const team = identities.find((t) => t.id === teamId) ?? null;
+          const seed = f.groupSeeds?.[side];
           return {
             team,
-            label: team?.name ?? "To be announced",
+            label: team?.name ?? (seed ? `${seed.groupName} · #${seed.rank}` : "To be announced"),
             sourceId: null,
             outcome: null,
           };

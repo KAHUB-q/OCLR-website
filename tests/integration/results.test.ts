@@ -1447,7 +1447,9 @@ describe.skipIf(!url)(
         (await publicFixture("test-cup", child.id))?.result?.homeWins,
       ).toBe(2);
       expect(
-        (await publicBracket("test-cup"))?.groups[0].rounds[0].matches,
+        (await publicBracket("test-cup"))?.groups[0].rounds.flatMap(
+          (r) => r.matches,
+        ),
       ).toHaveLength(2);
       vi.mocked(fetchMatchSource).mockResolvedValue(await makeSource(true));
       root = await imported();
@@ -1524,9 +1526,9 @@ describe.skipIf(!url)(
         published: true,
       });
 
-      const bracketChild = (await publicBracket(
-        "test-cup",
-      ))!.groups[0].rounds[0].matches.find((m) => m.id === child.id)!;
+      const bracketChild = (await publicBracket("test-cup"))!.groups[0].rounds
+        .flatMap((r) => r.matches)
+        .find((m) => m.id === child.id)!;
       expect(bracketChild.status).toBe("pending");
       expect(bracketChild.scores).toEqual([null, null]);
       await fixtureCommand(admin, "test-cup", {

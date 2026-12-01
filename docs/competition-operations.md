@@ -38,6 +38,23 @@ Configure stage-scoped groups at **Team management → Group assignments** befor
 
 After saving the groups, open **Automatic group schedule** and choose the competition round, start date, and end date. The preview pairs each team once with every team in its group. It uses Saturday and Sunday slots within the inclusive date range in the edition time zone. The default times are 20:00, 21:00 and 22:00. Each team gets at most one match per local day, counting existing non-cancelled fixtures. Teams can play on both days of a weekend. The preview skips existing group pairings and reserved start times. If the schedule does not fit, adjust the dates or match times. Confirmation creates the new fixtures together as unpublished records. Changes to the dates, groups or existing schedule require a fresh preview.
 
+In **Fixtures & results → Bracket**, open **Automatic knockout allocation**.
+Choose how to pair the published groups and map each wave to an existing
+knockout round. Each pair starts with first place versus first place in the
+winners bracket and second place versus the other group's third place in the
+losers bracket. Later fixtures refer to the corresponding match winner or loser
+and feed a single grand final. Preview and confirm to create unpublished
+fixtures with times to be announced. Use a target knockout stage with no saved
+fixtures.
+
+The preview uses final published group standings when every pairing has a
+published result and ranks 1–3 are unique. Until then it shows group seeds.
+After the standings are final, **Apply group rankings** fills the saved group
+seeds in one audited operation. The usual review and publication flow applies
+to advancing teams from knockout match results. The current public schedule
+uses the same winners, losers and grand-final layout as historical seasons for
+complete linked brackets.
+
 ## Authoritative draft engine
 
 Both the active captain and authorized staff use **the same** `pickPlayer` command and `/api/tournaments/[edition]/draft/picks` endpoint. A request contains only session ID, expected revision, turn index, candidate ID and idempotency key. Actor, action mode and receiving captain/team are derived on the server. One transaction locks edition/session, validates the frozen pool and current turn/capacity, inserts the uniquely constrained pick and membership, advances the turn/revision and records the actual actor/mode in the private audit. Captain status never grants staff control.

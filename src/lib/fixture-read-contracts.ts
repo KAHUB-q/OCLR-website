@@ -5,6 +5,7 @@ import type {
 } from "./competition-model";
 import type { ExhibitionSides } from "./exhibition-sides";
 import type { FixtureStatus } from "./fixture-status";
+import type { FixtureGroupSeeds } from "./knockout-model";
 import type { BeatmapMetadata, MappoolCategory } from "./mappool-model";
 import type {
   MatchImportPreview,
@@ -174,6 +175,7 @@ export type FixtureReadContracts = {
       refereeIds: number[];
       result: Result | null;
       exhibitionSides?: ExhibitionSides;
+      groupSeeds?: FixtureGroupSeeds;
     } & Fixture)[];
     rounds: { round: Round; stage: Stage }[];
     teams: ({ unpublished: boolean } & OfficialTeam)[];

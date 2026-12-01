@@ -4,11 +4,15 @@ import { selectFragment, useUrlFragment } from "./url-fragment";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAppTranslations } from "@/i18n/shared";
 import type { BracketDisplay, BracketDisplayMatch } from "@/lib/bracket-model";
+import { progressionColumns } from "@/lib/bracket-routing";
 import type { EventMatch } from "@/lib/event-preview";
 import { buildGroupLookup } from "@/lib/group-tone";
 import type { PublicGroup } from "@/lib/public-competition";
 import { BracketColumns } from "./bracket-columns";
 import { GroupStandings } from "./public-matches";
+import { ArchivePoolStage } from "./archive-pool-stage";
+import competitionStyles from "./archive-competition.module.css";
+import stageCards from "./player-participated-tournaments.module.css";
 export function EventSchedule({
   matches,
   groups = [],
@@ -20,6 +24,7 @@ export function EventSchedule({
   reviewMode = false,
   initialStatus = "all",
   competition,
+  liveBracket = false,
 }: {
   matches: EventMatch[];
   groups?: PublicGroup[];
@@ -31,13 +36,20 @@ export function EventSchedule({
   reviewMode?: boolean;
   initialStatus?: "all" | "recorded" | "unconfirmed";
   competition?: ReactNode;
+  liveBracket?: boolean;
 }) {
   const tr = useAppTranslations();
   const stages = new Set(matches.map((match) => match.stage));
   const hasExhibition = stages.has("exhibition");
   const phaseOptions = phases ?? [
-    { id: "group", label: tr("Group stage / Swiss") },
-    { id: "knockout", label: tr("Double elimination") },
+    {
+      id: "group",
+      label: liveBracket ? tr("GROUP STAGE") : tr("Group stage / Swiss"),
+    },
+    {
+      id: "knockout",
+      label: liveBracket ? tr("Knockout") : tr("Double elimination"),
+    },
     ...(hasExhibition ? [{ id: "exhibition", label: tr("Exhibition") }] : []),
   ];
   function openingPhase() {
@@ -128,6 +140,18 @@ export function EventSchedule({
   function matchName(match: EventMatch) {
     return match.label || `${match.red} ${tr("vs")} ${match.blue}`;
   }
+  const matchesById = new Map(matches.map((match) => [match.id, match]));
+  function sideLabel(match: EventMatch, index: 0 | 1) {
+    const side = match.sides?.[index];
+    const source = side?.sourceId && matchesById.get(side.sourceId);
+    if (!side?.team && side?.outcome && source) {
+      const value0 = matchName(source);
+      return side.outcome === "winner"
+        ? tr("Winner of match {value0}", { value0 })
+        : tr("Loser of match {value0}", { value0 });
+    }
+    return index === 0 ? match.red : match.blue;
+  }
 
   function matchRounds() {
     type Round = BracketDisplay["groups"][number]["rounds"][number];
@@ -171,7 +195,7 @@ export function EventSchedule({
               : !match.score && match.status === "in_progress"
                 ? tr("In progress")
                 : undefined,
-        slots: [slot(0, match.red), slot(1, match.blue)],
+        slots: [slot(0, sideLabel(match, 0)), slot(1, sideLabel(match, 1))],
         scores: match.score ?? [null, null],
         winnerSlot: match.winner ?? null,
         note: match.record ?? null,
@@ -199,7 +223,15 @@ export function EventSchedule({
                 phaseOptions.find((option) => option.id === phase)?.label ??
                 phase,
               layout: phase === "knockout" ? undefined : "grid",
-              rounds: [...roundsById.values()],
+              showAdvancement:
+                phase === "knockout" &&
+                displayed.some((match) =>
+                  match.sides?.some((side) => side.outcome),
+                ),
+              rounds:
+                phase === "knockout"
+                  ? progressionColumns([...roundsById.values()])
+                  : [...roundsById.values()],
             },
           ],
         }}
@@ -209,7 +241,9 @@ export function EventSchedule({
   }
 
   return (
-    <div className="event-schedule">
+    <div
+      className={`event-schedule${liveBracket ? ` ${competitionStyles.competition}` : ""}`}
+    >
       {heading && (
         <div className="event-section-heading">
           <h1>{tr("Schedule")}</h1>
@@ -232,18 +266,38 @@ export function EventSchedule({
       )}
       {competition ?? (
         <>
-          <div className="event-tabs" role="group" aria-label={tr("Stage")}>
-            {phaseOptions.map((option) => (
-              <button
-                key={option.id}
-                aria-pressed={phase === option.id}
-                onClick={() =>
-                  selectFragment(`#${encodeURIComponent(option.id)}`)
-                }
-              >
-                {option.label}
-              </button>
-            ))}
+          <div
+            className={
+              liveBracket
+                ? `${stageCards.row} ${competitionStyles.stages}`
+                : "event-tabs"
+            }
+            role="group"
+            aria-label={tr("Stage")}
+            data-filtered={liveBracket || undefined}
+          >
+            {phaseOptions.map((option) =>
+              liveBracket ? (
+                <ArchivePoolStage
+                  key={option.id}
+                  name={option.label}
+                  current={phase === option.id}
+                  onSelect={() =>
+                    selectFragment(`#${encodeURIComponent(option.id)}`)
+                  }
+                />
+              ) : (
+                <button
+                  key={option.id}
+                  aria-pressed={phase === option.id}
+                  onClick={() =>
+                    selectFragment(`#${encodeURIComponent(option.id)}`)
+                  }
+                >
+                  {option.label}
+                </button>
+              ),
+            )}
           </div>
           {phase === "group" &&
             showGroupDistinction &&
@@ -381,7 +435,11 @@ export function EventSchedule({
                         {m.status === "ended" && <small>{tr("Ended")}</small>}
                       </td>
                       <td>
-                        {m.redHref ? <a href={m.redHref}>{m.red}</a> : m.red}
+                        {m.redHref ? (
+                          <a href={m.redHref}>{sideLabel(m, 0)}</a>
+                        ) : (
+                          sideLabel(m, 0)
+                        )}
                       </td>
                       <td className="event-score">
                         {m.forfeit
@@ -397,9 +455,9 @@ export function EventSchedule({
                       </td>
                       <td>
                         {m.blueHref ? (
-                          <a href={m.blueHref}>{m.blue}</a>
+                          <a href={m.blueHref}>{sideLabel(m, 1)}</a>
                         ) : (
-                          m.blue
+                          sideLabel(m, 1)
                         )}
                       </td>
                       <td>

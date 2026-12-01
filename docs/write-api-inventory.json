@@ -564,6 +564,9 @@
         "actions": [
           "preview_force_delete",
           "preview_group_schedule",
+          "preview_knockout",
+          "create_knockout",
+          "resolve_knockout_seeds",
           "create_group_schedule",
           "force_delete",
           "delete",
@@ -578,6 +581,7 @@
           "src/components/fixture-manager.tsx",
           "src/components/force-fixture-delete.tsx",
           "src/components/group-scheduler.tsx",
+          "src/components/knockout-scheduler.tsx",
           "src/components/stage-groups.tsx"
         ]
       }

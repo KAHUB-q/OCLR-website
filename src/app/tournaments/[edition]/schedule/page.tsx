@@ -78,7 +78,7 @@ async function Issue271Page({
     sides: [f.home, f.away],
     pool: f.pool?.name ?? "—",
     time:
-      f.confirmed && f.scheduledAt
+      (f.confirmed || f.stage === "knockout") && f.scheduledAt
         ? formatDate(f.scheduledAt, f.timeZone, tr.locale)
         : "—",
     red: f.home.team?.name ?? f.home.label,
@@ -104,6 +104,7 @@ async function Issue271Page({
       matches={matches}
       groups={competition?.groups}
       defaultPhase={openingStage(fixtures)}
+      liveBracket
     />
   );
 }

@@ -272,9 +272,10 @@ async function databaseStaffFixtures(
         canManage,
         canViewAll: viewAll,
         timeZone: edition.timeZone,
-        fixtures: rows.map(({ exhibitionSides, ...f }) => ({
+        fixtures: rows.map(({ exhibitionSides, groupSeeds, ...f }) => ({
           ...f,
           ...(exhibitionSides ? { exhibitionSides } : {}),
+          ...(groupSeeds ? { groupSeeds } : {}),
           referees: assignments
             .filter((a) => a.fixtureId === f.id)
             .map((a) => ({
@@ -360,7 +361,12 @@ async function databaseFixtureForReview(
         eq(tournamentStages.id, tournamentRounds.stageId),
       )
       .where(eq(tournamentRounds.id, fixture.roundId));
-    const { exhibitionSides, ...fixtureRecord } = fixture;
+    const {
+      exhibitionSides,
+      groupSeeds: _groupSeeds,
+      ...fixtureRecord
+    } = fixture;
+    void _groupSeeds;
     const sides = openExhibitionSides(
       { ...fixtureRecord, exhibitionSides },
       round?.stage,

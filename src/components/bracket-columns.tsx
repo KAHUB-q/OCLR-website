@@ -38,8 +38,7 @@ export function BracketColumns({
   const sourceLabelClass = /^s(?:[1-9]|10)$/.test(bracket.editionSlug)
     ? "sr-only"
     : "match-source";
-  const double =
-    showSources && !flat && !renderMatch ? doubleBracketMatches(group) : null;
+  const double = showSources && !flat ? doubleBracketMatches(group) : null;
   const grandFinal = double?.upper.find((match) => !match.nextMatchId);
   const separateLanes = grandFinal !== undefined;
   const lanes =
@@ -226,6 +225,8 @@ export function BracketColumns({
                                 />{" "}
                                 {slot.label}
                               </Link>
+                            ) : value0 && source ? (
+                              source
                             ) : (
                               slot.label
                             )}
@@ -235,7 +236,7 @@ export function BracketColumns({
                                 {tr(" (winner)")}
                               </span>
                             )}
-                            {source && (
+                            {source && (slot.teamId || !value0) && (
                               <span className={sourceLabelClass}>{source}</span>
                             )}
                           </span>

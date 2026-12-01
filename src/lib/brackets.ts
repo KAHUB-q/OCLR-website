@@ -1,6 +1,7 @@
 import defaultBrackets from "@/content/brackets.json" with { type: "json" };
 import { readFileSync } from "node:fs";
-import type { ResolvedBracket, ResolvedMatch } from "./bracket-model";
+import type { ResolvedMatch } from "./bracket-model";
+import { progressionColumns } from "./bracket-routing";
 import { archiveBracket } from "./archive-bracket";
 import { readArchiveProgression } from "./archive-progression";
 import {
@@ -86,8 +87,17 @@ async function databasePublicBracket(slug: string): Promise<PublicBracket> {
         .map((f) => f.updatedAt)
         .sort()
         .at(-1)!,
-      groups: [{ id: "knockout", label: "Knockout Stage", rounds }],
-    } satisfies ResolvedBracket;
+      groups: [
+        {
+          id: "knockout",
+          label: "Knockout Stage",
+          showAdvancement: fixtures.some(
+            (f) => f.home.outcome || f.away.outcome,
+          ),
+          rounds: progressionColumns(rounds),
+        },
+      ],
+    } satisfies NonNullable<PublicBracket>;
   }
   const bracket = getBrackets().find(
     (b) => b.editionSlug === slug && b.published,

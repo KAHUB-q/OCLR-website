@@ -25,10 +25,13 @@ import {
   staffRoles,
   teams,
   tournamentRounds,
+  tournamentStages,
   users,
 } from "../../src/db/schema";
 import { assignFixtureReferees, fixtureCommand } from "../../src/lib/fixtures";
 import { previewGroupSchedule } from "../../src/lib/group-schedule";
+import { previewKnockout } from "../../src/lib/knockout-schedule";
+import { doubleBracketMatches } from "../../src/lib/double-bracket-adapter";
 import { fixtureForReview, staffFixtures } from "../../src/lib/fixture-reads";
 import {
   chronologicalFixtures,
@@ -458,6 +461,7 @@ describe.skipIf(!url)(
       expect(stored).toEqual({
         ...unchanged,
         exhibitionSides: unchanged.exhibitionSides ?? null,
+        groupSeeds: unchanged.groupSeeds ?? null,
         assignmentRevision: 1,
       });
       expect(await db().select().from(matchResults)).toEqual(resultBefore);
@@ -845,6 +849,208 @@ describe.skipIf(!url)(
       });
       expect((await preview()).matches).toEqual([]);
     });
+    it("stages a knockout graph before the group results and fills its qualified seeds", async () => {
+      const slug = "test-cup";
+      const groupTeams = [
+        [
+          homeId,
+          (await seedPublicDirectory(260201)).teamId,
+          (await seedPublicDirectory(260301)).teamId,
+        ],
+        [
+          awayId,
+          (await seedPublicDirectory(260401)).teamId,
+          (await seedPublicDirectory(260501)).teamId,
+        ],
+      ];
+      const stage = (await staffFixtures(admin, slug)).stages.find(
+        (s) => s.kind === "group",
+      )!;
+      const saved = await fixtureCommand(admin, slug, {
+        ...confirm,
+        action: "stage_groups",
+        stageId: stage.id,
+        expectedVersion: stage.version,
+        published: true,
+        configuration: {
+          groups: groupTeams.map((teamIds, i) => ({
+            name: i ? "B" : "A",
+            teamIds,
+          })),
+        },
+      });
+      const groups = saved.stages.find((s) => s.id === stage.id)!
+        .groupConfiguration!.groups;
+      const [knockout] = await db()
+        .insert(tournamentStages)
+        .values({ editionSlug: slug, kind: "knockout" })
+        .returning();
+      const [round] = await db()
+        .insert(tournamentRounds)
+        .values({
+          editionSlug: slug,
+          stageId: knockout.id,
+          position: 1,
+          name: "Knockout test round",
+        })
+        .returning();
+      const fields = {
+        stageId: stage.id,
+        pairs: [[groups[0].key, groups[1].key]],
+        roundIds: Array.from({ length: 4 }, () => round.id),
+      };
+      const previewInput = { ...fields, action: "preview_knockout" };
+      await expect(
+        previewKnockout(referee, slug, previewInput),
+      ).rejects.toMatchObject({ status: 403 });
+      const preview = await previewKnockout(admin, slug, previewInput);
+      expect(preview.matches).toHaveLength(6);
+      expect(preview.matches[0]).toMatchObject({
+        label: "W1",
+        home: { rank: 1, teamId: null },
+        away: { rank: 1, teamId: null },
+      });
+      expect(preview.matches[1]).toMatchObject({
+        label: "L1",
+        home: { rank: 2 },
+        away: { rank: 3 },
+      });
+      const create = {
+        ...fields,
+        ...confirm,
+        action: "create_knockout",
+        expectedFingerprint: preview.fingerprint,
+      };
+      const workspace = await fixtureCommand(admin, slug, create);
+      await expect(fixtureCommand(admin, slug, create)).rejects.toMatchObject({
+        status: 409,
+      });
+      expect(
+        workspace.fixtures.every((f) => !f.publishedAt && !f.scheduledAt),
+      ).toBe(true);
+      const w1 = workspace.fixtures.find((f) => f.label === "W1")!;
+      expect(workspace.fixtures.find((f) => f.label === "GF")).toMatchObject({
+        homeSourceId: w1.id,
+        homeSourceOutcome: "winner",
+      });
+      expect(
+        doubleBracketMatches(fixtureBracket(slug, workspace)!.groups[0])?.lower,
+      ).toHaveLength(4);
+      const resolve = {
+        ...confirm,
+        action: "resolve_knockout_seeds",
+        knockoutStageId: knockout.id,
+      };
+      await expect(fixtureCommand(admin, slug, resolve)).rejects.toMatchObject({
+        status: 409,
+      });
+
+      await db()
+        .update(tournamentRounds)
+        .set({
+          standingsRules: {
+            version: "test-points",
+            winPoints: 2,
+            lossPoints: 0,
+            drawPoints: null,
+            tiebreakers: ["points"],
+          },
+        })
+        .where(eq(tournamentRounds.id, roundId));
+      let position = 0;
+      const groupGames = groupTeams.flatMap((group) => [
+        [group[0], group[1]],
+        [group[0], group[2]],
+        [group[1], group[2]],
+      ]);
+      for (const [homeTeamId, awayTeamId] of groupGames) {
+        const now = new Date();
+        const [played] = await db()
+          .insert(fixtures)
+          .values({
+            editionSlug: slug,
+            roundId,
+            label: `Group ${++position}`,
+            position,
+            timeZone: "Asia/Taipei",
+            homeTeamId,
+            awayTeamId,
+            status: "ended",
+            publishedAt: now,
+          })
+          .returning();
+        await db().insert(matchResults).values({
+          fixtureId: played.id,
+          state: "approved",
+          currentRevision: 1,
+          publishedRevision: 1,
+          publishedAt: now,
+        });
+        await db()
+          .insert(resultRevisions)
+          .values({
+            fixtureId: played.id,
+            revision: 1,
+            createdBy: admin.osuId,
+            approvedBy: admin.osuId,
+            approvedAt: now,
+            proposal: {
+              schemaVersion: 1,
+              fixtureVersion: 0,
+              roundId,
+              poolVersion: null,
+              poolSnapshot: null,
+              teamIds: [homeTeamId, awayTeamId],
+              rosterSnapshot: [homeTeamId, awayTeamId].map((teamId) => ({
+                teamId,
+                osuIds: [],
+              })),
+              rulesSnapshot: rules,
+              sourceFingerprint: "a".repeat(64),
+              decisions: [],
+              publicNote: "",
+              games: [],
+              referee: {
+                revision: 1,
+                games: [1, 2].map((beatmapId) => ({
+                  attemptId: randomUUID(),
+                  beatmapId,
+                  category: "NM",
+                  winnerTeamId: homeTeamId,
+                })),
+              },
+              series: {
+                complete: true,
+                homeWins: 2,
+                awayWins: 0,
+                tiedMaps: 0,
+                includedGames: 2,
+                winnerTeamId: homeTeamId,
+                draw: false,
+              },
+            },
+          });
+      }
+      const resolved = await fixtureCommand(admin, slug, resolve);
+      expect(resolved.fixtures.find((f) => f.id === w1.id)).toMatchObject({
+        homeTeamId: homeId,
+        awayTeamId: awayId,
+        version: 1,
+      });
+      expect(resolved.fixtures.find((f) => f.label === "L1")).toMatchObject({
+        homeTeamId: groupTeams[0][1],
+        awayTeamId: groupTeams[1][2],
+      });
+      expect(resolved.fixtures.find((f) => f.label === "GF")).toMatchObject({
+        homeTeamId: null,
+        homeSourceId: w1.id,
+      });
+      expect(
+        (await fixtureCommand(admin, slug, resolve)).fixtures.find(
+          (f) => f.id === w1.id,
+        )?.version,
+      ).toBe(1);
+    });
     it("generates stable unique group identifiers and rejects stale concurrent additions", async () => {
       const initial = await fixtureCommand(admin, "test-cup", body());
       const stage = initial.stages.find((s) => s.kind === "group")!;
@@ -1081,7 +1287,11 @@ describe.skipIf(!url)(
       });
       const sf = data.fixtures.find((f) => f.label === "SF1")!;
       const bracket = fixtureBracket("test-cup", data)!;
-      expect(bracket.groups[0].rounds[0].matches[1].slots[0]).toMatchObject({
+      expect(
+        bracket.groups[0].rounds
+          .flatMap((r) => r.matches)
+          .find((m) => m.id === sf.id)?.slots[0],
+      ).toMatchObject({
         label: "Winner of QF1",
         teamId: null,
         sourceMatchId: qf.id,

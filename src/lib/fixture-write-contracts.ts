@@ -55,6 +55,44 @@ export const groupSchedulePreviewResponse = z.object({
   ),
 });
 export type GroupSchedulePreview = z.infer<typeof groupSchedulePreviewResponse>;
+const knockoutFields = {
+  stageId: z.uuid(),
+  pairs: z
+    .array(z.tuple([z.string().min(1).max(60), z.string().min(1).max(60)]))
+    .min(1)
+    .max(2),
+  roundIds: z.array(z.uuid()).min(4).max(6),
+};
+const knockoutFingerprint = z.string().regex(/^[a-f0-9]{64}$/);
+export const knockoutPreviewInput = z.strictObject({
+  ...knockoutFields,
+  action: z.literal("preview_knockout"),
+});
+const knockoutSlot = z.union([
+  z.object({
+    stageId: z.uuid(),
+    groupKey: z.string(),
+    groupName: z.string(),
+    rank: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    teamId: z.uuid().nullable(),
+  }),
+  z.object({ match: z.string(), outcome: z.enum(["winner", "loser"]) }),
+]);
+export const knockoutPreviewResponse = z.object({
+  fingerprint: knockoutFingerprint,
+  matches: z.array(
+    z.object({
+      label: z.string(),
+      lane: z.enum(["upper", "lower", "final"]),
+      wave: z.number().int().nonnegative(),
+      roundId: z.uuid(),
+      position: z.number().int().positive(),
+      home: knockoutSlot,
+      away: knockoutSlot,
+    }),
+  ),
+});
+export type KnockoutPreview = z.infer<typeof knockoutPreviewResponse>;
 const fixtureFields = {
   label: z.string().trim().min(1).max(100),
   roundId: z.uuid(),
@@ -76,6 +114,17 @@ const refereeIdsSchema = z
   .max(50)
   .refine((ids) => new Set(ids).size === ids.length);
 export const fixtureCommandInput = z.discriminatedUnion("action", [
+  z.strictObject({
+    ...knockoutFields,
+    ...confirmation,
+    action: z.literal("create_knockout"),
+    expectedFingerprint: knockoutFingerprint,
+  }),
+  z.strictObject({
+    ...confirmation,
+    action: z.literal("resolve_knockout_seeds"),
+    knockoutStageId: z.uuid(),
+  }),
   z.strictObject({
     ...confirmation,
     ...groupScheduleFields,
@@ -222,6 +271,7 @@ export const changeFixturesWrite = {
   request: z.union([
     forceDeletePreviewInput,
     groupSchedulePreviewInput,
+    knockoutPreviewInput,
     fixtureCommandInput,
   ]),
   summary: "Manage fixtures, group assignments and round rules",
@@ -233,6 +283,7 @@ export const changeFixturesWrite = {
     anyOf: [
       forceDeletePreviewResponse,
       groupSchedulePreviewResponse,
+      knockoutPreviewResponse,
       { readResource: "staffFixtures" },
     ],
   },
@@ -246,6 +297,7 @@ export const changeFixturesWrite = {
     "src/components/fixture-manager.tsx",
     "src/components/force-fixture-delete.tsx",
     "src/components/group-scheduler.tsx",
+    "src/components/knockout-scheduler.tsx",
     "src/components/stage-groups.tsx",
   ],
 } as const satisfies WriteApiOperation;

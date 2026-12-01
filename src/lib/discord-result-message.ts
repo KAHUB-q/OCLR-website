@@ -57,7 +57,8 @@ export function discordScheduleMessage(input: {
   fixtureLabel: string;
   home: string;
   away: string;
-  proposingTeam: string;
+  actingTeam: string;
+  accepted: boolean;
   recipientUid: string | null;
   official: string;
   times: string[];
@@ -71,7 +72,8 @@ export function discordScheduleMessage(input: {
     fixtureLabel,
     home,
     away,
-    proposingTeam,
+    actingTeam,
+    accepted,
     recipientUid,
     official,
     times,
@@ -87,25 +89,35 @@ export function discordScheduleMessage(input: {
     },
     embeds: [
       {
-        title: tr("Match reschedule proposed"),
+        title: accepted
+          ? tr("Captains agreed on a match time")
+          : tr("Match reschedule proposed"),
         url: new URL(
           `/tournaments/${encodeURIComponent(slug)}/schedule/requests`,
           origin,
         ).href,
-        color: proposalColor,
+        color: accepted ? 0x287969 : proposalColor,
         author: { name: plain(editionName, 80) },
         description: [
           [plain(roundName, 60), plain(fixtureLabel, 45)].join(" · "),
           `**${plain(home, 70)} vs ${plain(away, 70)}**`,
-          tr(
-            "{team} proposed new match times. The official start still applies.",
-            { team: plain(proposingTeam, 70) },
-          ),
+          accepted
+            ? tr(
+                "{team} accepted the proposed time and submitted it for staff review.",
+                { team: plain(actingTeam, 70) },
+              )
+            : tr(
+                "{team} proposed new match times. The official start still applies.",
+                { team: plain(actingTeam, 70) },
+              ),
         ].join("\n"),
         fields: [
-          { name: tr("Official start"), value: timestamp(official) },
           {
-            name: tr("Proposed start times"),
+            name: accepted ? tr("Original start") : tr("Official start"),
+            value: timestamp(official),
+          },
+          {
+            name: accepted ? tr("Agreed start") : tr("Proposed start times"),
             value: times.map(timestamp).join("\n"),
           },
         ],

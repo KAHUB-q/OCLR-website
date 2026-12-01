@@ -76,26 +76,31 @@ async function sendProposal(
     .where(eq(scheduleRequests.id, job.requestId));
   if (
     !proposal?.fixtureId ||
-    proposal.status !== "waiting" ||
-    proposal.version !== job.version
+    (!job.agreedStart &&
+      (proposal.status !== "waiting" || proposal.version !== job.version))
   )
     return { status: "cancelled", failure: null };
 
   const slug = proposal.editionSlug;
   const edition = await getPublicEdition(slug);
   const fixture = edition && (await publicFixture(slug, proposal.fixtureId));
-  const times = scheduleProposalTimes(
-    proposal.proposedAt.toISOString(),
-    proposal.proposedTimes,
-  ).filter((time) => Date.parse(time) > Date.now());
+  const times = job.agreedStart
+    ? [job.agreedStart.toISOString()]
+    : scheduleProposalTimes(
+        proposal.proposedAt.toISOString(),
+        proposal.proposedTimes,
+      ).filter((time) => Date.parse(time) > Date.now());
   if (
     !edition ||
     !fixture?.confirmed ||
     !fixture.home.team ||
     !fixture.away.team ||
-    fixture.scheduledAt !== proposal.basis.scheduledAt ||
-    Date.parse(fixture.scheduledAt) <= Date.now() ||
-    fixture.status !== "scheduled" ||
+    fixture.home.team.id !== proposal.basis.homeTeamId ||
+    fixture.away.team.id !== proposal.basis.awayTeamId ||
+    (!job.agreedStart &&
+      (fixture.scheduledAt !== proposal.basis.scheduledAt ||
+        Date.parse(fixture.scheduledAt) <= Date.now() ||
+        fixture.status !== "scheduled")) ||
     !times.length
   )
     return { status: "cancelled", failure: null };
@@ -123,7 +128,10 @@ async function sendProposal(
       captainDiscordBindings,
       and(
         eq(captainDiscordBindings.editionSlug, scheduleRequests.editionSlug),
-        eq(captainDiscordBindings.captainId, respondingCaptain),
+        eq(
+          captainDiscordBindings.captainId,
+          job.agreedStart ? proposal.proposerId : respondingCaptain,
+        ),
       ),
     )
     .where(
@@ -140,7 +148,10 @@ async function sendProposal(
     active.destination !== job.destinationId
   )
     return { status: "cancelled", failure: "destination_changed" };
-  if (active.status !== "waiting" || active.version !== job.version)
+  if (
+    !job.agreedStart &&
+    (active.status !== "waiting" || active.version !== job.version)
+  )
     return { status: "cancelled", failure: null };
   const url =
     active.sealed &&
@@ -150,7 +161,7 @@ async function sendProposal(
       `${slug}/proposals/${job.destinationId}`,
     );
   if (!url) return { status: "attention", failure: "credential" };
-  const team = proposedByHome ? fixture.home.team : fixture.away.team;
+  const actorIsHome = job.agreedStart ? !proposedByHome : proposedByHome;
   return deliverDiscordWebhook(
     url,
     discordScheduleMessage({
@@ -162,9 +173,10 @@ async function sendProposal(
       fixtureLabel: fixture.label,
       home: fixture.home.team.name,
       away: fixture.away.team.name,
-      proposingTeam: team.name,
+      actingTeam: actorIsHome ? fixture.home.team.name : fixture.away.team.name,
+      accepted: Boolean(job.agreedStart),
       recipientUid: active.recipientUid,
-      official: fixture.scheduledAt,
+      official: proposal.basis.scheduledAt,
       times,
     }),
     null,

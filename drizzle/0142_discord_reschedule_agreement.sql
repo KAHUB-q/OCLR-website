@@ -1,0 +1,1 @@
+ALTER TABLE "discord_schedule_deliveries" ADD COLUMN "agreed_start" timestamp with time zone;

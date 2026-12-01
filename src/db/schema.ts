@@ -3492,6 +3492,7 @@ export const discordScheduleDeliveries = pgTable(
       .references(() => scheduleRequests.id, { onDelete: "cascade" }),
     version: integer("version").notNull(),
     manual: boolean("manual").notNull().default(false),
+    agreedStart: timestamp("agreed_start", { withTimezone: true }),
     destinationId: uuid("destination_id").notNull(),
     status: text("status", { enum: discordDeliveryStatuses })
       .notNull()

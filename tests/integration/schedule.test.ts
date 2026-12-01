@@ -302,6 +302,8 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
         ?.status,
     ).toBe("sent");
     await scheduleCommand(b, slug, command("accept", revision));
+    await drainDiscordProposals(send);
+    expect(send).toHaveBeenCalledTimes(2);
     await expect(
       scheduleCommand(
         admin,
@@ -309,6 +311,87 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
         command("notify_discord", { ...revision, expectedVersion: 2 }),
       ),
     ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("delivers the captain agreement once, even when staff review beats the worker", async () => {
+    vi.stubEnv("OCLR_DISCORD_RESULT_KEY", "a1".repeat(32));
+    await saveDiscordResultSettings(admin, slug, {
+      enabled: false,
+      proposalsEnabled: true,
+      locale: "en",
+      expectedRevision: 0,
+      proposalWebhookUrl:
+        "https://discord.com/api/webhooks/123456789012345678/captains",
+    });
+    const agreed = "2090-01-03T12:00:00.000Z";
+    const uid = "1234567890123456789";
+    expect((await editCaptainUid(tb, b.username, 0, uid)).status).toBe(200);
+    await scheduleCommand(
+      b,
+      slug,
+      command("propose", {
+        requestId: null,
+        expectedVersion: 0,
+        proposedTimes: [proposed, agreed],
+      }),
+    );
+    const { id: requestId } = (await scheduleWorkspace(a, slug)).requests[0];
+    const accept = command("accept", {
+      requestId,
+      expectedVersion: 1,
+      proposedAt: agreed,
+      decisionNote: "private agreement note",
+    });
+    await expect(scheduleCommand(b, slug, accept)).rejects.toMatchObject({
+      status: 403,
+    });
+    await scheduleCommand(a, slug, accept);
+    await scheduleCommand(a, slug, accept);
+    expect((await publicFixture(slug, id))?.scheduledAt).toBe(official);
+    await scheduleCommand(
+      admin,
+      slug,
+      command("approve", { requestId, expectedVersion: 2 }),
+    );
+    const send = vi.fn<typeof fetch>(async () =>
+      Response.json({ id: "123456789012345679" }),
+    );
+    await Promise.all([
+      drainDiscordProposals(send),
+      drainDiscordProposals(send),
+    ]);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [url, init] = send.mock.calls[0];
+    expect(url).toBe(
+      "https://discord.com/api/v10/webhooks/123456789012345678/captains?wait=true",
+    );
+    const message = JSON.parse(String(init?.body));
+    expect(message).toMatchObject({
+      content: `<@${uid}>`,
+      allowed_mentions: { parse: [], users: [uid] },
+      embeds: [
+        {
+          title: "Captains agreed on a match time",
+          description: expect.stringContaining(
+            "Captain A accepted the proposed time and submitted it for staff review.",
+          ),
+          url: origin + "/tournaments/" + slug + "/schedule/requests",
+          fields: [
+            {
+              name: "Original start",
+              value: `<t:${Date.parse(official) / 1000}:F>`,
+            },
+            {
+              name: "Agreed start",
+              value: `<t:${Date.parse(agreed) / 1000}:F>`,
+            },
+          ],
+        },
+      ],
+    });
+    expect(message).not.toHaveProperty("username");
+    expect(message).not.toHaveProperty("avatar_url");
+    expect(init?.body).not.toContain("private agreement note");
   });
 
   it("posts each actionable proposal version once to the opted-in edition channel", async () => {

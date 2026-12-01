@@ -4,7 +4,7 @@ In **Tournament settings → Discord notifications**, an administrator with
 configuration permission for that edition can paste an Incoming Webhook URL from
 a Discord text channel, choose the message language, and enable notifications.
 Each edition can configure two destinations, one for published results and one
-for reschedule proposals. Leave a URL field blank to keep its saved webhook.
+for reschedule proposals and agreements. Leave a URL field blank to keep its saved webhook.
 Select **Remove the saved webhook** in a channel’s settings to clear it and
 turn off that channel’s notifications. Replacing a destination cancels its
 pending deliveries.
@@ -19,7 +19,7 @@ the message. A newly enabled destination starts receiving future publications.
 
 Create a webhook in the edition’s **captains’ Discord channel**. In **Tournament
 settings → Discord notifications**, paste it into **Captain notification webhook**,
-enable **Notify the channel when a captain proposes new match times**, and save.
+enable **Notify the channel when a captain proposes or accepts a match time**, and save.
 Use **Test captains’ channel** to verify the destination. Both destinations use
 the edition’s selected language. A captains’ channel can be configured on its
 own and requires no slash command registration.
@@ -50,6 +50,12 @@ off. Reload the review list to see the delivery status. A queued or in-progress
 delivery is shared with automatic notifications. After a successful delivery,
 wait one minute before sending a reminder. If delivery is uncertain, check the
 captains’ channel before confirming a resend.
+
+When the other captain accepts a time, the same automatic notification setting
+sends an agreement card to the captains’ channel. It mentions the proposing
+captain if linked, shows the original and agreed starts, and links to the
+schedule request page. Acceptance submits the time for staff review. The
+official schedule changes only when staff approve it.
 
 ## Configure the site
 

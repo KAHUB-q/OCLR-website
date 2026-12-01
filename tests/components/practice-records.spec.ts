@@ -31,11 +31,26 @@ test("FM tabs keep edits and save each variant independently", async ({
     name: "Practice score",
     exact: true,
   });
+  const comment = form.getByRole("textbox", {
+    name: "Practice comment",
+    exact: true,
+  });
   const combination = form.getByRole("combobox", {
     name: "Mod combination",
     exact: true,
   });
   await expect(combination).toHaveValue("HD");
+  const [scoreBox, commentBox, comboBox] = await Promise.all(
+    [score, comment, combination].map((control) => control.boundingBox()),
+  );
+  if (!scoreBox || !commentBox || !comboBox) {
+    throw new Error(
+      "Expected FM score, comment, and mod controls to be visible",
+    );
+  }
+  expect(comboBox.y).toBeGreaterThanOrEqual(scoreBox.y + scoreBox.height);
+  expect(comboBox.x).toBeGreaterThanOrEqual(commentBox.x + commentBox.width);
+  expect(Math.abs(comboBox.y - commentBox.y)).toBeLessThan(4);
   await score.fill("900000");
   const first = tabs.getByRole("tab", { name: "1 · HD", exact: true });
   const second = tabs.getByRole("tab", { name: "2 · HR", exact: true });

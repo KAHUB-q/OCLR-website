@@ -354,24 +354,6 @@ function PracticeEditor({
       )}
       <div className={styles.practiceRow}>
         <div className={styles.practiceTopRow}>
-          {fm && (
-            <label className={`field ${styles.practiceMods}`}>
-              <span className="sr-only">{tr("Mod combination")}</span>
-              <select
-                value={value.mods ?? ""}
-                onChange={(event) =>
-                  updateValue({
-                    mods: (event.target.value || null) as FmPracticeMod | null,
-                  })
-                }
-              >
-                <option value="">{tr("Mod combination")}</option>
-                {fmPracticeMods.map((mods) => (
-                  <option key={mods}>{mods}</option>
-                ))}
-              </select>
-            </label>
-          )}
           <label className={`field ${styles.practiceScoreField}`}>
             <span className="sr-only">{tr("Practice score")}</span>
             <input
@@ -413,9 +395,7 @@ function PracticeEditor({
                   data-feel={feel}
                   aria-pressed={pressed}
                   title={`${tr("Feel")}: ${feelLabels[feel]}`}
-                  onClick={() =>
-                    updateValue({ feel: pressed ? null : feel })
-                  }
+                  onClick={() => updateValue({ feel: pressed ? null : feel })}
                 >
                   {feelLabels[feel]}
                 </button>
@@ -423,16 +403,37 @@ function PracticeEditor({
             })}
           </div>
         </div>
-        <label className={`field ${styles.practiceComment}`}>
-          <span className="sr-only">{tr("Practice comment")}</span>
-          <textarea
-            maxLength={2000}
-            rows={1}
-            placeholder={tr("Notes")}
-            value={value.comment}
-            onChange={(event) => updateValue({ comment: event.target.value })}
-          />
-        </label>
+        <div className={styles.practiceBottomRow}>
+          <label className={`field ${styles.practiceComment}`}>
+            <span className="sr-only">{tr("Practice comment")}</span>
+            <textarea
+              maxLength={2000}
+              rows={1}
+              placeholder={tr("Notes")}
+              value={value.comment}
+              onChange={(event) => updateValue({ comment: event.target.value })}
+            />
+          </label>
+          {fm && (
+            <label className={`field ${styles.practiceMods}`}>
+              <span className="sr-only">{tr("Mod combination")}</span>
+              <select
+                data-select-compact=""
+                value={value.mods ?? ""}
+                onChange={(event) =>
+                  updateValue({
+                    mods: (event.target.value || null) as FmPracticeMod | null,
+                  })
+                }
+              >
+                <option value="">{tr("Mod combination")}</option>
+                {fmPracticeMods.map((mods) => (
+                  <option key={mods}>{mods}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
       </div>
       {dirty && !feedback && (
         <span className={styles.draftMark} role="status">

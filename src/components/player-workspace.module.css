@@ -268,10 +268,7 @@
 }
 
 /* Mod filter pills with CSS count suffix (keeps accessible tab text exact) */
-:global(.themed-site.private-site)
-  .workspace
-  .practiceTabs.modPills
-  > button {
+:global(.themed-site.private-site) .workspace .practiceTabs.modPills > button {
   display: inline-flex;
   align-items: center;
   gap: 0.32rem;
@@ -624,9 +621,7 @@
   flex: none;
 }
 
-.workspace.workspace
-  .mapLine1
-  .copyButton:is(:hover, :focus-visible, :active) {
+.workspace.workspace .mapLine1 .copyButton:is(:hover, :focus-visible, :active) {
   border-color: var(--site-accent);
   background: var(--site-tint);
   color: var(--site-accent-strong, var(--site-accent));
@@ -703,8 +698,19 @@
   min-width: 0;
 }
 
+.practiceBottomRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.practiceComment {
+  flex: 1 1 0;
+}
+
 .practiceMods {
-  flex: 0 0 3.7rem;
+  flex: 0 0 4.85rem;
 }
 
 .practiceScoreField {
@@ -712,24 +718,45 @@
   flex: 1 1 5rem;
 }
 
-.workspace .practiceRow input,
-.workspace .practiceRow select {
+.workspace .practiceRow input {
   width: 100%;
   min-width: 0;
   padding: 0.15rem 0.4rem;
   height: 1.75rem;
   min-height: 1.75rem;
-  font-size: var(--text-label);
   border-radius: 0.375rem;
   border: 1px solid var(--site-control-border, var(--site-border));
   background: color-mix(in srgb, var(--site-surface) 92%, transparent);
-}
-
-.workspace .practiceRow input {
   font-size: var(--text-support);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   appearance: textfield;
+}
+
+.workspace .practiceMods select[data-select-compact],
+:global(.themed-site.private-site)
+  .workspace
+  .practiceMods
+  select[data-select-compact] {
+  width: 100%;
+  min-width: 0;
+  height: 1.55rem;
+  min-height: 1.55rem;
+  padding: 0.1rem 1.35rem 0.1rem 0.4rem;
+  border-radius: 0.32rem;
+  border: 1px solid var(--site-control-border, var(--site-border));
+  background-color: color-mix(in srgb, var(--site-surface) 92%, transparent);
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 0.3rem center;
+  background-size: 0.85rem;
+  appearance: none;
+  -webkit-appearance: none;
+  color: var(--site-foreground);
+  font-size: var(--text-label);
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
 }
 
 .practiceRow input::-webkit-inner-spin-button,
@@ -1052,6 +1079,9 @@
   .practiceTopRow {
     flex-wrap: wrap;
   }
+  .practiceMods {
+    flex: 0 0 4.65rem;
+  }
   .feelLegend {
     display: none;
   }
@@ -1070,7 +1100,11 @@
     min-width: 2.75rem;
   }
   .workspace .practiceRow input,
-  .workspace .practiceRow select {
+  .workspace .practiceMods select[data-select-compact],
+  :global(.themed-site.private-site)
+    .workspace
+    .practiceMods
+    select[data-select-compact] {
     height: 2.5rem;
     min-height: 2.5rem;
   }
@@ -1093,6 +1127,16 @@
     --feel-bad-bg: Canvas;
     --feel-bad-ink: CanvasText;
     --feel-bad-border: CanvasText;
+  }
+  .workspace .practiceMods select[data-select-compact],
+  :global(.themed-site.private-site)
+    .workspace
+    .practiceMods
+    select[data-select-compact] {
+    appearance: auto;
+    -webkit-appearance: auto;
+    background-image: none;
+    padding-inline-end: 0.4rem;
   }
   .feelButton[aria-pressed="true"],
   .feelPill {

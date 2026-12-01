@@ -159,11 +159,12 @@ export function fuseChatRankings<
   T extends { editionSlug: string; digest: string },
 >(lexical: readonly T[], semantic: readonly T[]) {
   const candidates = new Map<string, { hit: T; score: number }>();
-  // Reciprocal rank fusion (k = 60). Each query returns unique rows per edition and digest.
+  // These lists contain at most 12 hits each. Use the reciprocal rank directly so
+  // a leading exact match outweighs agreement near the bottom of both lists.
   for (const ranking of [lexical, semantic]) {
     for (const [index, hit] of ranking.entries()) {
       const key = hit.editionSlug + ":" + hit.digest;
-      const vote = 1 / (60 + index + 1);
+      const vote = 1 / (index + 1);
       const existing = candidates.get(key);
       if (existing) existing.score += vote;
       else candidates.set(key, { hit, score: vote });

@@ -15,12 +15,13 @@ import {
   tournamentRounds,
   tournamentStages,
 } from "@/db/schema";
-import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { assertOperationalEdition } from "./archive-guard";
 import type { User } from "./auth/sessions";
 import { assertCapability } from "./auth/staff";
 import { getEdition } from "./content";
+import { queueMappoolNotice } from "./discord-mappool-queue";
 import { resolveHistoricalPool } from "./exhibition-pools";
 import { HttpError } from "./http-error";
 import { hasStreamingAccess } from "./streaming-api";
@@ -288,8 +289,10 @@ export async function mappoolCommand(
     await db().transaction(async (tx) => {
       // All pool/round changes for this edition share a lock, without touching draft versions.
       await tx.insert(editionState).values({ slug }).onConflictDoNothing();
-      await tx
-        .select()
+      const [edition] = await tx
+        .select({
+          published: sql<boolean>`COALESCE(${editionState.configuration}->>'published' = 'true', false)`,
+        })
         .from(editionState)
         .where(eq(editionState.slug, slug))
         .for("update");
@@ -488,11 +491,6 @@ export async function mappoolCommand(
           "This pool changed. Refresh before confirming.",
         );
       if (c.action === "pool_mappack") {
-        if (!pool.publishedAt)
-          throw new HttpError(
-            409,
-            "Publish the pool before saving its Mappack download link.",
-          );
         if (pool.mappackUrl === c.mappackUrl) return;
         await tx
           .update(mappools)
@@ -741,7 +739,13 @@ export async function mappoolCommand(
           );
       }
 
-      const before = { pool, entries };
+      const before = {
+        pool,
+        entries,
+        ...(c.action === "pool_publish" && {
+          editionPublished: edition.published,
+        }),
+      };
       const snapshots = [
         ...(metadata ? [metadata] : []),
         ...Array.from(batchMetadata.values(), (snapshot) => snapshot.metadata),
@@ -1017,6 +1021,14 @@ export async function mappoolCommand(
           409,
           "A public pool must retain at least one verified map. Unpublish it before removing every map.",
         );
+      await queueMappoolNotice(
+        tx,
+        pool,
+        afterPool,
+        entries,
+        afterEntries,
+        edition.published,
+      );
       await tx.insert(mappoolEvents).values({
         editionSlug: slug,
         poolId: pool.id,

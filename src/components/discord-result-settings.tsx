@@ -72,7 +72,7 @@ function ChannelFields({
           }
         />
         {proposal
-          ? tr("Notify captains about schedule changes, reschedule requests and upcoming matches")
+          ? tr("Notify captains about schedules, reschedule requests and mappools")
           : tr("Enable Discord result notifications")}
       </label>
       {configured && (
@@ -328,15 +328,17 @@ export function DiscordResultSettingsForm({
           )}
           <ul>
             {saved.recent.map((delivery, index) => (
-              <li key={`${delivery.fixtureId}-${index}`}>
+              <li key={`${delivery.kind === "mappool" ? delivery.poolId : delivery.fixtureId}-${index}`}>
                 <Link
                   href={
-                    delivery.kind === "proposal"
+                    delivery.kind === "mappool"
+                      ? `/tournaments/${edition}/mappools/${delivery.poolId}`
+                      : delivery.kind === "proposal"
                       ? `/admin/tournaments/${edition}/matches/schedule-requests`
                       : `/admin/tournaments/${edition}/matches/${delivery.fixtureId}`
                   }
                 >
-                  {delivery.fixtureLabel}
+                  {delivery.kind === "mappool" ? delivery.poolName : delivery.fixtureLabel}
                   {delivery.kind === "fixture_change" && ` · ${tr("Schedule change")}`}
                   {delivery.kind === "reminder" && ` · ${tr("Match starting soon")}`}
                   {delivery.kind === "proposal" &&

@@ -27,6 +27,7 @@ export function RecordingSettings(props: SettingsProps) {
 export function PublicLinkSettings({
   label,
   fieldLabel,
+  description,
   invalidMessage,
   savedUrl,
   endpoint,
@@ -34,6 +35,7 @@ export function PublicLinkSettings({
   disabled,
 }: SettingsProps & {
   fieldLabel: string;
+  description?: string;
   invalidMessage: string;
 }) {
   const tr = useAppTranslations();
@@ -48,9 +50,10 @@ export function PublicLinkSettings({
       }
       label={label}
       title={label}
-      description={tr(
-        "This link appears on the public page. Clear the URL to remove it.",
-      )}
+      description={
+        description ??
+        tr("This link appears on the public page. Clear the URL to remove it.")
+      }
       confirmLabel={tr("Save")}
       url={endpoint}
       payload={command(parsed.success ? parsed.data : null)}

@@ -4,7 +4,7 @@ In **Tournament settings → Discord notifications**, an administrator with
 configuration permission for that edition can paste an Incoming Webhook URL from
 a Discord text channel, choose the message language, and enable notifications.
 Each edition can configure two destinations, one for published results and one
-for captain notifications about reschedules and upcoming matches. Leave a URL field blank to keep its saved webhook.
+for captain notifications about schedules and mappools. Leave a URL field blank to keep its saved webhook.
 Select **Remove the saved webhook** in a channel’s settings to clear it and
 turn off that channel’s notifications. Replacing a destination cancels its
 pending deliveries.
@@ -19,7 +19,7 @@ the message. A newly enabled destination starts receiving future publications.
 
 Create a webhook in the edition’s **captains’ Discord channel**. In **Tournament
 settings → Discord notifications**, paste it into **Captain notification webhook**,
-enable **Notify captains about schedule changes, reschedule requests and upcoming matches**, and save.
+enable **Notify captains about schedules, reschedule requests and mappools**, and save.
 Use **Test captains’ channel** to verify the destination. Both destinations use
 the edition’s selected language. A captains’ channel can be configured on its
 own and requires no slash command registration.
@@ -69,6 +69,26 @@ captain withdraws a proposal or agreement, it mentions the other captain. A
 staff rejection mentions both captains. Each card links to the schedule request
 page and shows the current official arrangement. Decision notes stay on the
 schedule request page.
+
+## Mappool announcements
+
+The same captains’ webhook announces the first publication of a pool in a public
+edition. Its title opens the public pool page. Set **Mappack download settings**
+before publishing to include the download link. If a pack is unavailable, the
+card says so. The card shows artwork from a published map when available. The
+first announcement never mentions captains.
+
+Editing the beatmaps in a published pool posts the affected slots together.
+Adding, replacing, moving and removing beatmaps can change slots. Edits to
+metadata, comments or the download URL alone do not trigger a notice.
+If a pool is taken down for edits, republishing announces the slots that
+changed since the previous public version. Very large changes include the full
+slot list as a text attachment.
+A change mentions the linked captains of confirmed teams whose published match
+uses that pool and starts within 24 hours of the edit. Each account is mentioned
+once per update, even if multiple matches use the pool. Changes further in
+advance still appear in the channel. The worker rechecks eligibility before
+sending and skips matches that have already started.
 
 ## Match reminders
 

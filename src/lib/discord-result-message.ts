@@ -2,8 +2,10 @@ import { createTranslator } from "next-intl";
 import en from "../../messages/en";
 import hans from "../../messages/zh-Hans";
 import hant from "../../messages/zh-Hant";
+import type { DiscordMappoolSlotChange } from "@/db/schema";
 import type { Locale } from "../i18n/config";
 import { appTranslator } from "../i18n/translate";
+import { beatmapListCoverUrl } from "./beatmap-artwork";
 import type { PublicFixture } from "./public-competition";
 
 const catalogs = { en: en.ui, "zh-Hans": hans.ui, "zh-Hant": hant.ui };
@@ -94,6 +96,115 @@ function captainMentions(recipientUids: string[]) {
       parse: [],
       ...(recipientUids.length > 0 && { users: recipientUids }),
     },
+  };
+}
+
+function changedSlotList(changes: DiscordMappoolSlotChange[]) {
+  if (changes.length <= 12) {
+    const link = (id: number | null) =>
+      id === null ? "—" : `[${id}](https://osu.ppy.sh/beatmaps/${id})`;
+    return changes
+      .map(
+        ({ slot, before, after }) =>
+          `**${slot}** · ${link(before)} → ${link(after)}`,
+      )
+      .join("\n");
+  }
+
+  // Reorders may affect up to 999 slots. Group consecutive positions without
+  // hiding gaps, so even a large edit fits in a single Discord embed.
+  const ranges: string[] = [];
+  let lastCategory = "";
+  let lastPosition = 0;
+  let firstSlot = "";
+  for (const { slot } of changes) {
+    const category = slot.slice(0, 2);
+    const position = Number(slot.slice(2) || 1);
+    if (category === lastCategory && position === lastPosition + 1) {
+      ranges[ranges.length - 1] = `${firstSlot}–${position}`;
+    } else {
+      firstSlot = slot;
+      ranges.push(slot);
+    }
+    lastCategory = category;
+    lastPosition = position;
+  }
+  return ranges.join(", ");
+}
+
+export function discordMappoolMessage(input: {
+  locale: Locale;
+  origin: string;
+  slug: string;
+  poolId: string;
+  poolName: string;
+  roundName: string;
+  kind: "published" | "changed";
+  changes: DiscordMappoolSlotChange[];
+  mappackUrl: string | null;
+  recipientUids: string[];
+  continuation?: boolean;
+  coverSetId?: number | null;
+}) {
+  const tr = discordTranslator(input.locale);
+  const published = input.kind === "published";
+  const cover = beatmapListCoverUrl(input.coverSetId);
+  const description = [
+    `**${plain(input.poolName, 80)}** · ${plain(input.roundName, 80)}`,
+  ];
+  let textAttachment: { name: string; text: string } | undefined;
+  if (published) {
+    if (input.mappackUrl) {
+      // Angle brackets delimit the Markdown destination even if its path has parentheses.
+      const url = input.mappackUrl.replace(/[<>\s]/g, encodeURIComponent);
+      const link = `[${tr("Download Mappack")}](<${url}>)`;
+      if (description[0].length + link.length + 2 <= 4096) {
+        description.push(link);
+      } else {
+        textAttachment = { name: "mappack-url.txt", text: input.mappackUrl };
+        description.push(tr("Download Mappack"));
+      }
+    } else {
+      description.push(tr("Mappack not yet available"));
+    }
+  } else if (!input.continuation) {
+    const slots = `**${tr("Changed slots")}**\n${changedSlotList(input.changes)}`;
+    if (description[0].length + slots.length + 2 <= 4096) {
+      description.push(slots);
+    } else {
+      // A republished pool can contain separate draft reorders in all six mods.
+      // Keep the whole diff in the same delivery even when it exceeds embed limits.
+      description.push(
+        tr("See the attached list of {count} changed slots.", {
+          count: input.changes.length,
+        }),
+      );
+      textAttachment = {
+        name: "changed-slots.txt",
+        text: input.changes
+          .map(
+            ({ slot, before, after }) =>
+              `${slot}  ${before ?? "—"} → ${after ?? "—"}`,
+          )
+          .join("\n"),
+      };
+    }
+  }
+  return {
+    ...captainMentions(published ? [] : input.recipientUids),
+    ...(textAttachment && { textAttachment }),
+    embeds: [
+      {
+        color: published ? 0x287969 : proposalColor,
+        ...(cover && { thumbnail: { url: cover } }),
+        title: published ? tr("Mappool published") : tr("Mappool updated"),
+        url: new URL(
+          `/tournaments/${encodeURIComponent(input.slug)}/mappools/${encodeURIComponent(input.poolId)}`,
+          input.origin,
+        ).href,
+        description: description.join("\n\n"),
+      },
+    ],
   };
 }
 

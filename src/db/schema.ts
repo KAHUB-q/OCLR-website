@@ -3549,6 +3549,50 @@ export const discordFixtureChanges = pgTable(
   ],
 );
 
+export type DiscordMappoolSlotChange = {
+  slot: string;
+  before: number | null;
+  after: number | null;
+};
+
+export const discordMappoolDeliveries = pgTable(
+  "discord_mappool_deliveries",
+  {
+    poolId: uuid("pool_id")
+      .notNull()
+      .references(() => mappools.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    destinationId: uuid("destination_id").notNull(),
+    kind: text("kind", { enum: ["published", "changed"] }).notNull(),
+    changes: jsonb("changes").$type<DiscordMappoolSlotChange[]>().notNull(),
+    lastRecipientUid: text("last_recipient_uid"),
+    status: text("status", { enum: discordDeliveryStatuses })
+      .notNull()
+      .default("pending"),
+    failure: text("failure", { enum: discordDeliveryFailures }),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.poolId, t.version] }),
+    index("discord_mappool_deliveries_ready_idx")
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} = 'pending'`),
+    index("discord_mappool_deliveries_sending_idx")
+      .on(t.updatedAt)
+      .where(sql`${t.status} = 'sending'`),
+    index("discord_mappool_deliveries_destination_idx").on(t.destinationId),
+  ],
+);
+
 // Each counterproposal is a new notification, even when it targets the same fixture.
 export const discordScheduleDeliveries = pgTable(
   "discord_schedule_deliveries",

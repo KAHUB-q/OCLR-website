@@ -2,6 +2,8 @@ import { db } from "@/db";
 import {
   discordFixtureChanges,
   discordMatchReminders,
+  discordMappoolDeliveries,
+  mappools,
   discordResultDeliveries,
   discordResultSettings,
   discordScheduleDeliveries,
@@ -63,8 +65,8 @@ async function settingsSummary(
     .where(eq(discordResultSettings.editionSlug, slug));
   const deliveries = reader
     .select({
-      fixtureId: discordResultDeliveries.fixtureId,
-      fixtureLabel: fixtures.label,
+      entityId: discordResultDeliveries.fixtureId,
+      label: fixtures.label,
       kind: sql<DeliveryKind>`'result'`.as("kind"),
       status: discordResultDeliveries.status,
       failure: discordResultDeliveries.failure,
@@ -76,8 +78,8 @@ async function settingsSummary(
     .unionAll(
       reader
         .select({
-          fixtureId: scheduleRequests.fixtureSnapshotId,
-          fixtureLabel: scheduleRequests.label,
+          entityId: scheduleRequests.fixtureSnapshotId,
+          label: scheduleRequests.label,
           kind: sql<DeliveryKind>`'proposal'`.as("kind"),
           status: discordScheduleDeliveries.status,
           failure: discordScheduleDeliveries.failure,
@@ -93,8 +95,8 @@ async function settingsSummary(
     .unionAll(
       reader
         .select({
-          fixtureId: discordMatchReminders.fixtureId,
-          fixtureLabel: fixtures.label,
+          entityId: discordMatchReminders.fixtureId,
+          label: fixtures.label,
           kind: sql<DeliveryKind>`'reminder'`.as("kind"),
           status: discordMatchReminders.status,
           failure: discordMatchReminders.failure,
@@ -107,8 +109,8 @@ async function settingsSummary(
     .unionAll(
       reader
         .select({
-          fixtureId: discordFixtureChanges.fixtureId,
-          fixtureLabel: fixtures.label,
+          entityId: discordFixtureChanges.fixtureId,
+          label: fixtures.label,
           kind: sql<DeliveryKind>`'fixture_change'`.as("kind"),
           status: discordFixtureChanges.status,
           failure: discordFixtureChanges.failure,
@@ -118,11 +120,25 @@ async function settingsSummary(
         .innerJoin(fixtures, eq(fixtures.id, discordFixtureChanges.fixtureId))
         .where(eq(fixtures.editionSlug, slug)),
     )
+    .unionAll(
+      reader
+        .select({
+          entityId: discordMappoolDeliveries.poolId,
+          label: mappools.name,
+          kind: sql<DeliveryKind>`'mappool'`.as("kind"),
+          status: discordMappoolDeliveries.status,
+          failure: discordMappoolDeliveries.failure,
+          updatedAt: discordMappoolDeliveries.updatedAt,
+        })
+        .from(discordMappoolDeliveries)
+        .innerJoin(mappools, eq(mappools.id, discordMappoolDeliveries.poolId))
+        .where(eq(mappools.editionSlug, slug)),
+    )
     .as("notifications");
   const recent = await reader
     .select({
-      fixtureId: deliveries.fixtureId,
-      fixtureLabel: deliveries.fixtureLabel,
+      entityId: deliveries.entityId,
+      label: deliveries.label,
       kind: deliveries.kind,
       status: deliveries.status,
       failure: deliveries.failure,
@@ -153,7 +169,11 @@ async function settingsSummary(
     enabled,
     proposalsEnabled,
     locale,
-    recent,
+    recent: recent.map(({ entityId, label, kind, ...state }) =>
+      kind === "mappool"
+        ? { kind, poolId: entityId, poolName: label, ...state }
+        : { kind, fixtureId: entityId, fixtureLabel: label, ...state },
+    ),
     attentionCount: attention.count,
   };
 }
@@ -330,6 +350,19 @@ export async function saveDiscordResultSettings(
       (!proposalsEnabled ||
         proposalDestinationId !== before.proposalDestinationId)
     ) {
+      await tx
+        .update(discordMappoolDeliveries)
+        .set({
+          status: sql`CASE WHEN ${discordMappoolDeliveries.status} = 'sending' THEN 'attention' ELSE 'cancelled' END`,
+          failure: "destination_changed",
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(discordMappoolDeliveries.destinationId, before.proposalDestinationId),
+            inArray(discordMappoolDeliveries.status, ["pending", "sending"]),
+          ),
+        );
       await tx
         .update(discordFixtureChanges)
         .set({

@@ -19,7 +19,7 @@ export type WebhookFetch = (
   init: {
     method: "PATCH" | "POST";
     headers: Record<string, string>;
-    body: string;
+    body: string | ArrayBuffer;
     signal: AbortSignal;
     redirect: "error";
   },
@@ -57,20 +57,39 @@ export async function deliverDiscordWebhook(
   url: string,
   payload: {
     content?: string;
+    textAttachment?: { name: string; text: string };
     allowed_mentions: { parse: string[]; users?: string[] };
     embeds: { title: string; url?: string; description?: string }[];
   },
   messageId: string | null,
   request: WebhookFetch = discordFetch,
 ): Promise<WebhookOutcome> {
+  const { textAttachment, ...message } = payload;
+  const json = JSON.stringify(message);
+  let body: string | ArrayBuffer = json;
+  const headers: Record<string, string> = {};
+  if (textAttachment) {
+    const form = new FormData();
+    form.set("payload_json", json);
+    form.set(
+      "files[0]",
+      new Blob([textAttachment.text], { type: "text/plain;charset=utf-8" }),
+      textAttachment.name,
+    );
+    const encoded = await new Response(form).blob();
+    headers["Content-Type"] = encoded.type;
+    body = await encoded.arrayBuffer();
+  } else {
+    headers["Content-Type"] = "application/json";
+  }
   let response: WebhookResponse;
   try {
     response = await request(
       messageId ? `${url}/messages/${messageId}` : `${url}?wait=true`,
       {
         method: messageId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        headers,
+        body,
         signal: AbortSignal.timeout(7_000),
         redirect: "error",
       },

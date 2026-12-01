@@ -119,7 +119,11 @@ describe.skipIf(!dbUrl)(
       });
     }
 
-    it("opens a batch at the individual match times and rolls back a stale selection", async () => {
+    it("opens a batch at the match times and moves only open linked deadlines on reschedule", async () => {
+      await savePickemSettings(slug, admin, {
+        enabled: true,
+        expectedVersion: 0,
+      });
       const [second] = await db()
         .insert(fixtures)
         .values({
@@ -186,6 +190,49 @@ describe.skipIf(!dbUrl)(
         ),
       );
       expect(await audits()).toHaveLength(2);
+      const [firstWindow] = await db()
+        .select()
+        .from(pickemWindows)
+        .where(eq(pickemWindows.fixtureId, fixture.id));
+      const closed = await commandPickemFixture(slug, admin, fixture.id, {
+        action: "close",
+        windowId: firstWindow.id,
+        expectedVersion: firstWindow.version,
+      });
+      const earlier = future(1);
+      const later = future(5);
+      await db()
+        .update(fixtures)
+        .set({ scheduledAt: earlier })
+        .where(eq(fixtures.id, second.id));
+      const cards = async () =>
+        new Map(
+          (await pickemRead(slug, alice)).cards.map((c) => [c.fixtureId, c]),
+        );
+      expect((await cards()).get(second.id)?.closesAt).toBe(
+        earlier.toISOString(),
+      );
+      await db().update(fixtures).set({ scheduledAt: later });
+      const postponed = await cards();
+      expect(postponed.get(second.id)).toMatchObject({
+        scheduledAt: later.toISOString(),
+        closesAt: later.toISOString(),
+        status: "open",
+      });
+      expect(postponed.get(fixture.id)?.closesAt).toBe(
+        closed.closesAt.toISOString(),
+      );
+
+      const past = new Date("2000-01-01T00:00:00.000Z");
+      await db()
+        .update(fixtures)
+        .set({ scheduledAt: past })
+        .where(eq(fixtures.id, second.id));
+      await db()
+        .update(fixtures)
+        .set({ scheduledAt: later })
+        .where(eq(fixtures.id, second.id));
+      expect((await cards()).get(second.id)?.closesAt).toBe(past.toISOString());
     });
 
     it("omits exhibition matches from administration and rejects opening predictions for them", async () => {

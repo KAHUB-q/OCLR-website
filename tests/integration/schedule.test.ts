@@ -18,6 +18,7 @@ import {
   fixtureStreams,
   fixtureCommentators,
   memberships,
+  pickemWindows,
   registrations,
   scheduleRequests,
   scheduleEvents,
@@ -47,6 +48,7 @@ import {
   POST as scheduleRoute,
 } from "../../src/app/api/tournaments/[edition]/schedule/requests/route";
 import { scheduleRequestWrite } from "../../src/lib/scheduling-write-contracts";
+import { pickemScoringVersion } from "../../src/lib/pickem-model";
 const url = process.env.TEST_DATABASE_URL;
 const origin = "https://oclr.example.test";
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -1105,7 +1107,30 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       (await scheduleWorkspace(a, slug)).fixtures[0].summary[0].count,
     ).toBe(1);
   });
-  it("publishes only the approved fixture instant while preserving referee and streaming assignments", async () => {
+  it("publishes the approved start with the linked prediction deadline and preserves officials", async () => {
+    const [fixture] = await db()
+      .select()
+      .from(fixtures)
+      .where(eq(fixtures.id, id));
+    await db()
+      .insert(pickemWindows)
+      .values({
+        editionSlug: slug,
+        fixtureId: id,
+        roundId: fixture.roundId,
+        homeTeamId: ta,
+        awayTeamId: tb,
+        ruleVersion: "test",
+        scoringVersion: pickemScoringVersion,
+        scoreEnabled: false,
+        rules: {
+          series: { type: "first_to", wins: 6 },
+          tiedMapPolicy: "require_replay",
+        },
+        closesAt: new Date(official),
+        followsFixtureStart: true,
+      });
+    const getWindow = async () => (await db().select().from(pickemWindows))[0];
     await db()
       .insert(fixtureReferees)
       .values({ fixtureId: id, userId: other.osuId, assignedBy: admin.osuId });
@@ -1121,6 +1146,7 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
       });
     const r = await pending();
     expect((await publicFixture(slug, id))?.scheduledAt).toBe(official);
+    expect((await getWindow()).closesAt.toISOString()).toBe(official);
     await scheduleCommand(
       admin,
       slug,
@@ -1128,6 +1154,10 @@ describe.skipIf(!url)("private schedule negotiation #591", () => {
     );
     const published = await publicFixture(slug, id);
     expect(published?.scheduledAt).toBe(proposed);
+    expect(await getWindow()).toMatchObject({
+      closesAt: new Date(proposed),
+      version: 1,
+    });
     expect(JSON.stringify(published)).not.toContain('"basis"');
     expect((await db().select().from(fixtureReferees))[0].userId).toBe(
       other.osuId,

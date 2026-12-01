@@ -916,6 +916,7 @@ function openingWindow(
     scoringVersion: pickemScoringVersion,
     scoreEnabled,
     closesAt,
+    followsFixtureStart: closesAt.getTime() === fixture.scheduledAt.getTime(),
   };
 }
 
@@ -1049,6 +1050,7 @@ export async function commandPickemFixture(
         ...(command.action === "void"
           ? { voidReason: "admin" as const }
           : {
+              followsFixtureStart: false,
               closesAt:
                 command.action === "close" ? now : new Date(command.closesAt),
             }),

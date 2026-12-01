@@ -3189,6 +3189,9 @@ export const pickemWindows = pgTable(
     scoringVersion: integer("scoring_version").notNull(),
     scoreEnabled: boolean("score_enabled").notNull(),
     closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+    followsFixtureStart: boolean("follows_fixture_start")
+      .notNull()
+      .default(false),
     version: integer("version").notNull().default(0),
     voidReason: text("void_reason", {
       enum: ["admin", "fixture_changed", "round_changed", "cancelled"],
